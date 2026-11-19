@@ -1,0 +1,105 @@
+
+.extrape-how {
+  padding: 65px 8%;
+  background: #548d7c;
+  color: #ffffff;
+}
+
+.extrape-how-header {
+  text-align: center;
+  margin-bottom: 45px;
+}
+
+.extrape-how-header h2 {
+  font-size: 36px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.extrape-how-header p {
+  font-size: 16px;
+  color: #e9f4ef;
+}
+
+.extrape-how-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 22px;
+}
+
+.extrape-how-card {
+  background: #ffffff;
+  color: #222222;
+  border-radius: 12px;
+  padding: 28px 22px;
+  text-align: center;
+  min-height: 270px;
+  transition: transform 0.3s ease;
+}
+
+.extrape-how-card:hover {
+  transform: translateY(-6px);
+}
+
+.extrape-how-icon {
+  font-size: 42px;
+  margin-bottom: 18px;
+}
+
+.extrape-how-number {
+  color: #548d7c;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.extrape-how-card h3 {
+  font-size: 19px;
+  margin: 15px 0;
+  line-height: 1.4;
+}
+
+.extrape-how-card p {
+  color: #666666;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.extrape-how-cta {
+  text-align: center;
+  margin-top: 40px;
+}
+
+.extrape-how-cta a {
+  display: inline-block;
+  background: #ffffff;
+  color: #548d7c;
+  padding: 13px 30px;
+  border-radius: 7px;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.extrape-how-cta a:hover {
+  background: #eaf4ef;
+}
+
+@media (max-width: 1000px) {
+  .extrape-how-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .extrape-how {
+    padding: 45px 5%;
+  }
+
+  .extrape-how-header h2 {
+    font-size: 27px;
+  }
+
+  .extrape-how-grid {
+    grid-template-columns: 1fr;
+  }
+}

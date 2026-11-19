@@ -1,0 +1,599 @@
+
+/* ==============================
+   REGISTER PAGE
+============================== */
+
+.register-page {
+    min-height: 80vh;
+    padding: 50px 20px;
+    background: #f7faf8;
+    box-sizing: border-box;
+}
+
+.register-container {
+    max-width: 750px;
+    margin: auto;
+    padding: 35px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    box-sizing: border-box;
+}
+
+/* ==============================
+   PAGE HEADER
+============================== */
+
+.register-container h1 {
+    color: #202124;
+    text-align: center;
+    margin: 0 0 10px;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.register-description {
+    text-align: center;
+    color: #666;
+    margin-bottom: 30px;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+/* ==============================
+   PROGRESS STEPS
+============================== */
+
+.register-progress {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 35px;
+    padding-bottom: 18px;
+    border-bottom: 2px solid #eeeeee;
+    font-size: 13px;
+    color: #888;
+}
+
+.register-progress span {
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+}
+
+.register-progress span:hover {
+    color: #16a34a;
+}
+
+.active-step {
+    color: #16a34a !important;
+    font-weight: 700;
+}
+
+.completed-step {
+    color: #15803d !important;
+    font-weight: 600;
+}
+
+/* ==============================
+   FORM LAYOUT
+============================== */
+
+.register-form {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.register-form h2 {
+    margin: 0 0 22px;
+    color: #202124;
+    font-size: 23px;
+    font-weight: 700;
+}
+
+.register-form h3 {
+    color: #202124;
+    font-size: 18px;
+    margin: 24px 0 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.register-form p {
+    color: #555;
+    line-height: 1.6;
+    margin: 0 0 15px;
+}
+
+/* ==============================
+   LABELS
+============================== */
+
+.register-form label {
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #333;
+    font-size: 14px;
+}
+
+/* ==============================
+   INPUT FIELDS
+============================== */
+
+.register-form input {
+    width: 100%;
+    padding: 13px 14px;
+    margin-bottom: 20px;
+    border: 1px solid #d5d5d5;
+    border-radius: 6px;
+    font-size: 15px;
+    color: #202124;
+    outline: none;
+    background: #ffffff;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.register-form input::placeholder {
+    color: #999;
+}
+
+.register-form input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.10);
+}
+
+.register-form input[readonly] {
+    background: #f8faf9;
+    color: #555;
+    cursor: default;
+}
+
+/* OTP inputs */
+.register-form input[maxlength="6"] {
+    letter-spacing: 4px;
+    font-weight: 600;
+}
+
+/* ==============================
+   BUTTONS
+============================== */
+
+.register-buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 15px;
+    width: 100%;
+}
+
+.register-form button {
+    padding: 14px 20px;
+    background: #16a34a;
+    color: #ffffff;
+    border: none;
+    border-radius: 7px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.register-form button:hover {
+    background: #087b3d;
+}
+
+.register-form button:active {
+    transform: scale(0.98);
+}
+
+/* Continue / Finish buttons */
+.register-buttons button[type="submit"] {
+    flex: 1;
+}
+
+/* Back button */
+.register-buttons button[type="button"] {
+    background: #e5e7eb;
+    color: #333;
+}
+
+.register-buttons button[type="button"]:hover {
+    background: #d1d5db;
+}
+
+/* Disabled buttons */
+.register-form button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ==============================
+   OTP SEND BUTTONS
+============================== */
+
+.register-form > button[type="button"] {
+    margin-bottom: 20px;
+    width: 100%;
+}
+
+.register-form > button[type="button"]:hover {
+    background: #087b3d;
+}
+
+/* ==============================
+   ERROR MESSAGE
+============================== */
+
+.register-error {
+    color: #dc2626 !important;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    padding: 13px 15px;
+    border-radius: 6px;
+    margin: 10px 0 18px !important;
+    font-size: 14px;
+}
+
+/* ==============================
+   SUCCESS MESSAGE
+============================== */
+
+.register-success {
+    color: #15803d !important;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    padding: 13px 15px;
+    border-radius: 6px;
+    margin: 10px 0 18px !important;
+    font-size: 14px;
+}
+
+/* ==============================
+   DOCUMENT / BANK SECTION TEXT
+============================== */
+
+.register-form p + p {
+    margin-top: 5px;
+}
+
+/* ==============================
+   RESPONSIVE DESIGN
+============================== */
+
+@media (max-width: 768px) {
+
+    .register-page {
+        padding: 35px 15px;
+    }
+
+    .register-container {
+        padding: 25px;
+    }
+
+    .register-progress {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 15px;
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .register-page {
+        padding: 25px 12px;
+    }
+
+    .register-container {
+        padding: 20px;
+        border-radius: 10px;
+    }
+
+    .register-container h1 {
+        font-size: 25px;
+    }
+
+    .register-description {
+        font-size: 14px;
+        margin-bottom: 25px;
+    }
+
+    .register-progress {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        font-size: 12px;
+        padding-bottom: 15px;
+        margin-bottom: 25px;
+    }
+
+    .register-form h2 {
+        font-size: 21px;
+    }
+
+    .register-form h3 {
+        font-size: 17px;
+    }
+
+    .register-form input {
+        padding: 12px;
+        font-size: 14px;
+    }
+
+    .register-buttons {
+        flex-direction: row;
+    }
+
+    .register-form button {
+        padding: 13px 15px;
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 380px) {
+
+    .register-buttons {
+        flex-direction: column;
+    }
+
+    .register-buttons button {
+        width: 100%;
+    }
+}
+
+/* ============================= */
+/* DOCUMENT UPLOAD SECTION */
+/* ============================= */
+
+.document-upload-section {
+    margin-top: 20px;
+    padding: 25px;
+    background: #f8fafc;
+    border: 1px solid #e2e8e2;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.document-upload-section select {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 15px;
+    outline: none;
+}
+
+.document-upload-section select:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+
+.document-upload-section input[type="file"] {
+    width: 100%;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px dashed #9ca3af;
+    border-radius: 8px;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.document-upload-section small {
+    color: #64748b;
+    line-height: 1.6;
+}
+
+.selected-file {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 14px;
+    background: #ecfdf5;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.selected-file span {
+    font-size: 14px;
+    color: #475569;
+}
+
+.document-upload-button {
+    width: 100%;
+    padding: 13px;
+    background: #16a34a;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.document-upload-button:hover {
+    background: #15803d;
+}
+
+.document-upload-button:disabled {
+    background: #86c99a;
+    cursor: not-allowed;
+}
+
+/* Uploaded documents */
+
+.uploaded-documents {
+    margin-top: 25px;
+}
+
+.uploaded-documents h3 {
+    margin-bottom: 15px;
+}
+
+.uploaded-document-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 16px;
+    margin-bottom: 12px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+}
+
+.uploaded-document-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-wrap: anywhere;
+}
+
+.uploaded-document-info span {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.document-status {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.document-status.submitted {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.document-status.verified {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.document-status.rejected {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+/* Responsive documents */
+
+@media (max-width: 600px) {
+    .document-upload-section {
+        padding: 16px;
+    }
+
+    .uploaded-document-card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .document-status {
+        align-self: flex-start;
+    }
+}
+
+
+/* ============================= */
+/* BANK DETAILS SECTION */
+/* ============================= */
+
+.bank-details-section {
+    margin-top: 20px;
+    padding: 25px;
+    background: #f8fafc;
+    border: 1px solid #e2e8e2;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.bank-details-section label {
+    font-weight: 600;
+    color: #374151;
+}
+
+.bank-details-section input[type="text"],
+.bank-details-section input[type="password"] {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #ffffff;
+    font-size: 15px;
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.bank-details-section input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+
+.bank-info-note {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.bank-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 12px 0;
+}
+
+.bank-consent input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    margin-top: 3px;
+    accent-color: #16a34a;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.bank-consent label {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.6;
+    cursor: pointer;
+}
+
+.bank-submit-button {
+    width: 100%;
+    padding: 14px;
+    background: #16a34a;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.bank-submit-button:hover {
+    background: #15803d;
+}
+
+.bank-submit-button:disabled {
+    background: #86c99a;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .bank-details-section {
+        padding: 16px;
+    }
+}

@@ -1,0 +1,130 @@
+vz
+.home {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+/* HERO SECTION */
+.hero {
+    width: 100%;
+    min-height: 720px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+}
+
+/* COMPLETE HERO IMAGE */
+.hero-background {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    z-index: 0;
+}
+
+/* TEXT CONTENT */
+.hero-content {
+    position: relative;
+    z-index: 1;
+    width: 38%;
+    max-width: 560px;
+    padding: 50px 0 50px 2%;
+    box-sizing: border-box;
+    color: white;
+}
+
+/* HEADING */
+.hero-content h1 {
+    font-size: clamp(28px, 2.5vw, 40px);
+    font-weight: 700;
+    line-height: 1.25;
+    margin-bottom: 25px;
+}
+
+/* DESCRIPTION */
+.hero-content p {
+    font-size: 17px;
+    line-height: 1.7;
+    margin-bottom: 30px;
+}
+
+/* LOGIN BUTTON */
+.login-btn {
+    width: 100%;
+    max-width: 420px;
+    padding: 17px;
+    border: none;
+    border-radius: 6px;
+    background: #e0f7ed;
+    color: #00a98c;
+    font-size: 20px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.login-btn:hover {
+    background: white;
+    transform: translateY(-3px);
+}
+
+/* TABLET */
+@media (max-width: 1000px) {
+    .hero {
+        min-height: 600px;
+    }
+
+    .hero-content {
+        width: 45%;
+        max-width: 480px;
+        padding-left: 3%;
+    }
+
+    .hero-content h1 {
+        font-size: 32px;
+    }
+
+    .hero-content p {
+        font-size: 16px;
+    }
+
+    .login-btn {
+        max-width: 100%;
+    }
+}
+
+/* MOBILE */
+@media (max-width: 600px) {
+    .hero {
+        min-height: 600px;
+        align-items: flex-start;
+    }
+
+    .hero-background {
+        object-position: center;
+    }
+
+    .hero-content {
+        width: 100%;
+        max-width: 100%;
+        padding: 45px 22px;
+    }
+
+    .hero-content h1 {
+        font-size: 27px;
+    }
+
+    .hero-content p {
+        font-size: 15px;
+    }
+
+    .login-btn {
+        width: 100%;
+        max-width: 100%;
+        font-size: 18px;
+    }
+}

@@ -15,10 +15,12 @@ ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv(
         "ALLOWED_HOSTS",
-        "localhost,127.0.0.1"
+        "localhost,127.0.0.1,hypertest-venu.onrender.com"
     ).split(",")
 ]
-
+CSRF_TRUSTED_ORIGINS = [
+    "https://hyper-test-venu.vercel.app",
+]
 
 """
 Django settings for config project.
@@ -142,10 +144,7 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL',EMAIL_HOST_USER)
 
 
 # CORS Configuration
-
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-]
+CORS_ALLOW_ALL_ORIGINS = True
 
 
 # Django REST Framework Configuration
@@ -171,3 +170,4 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET")
+

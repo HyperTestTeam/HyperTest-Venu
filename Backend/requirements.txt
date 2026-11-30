@@ -7,7 +7,4 @@ PyMySQL
 djangorestframework
 django-cors-headers
 razorpay
-<<<<<<< HEAD
-requests
-=======
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+

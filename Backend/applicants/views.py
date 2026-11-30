@@ -1,15 +1,15 @@
 
 from datetime import timedelta
-<<<<<<< HEAD
+
 import logging
 
 from django.utils import timezone
-=======
+
 
 from django.utils import timezone
 from django.core.mail import send_mail
 from django.conf import settings
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+
 
 from rest_framework import generics, status
 from rest_framework.response import Response
@@ -21,21 +21,18 @@ from rest_framework.authtoken.models import Token
 from .models import Applicant, ApplicantOTP
 from .serializers import ApplicantSerializer
 from .otp_serializers import OTPRequestSerializer, OTPVerifySerializer
-<<<<<<< HEAD
+
 from .gmail_service import (
     GmailAuthError,
     GmailConfigurationError,
     GmailDeliveryError,
     GmailRateLimitError,
 )
-=======
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
 from .otp_service import (
     generate_otp,
     hash_otp,
     get_otp_expiry,
     validate_otp_record,
-<<<<<<< HEAD
     send_otp_email,
 )
 
@@ -108,10 +105,9 @@ def _deliver_otp_email_or_error(otp_record, subject, message, recipient_email, c
             status=status.HTTP_502_BAD_GATEWAY,
         )
 
-=======
 )
 
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+
 
 # =========================================================
 # APPLICANT REGISTRATION
@@ -121,7 +117,6 @@ class ApplicantRegistrationView(generics.CreateAPIView):
     queryset = Applicant.objects.all()
     serializer_class = ApplicantSerializer
 
-<<<<<<< HEAD
     def create(self, request, *args, **kwargs):
         email = (request.data.get("email") or "").strip().lower()
         if email:
@@ -142,8 +137,6 @@ class ApplicantRegistrationView(generics.CreateAPIView):
 
         return super().create(request, *args, **kwargs)
 
-=======
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
 
 # =========================================================
 # OTP REQUEST
@@ -260,7 +253,6 @@ class OTPRequestView(APIView):
             "ZayloPe Team"
         )
 
-<<<<<<< HEAD
         error_response = _deliver_otp_email_or_error(
             otp_record=otp_record,
             subject=email_subject,
@@ -270,7 +262,7 @@ class OTPRequestView(APIView):
         )
         if error_response is not None:
             return error_response
-=======
+
         try:
 
             sent_count = send_mail(
@@ -301,7 +293,7 @@ class OTPRequestView(APIView):
                 },
                 status=status.HTTP_502_BAD_GATEWAY
             )
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+
 
         return Response(
             {
@@ -489,7 +481,7 @@ class LoginOTPRequestView(APIView):
             expires_at=get_otp_expiry()
         )
 
-<<<<<<< HEAD
+
         error_response = _deliver_otp_email_or_error(
             otp_record=otp_record,
             subject="ZayloPe Login OTP",
@@ -505,7 +497,7 @@ class LoginOTPRequestView(APIView):
         )
         if error_response is not None:
             return error_response
-=======
+
         try:
             sent_count = send_mail(
                 subject="ZayloPe Login OTP",
@@ -536,7 +528,7 @@ class LoginOTPRequestView(APIView):
                 {"error": "Email delivery failed."},
                 status=status.HTTP_502_BAD_GATEWAY
             )
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+
 
         return Response(
             {"message": "Login OTP sent successfully."},

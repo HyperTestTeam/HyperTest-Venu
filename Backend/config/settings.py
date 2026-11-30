@@ -15,7 +15,11 @@ ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv(
         "ALLOWED_HOSTS",
+<<<<<<< HEAD
         "localhost,127.0.0.1,hypertest-venu.onrender.com,hypertest-sudheer-1.onrender.com"
+=======
+        "localhost,127.0.0.1,hypertest-venu.onrender.com"
+>>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
     ).split(",")
 ]
 CSRF_TRUSTED_ORIGINS = [
@@ -132,6 +136,7 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 
+<<<<<<< HEAD
 # Email Configuration (Gmail API OAuth2 over HTTPS)
 
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID')
@@ -139,6 +144,18 @@ GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET')
 GMAIL_REFRESH_TOKEN = os.getenv('GMAIL_REFRESH_TOKEN')
 GMAIL_SENDER_EMAIL = os.getenv('GMAIL_SENDER_EMAIL')
 GMAIL_API_TIMEOUT = int(os.getenv('GMAIL_API_TIMEOUT') or 15)
+=======
+# Email Configuration (Gmail SMTP)
+
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT') or 587)
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
+EMAIL_USE_TLS = (os.getenv('EMAIL_USE_TLS') or 'True').strip().lower() == 'true'
+EMAIL_TIMEOUT = 45
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+>>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
 
 
 # CORS Configuration
@@ -169,6 +186,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET")
 
+<<<<<<< HEAD
 
 # Logging Configuration
 
@@ -201,3 +219,5 @@ LOGGING = {
     },
 }
 
+=======
+>>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04

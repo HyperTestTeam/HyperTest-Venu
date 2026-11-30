@@ -1,7 +1,4 @@
-
-import base64
 from datetime import timedelta
-from email import message_from_bytes
 from unittest.mock import MagicMock, patch
 
 import requests
@@ -15,12 +12,11 @@ from .models import Applicant, ApplicantOTP
 from .otp_service import hash_otp
 
 
-GMAIL_TEST_SETTINGS = {
-    "GOOGLE_CLIENT_ID": "test-client-id.apps.googleusercontent.com",
-    "GOOGLE_CLIENT_SECRET": "test-client-secret",
-    "GMAIL_REFRESH_TOKEN": "test-refresh-token",
-    "GMAIL_SENDER_EMAIL": "sender@gmail.com",
-    "GMAIL_API_TIMEOUT": 15,
+BREVO_TEST_SETTINGS = {
+    "BREVO_API_KEY": "xkeysib-test-api-key",
+    "BREVO_SENDER_EMAIL": "verified-sender@gmail.com",
+    "BREVO_SENDER_NAME": "ZayloPe",
+    "BREVO_API_TIMEOUT": 15,
 }
 
 
@@ -31,7 +27,7 @@ def _mock_response(status_code, json_data):
     return resp
 
 
-@override_settings(**GMAIL_TEST_SETTINGS)
+@override_settings(**BREVO_TEST_SETTINGS)
 class ApplicantOTPFlowTests(APITestCase):
     def setUp(self):
         self.register_url = reverse("applicant-registration")
@@ -53,17 +49,14 @@ class ApplicantOTPFlowTests(APITestCase):
         self.assertEqual(Applicant.objects.count(), 1)
         self.assertEqual(res.data["email"], "testuser@gmail.com")
 
-    @patch("applicants.gmail_service.requests.post")
-    def test_otp_email_delivery_via_gmail_api(self, mock_post):
+    @patch("applicants.brevo_service.requests.post")
+    def test_otp_email_delivery_via_brevo_api(self, mock_post):
         applicant = Applicant.objects.create(
             full_name="Test Applicant",
             mobile_number="9876543210",
             email="testuser@gmail.com",
         )
-        mock_post.side_effect = [
-            _mock_response(200, {"access_token": "ya29.test-access-token"}),
-            _mock_response(200, {"id": "gmail-msg-123", "threadId": "thread-123"}),
-        ]
+        mock_post.return_value = _mock_response(201, {"messageId": "<msg-123@smtp-relay.mailin.fr>"})
 
         res = self.client.post(
             self.otp_request_url,
@@ -74,28 +67,25 @@ class ApplicantOTPFlowTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertTrue(res.data["delivery_configured"])
         self.assertEqual(ApplicantOTP.objects.filter(applicant=applicant).count(), 1)
-        self.assertEqual(mock_post.call_count, 2)
+        self.assertEqual(mock_post.call_count, 1)
 
-        token_call, send_call = mock_post.call_args_list
-        self.assertEqual(token_call.args[0], "https://oauth2.googleapis.com/token")
+        call_args = mock_post.call_args
+        self.assertEqual(call_args.args[0], "https://api.brevo.com/v3/smtp/email")
+        self.assertEqual(call_args.kwargs["headers"]["api-key"], "xkeysib-test-api-key")
+        payload = call_args.kwargs["json"]
         self.assertEqual(
-            send_call.args[0],
-            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            payload["sender"],
+            {"name": "ZayloPe", "email": "verified-sender@gmail.com"},
         )
         self.assertEqual(
-            send_call.kwargs["headers"]["Authorization"],
-            "Bearer ya29.test-access-token",
+            payload["to"],
+            [{"email": "testuser@gmail.com", "name": "Test Applicant"}],
         )
-        raw_bytes = base64.urlsafe_b64decode(send_call.kwargs["json"]["raw"])
-        parsed_email = message_from_bytes(raw_bytes)
-        self.assertEqual(parsed_email["From"], "sender@gmail.com")
-        self.assertEqual(parsed_email["To"], "testuser@gmail.com")
-        self.assertEqual(parsed_email["Subject"], "ZayloPe Email Verification")
+        self.assertEqual(payload["subject"], "ZayloPe Email Verification")
+        self.assertIn("verification code is:", payload["textContent"])
 
-    @patch("applicants.gmail_service.requests.post")
-    def test_otp_delivery_failure_expired_refresh_token_cleans_otp_and_reuses_applicant(
-        self, mock_post
-    ):
+    @patch("applicants.brevo_service.requests.post")
+    def test_otp_delivery_auth_failure_cleans_otp_and_reuses_applicant(self, mock_post):
         reg_res = self.client.post(
             self.register_url,
             {
@@ -108,7 +98,7 @@ class ApplicantOTPFlowTests(APITestCase):
         applicant_id = reg_res.data["id"]
 
         mock_post.return_value = _mock_response(
-            400, {"error": "invalid_grant", "error_description": "Token expired"}
+            401, {"code": "unauthorized", "message": "Key not found"}
         )
 
         otp_res = self.client.post(
@@ -117,9 +107,11 @@ class ApplicantOTPFlowTests(APITestCase):
             format="json",
         )
         self.assertEqual(otp_res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(otp_res.data["stage"], "brevo_api_send")
+        self.assertEqual(otp_res.data["error_code"], "unauthorized")
+        self.assertEqual(otp_res.data["upstream_status"], 401)
         self.assertEqual(ApplicantOTP.objects.count(), 0)
 
-        # Retrying registration before verification must not create duplicate applicants.
         retry_res = self.client.post(
             self.register_url,
             {
@@ -133,7 +125,7 @@ class ApplicantOTPFlowTests(APITestCase):
         self.assertEqual(retry_res.data["id"], applicant_id)
         self.assertEqual(Applicant.objects.count(), 1)
 
-    @patch("applicants.gmail_service.requests.post")
+    @patch("applicants.brevo_service.requests.post")
     def test_otp_delivery_rate_limit_and_network_error(self, mock_post):
         applicant = Applicant.objects.create(
             full_name="Test Applicant",
@@ -141,10 +133,7 @@ class ApplicantOTPFlowTests(APITestCase):
             email="ratelimit@gmail.com",
         )
 
-        mock_post.side_effect = [
-            _mock_response(200, {"access_token": "ya29.test-token"}),
-            _mock_response(429, {"error": {"message": "Rate limit exceeded"}}),
-        ]
+        mock_post.return_value = _mock_response(429, {"message": "Rate limit exceeded"})
         rate_res = self.client.post(
             self.otp_request_url,
             {"applicant_id": applicant.id, "verification_type": "email"},
@@ -160,6 +149,7 @@ class ApplicantOTPFlowTests(APITestCase):
             format="json",
         )
         self.assertEqual(net_res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(net_res.data["error_code"], "timeout")
         self.assertEqual(ApplicantOTP.objects.count(), 0)
 
     def test_otp_verification_success(self):
@@ -189,7 +179,7 @@ class ApplicantOTPFlowTests(APITestCase):
         applicant.refresh_from_db()
         self.assertTrue(applicant.email_verified)
 
-    @patch("applicants.gmail_service.requests.post")
+    @patch("applicants.brevo_service.requests.post")
     def test_resend_otp_cooldown_and_success(self, mock_post):
         applicant = Applicant.objects.create(
             full_name="Test Applicant",
@@ -213,10 +203,7 @@ class ApplicantOTPFlowTests(APITestCase):
         ApplicantOTP.objects.filter(id=old_otp.id).update(
             created_at=timezone.now() - timedelta(seconds=65)
         )
-        mock_post.side_effect = [
-            _mock_response(200, {"access_token": "ya29.test-token"}),
-            _mock_response(200, {"id": "gmail-msg-456"}),
-        ]
+        mock_post.return_value = _mock_response(201, {"messageId": "<msg-456>"})
         resend_res = self.client.post(
             self.otp_resend_url,
             {"applicant_id": applicant.id, "verification_type": "email"},
@@ -283,6 +270,38 @@ class ApplicantOTPFlowTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Applicant.objects.count(), 1)
 
-from django.test import TestCase
+    @patch("applicants.brevo_service.requests.post")
+    def test_cors_options_preflight_allows_vercel_without_sending_email(self, mock_post):
+        for url in (self.register_url, self.otp_request_url):
+            res = self.client.options(
+                url,
+                HTTP_ORIGIN="https://hyper-test-venu.vercel.app",
+                HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+                HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type",
+            )
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            self.assertEqual(
+                res["Access-Control-Allow-Origin"],
+                "https://hyper-test-venu.vercel.app",
+            )
+            self.assertNotIn("Access-Control-Allow-Credentials", res)
 
+        preview_res = self.client.options(
+            self.register_url,
+            HTTP_ORIGIN="https://hyper-test-venu-git-main-team.vercel.app",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type",
+        )
+        self.assertEqual(preview_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            preview_res["Access-Control-Allow-Origin"],
+            "https://hyper-test-venu-git-main-team.vercel.app",
+        )
 
+        disallowed_res = self.client.options(
+            self.register_url,
+            HTTP_ORIGIN="https://evil.example.com",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+        )
+        self.assertNotIn("Access-Control-Allow-Origin", disallowed_res)
+        mock_post.assert_not_called()

@@ -30,7 +30,7 @@ export default function Footer() {
                     <a href="#about">About Us</a>
                     <a href="#how-it-works">How it works?</a>
                     <a href="/terms">Terms & Conditions</a>
-                    <a href="/privacy">Privacy Policy</a>
+                    <Link to="/privacy-policy">Privacy Policy</Link>
 
                 </div>
 

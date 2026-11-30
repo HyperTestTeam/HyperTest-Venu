@@ -288,7 +288,7 @@ function Login() {
                     By continuing, you agree to ZAYLOPE's
                     <br />
                     <a href="#terms">Terms of Service</a> and{" "}
-                    <a href="#privacy">Privacy Policy</a>.
+                    <Link to="/privacy-policy">Privacy Policy</Link>.
                 </div>
 
                 <p>

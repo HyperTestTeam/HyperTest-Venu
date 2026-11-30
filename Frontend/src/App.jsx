@@ -11,6 +11,7 @@ import About from "./Pages/About/About";
 import Login from "./Pages/Login/Login";
 import Dashboard from "./Pages/Dashboard/Dashboard";
 import Register from "./Pages/Register/Register";
+import PrivacyPolicy from "./Pages/PrivacyPolicy/PrivacyPolicy";
 
 // Home components
 import HowItWorks from "./Pages/Home/Howitworks/Howitworks";
@@ -110,6 +111,16 @@ export default function App() {
                     <Route
                         path="/register"
                         element={<RegisterRoute />}
+                    />
+
+                    {/* Privacy Policy */}
+                    <Route
+                        path="/privacy-policy"
+                        element={<PrivacyPolicy />}
+                    />
+                    <Route
+                        path="/privacy"
+                        element={<PrivacyPolicy />}
                     />
 
                 </Routes>

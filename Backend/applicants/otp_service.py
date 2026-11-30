@@ -1,17 +1,14 @@
 
 import logging
-
 import secrets
 from datetime import timedelta
 
 from django.contrib.auth.hashers import make_password, check_password
 from django.utils import timezone
 
-from .gmail_service import send_gmail_api_email
+from .brevo_service import send_brevo_email
 
 logger = logging.getLogger(__name__)
-
-
 
 OTP_EXPIRY_MINUTES = 5
 MAX_OTP_ATTEMPTS = 5
@@ -62,12 +59,12 @@ def validate_otp_record(otp_record, entered_otp):
     return False, "Invalid OTP."
 
 
-def send_otp_email(subject, message, recipient_email):
-    """Send an OTP email via the official Gmail API over HTTPS."""
-    message_id = send_gmail_api_email(
+def send_otp_email(subject, message, recipient_email, recipient_name=None):
+    """Send an OTP email via Brevo REST API over HTTPS."""
+    message_id = send_brevo_email(
         subject=subject,
         message=message,
         recipient_email=recipient_email,
+        recipient_name=recipient_name,
     )
     return 1 if message_id else 0
-

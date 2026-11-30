@@ -1,4 +1,3 @@
-
 from unittest.mock import MagicMock, patch
 
 from django.test import override_settings
@@ -57,5 +56,3 @@ class RazorpayPaymentFlowTests(APITestCase):
         self.assertTrue(verify_res.data["verified"])
         payment = Payment.objects.get(id=payment_id)
         self.assertEqual(payment.status, "SUCCESSFUL")
-
-from django.test import TestCase

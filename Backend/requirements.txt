@@ -1,5 +1,6 @@
 Django
 gunicorn
-mysqlclient
 dj-database-url
 python-dotenv
+mysqlclient
+PyMySQL

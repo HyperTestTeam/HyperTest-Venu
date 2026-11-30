@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 import base64
 from datetime import timedelta
 from email import message_from_bytes
@@ -282,8 +282,7 @@ class ApplicantOTPFlowTests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Applicant.objects.count(), 1)
-=======
+
 from django.test import TestCase
 
-# Create your tests here.
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+

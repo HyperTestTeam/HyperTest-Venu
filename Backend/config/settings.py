@@ -144,7 +144,7 @@ GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET')
 GMAIL_REFRESH_TOKEN = os.getenv('GMAIL_REFRESH_TOKEN')
 GMAIL_SENDER_EMAIL = os.getenv('GMAIL_SENDER_EMAIL')
 GMAIL_API_TIMEOUT = int(os.getenv('GMAIL_API_TIMEOUT') or 15)
-=======
+
 # Email Configuration (Gmail SMTP)
 
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'

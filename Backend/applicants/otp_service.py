@@ -1,21 +1,17 @@
 
-<<<<<<< HEAD
 import logging
-=======
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+
 import secrets
 from datetime import timedelta
 
 from django.contrib.auth.hashers import make_password, check_password
 from django.utils import timezone
 
-<<<<<<< HEAD
 from .gmail_service import send_gmail_api_email
 
 logger = logging.getLogger(__name__)
 
-=======
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+
 
 OTP_EXPIRY_MINUTES = 5
 MAX_OTP_ATTEMPTS = 5
@@ -64,7 +60,6 @@ def validate_otp_record(otp_record, entered_otp):
         return False, "Maximum attempts reached. Please request a new OTP."
 
     return False, "Invalid OTP."
-<<<<<<< HEAD
 
 
 def send_otp_email(subject, message, recipient_email):
@@ -75,5 +70,4 @@ def send_otp_email(subject, message, recipient_email):
         recipient_email=recipient_email,
     )
     return 1 if message_id else 0
-=======
->>>>>>> ed5288ef922ae7f1beda695f4b3a1361b535ca04
+

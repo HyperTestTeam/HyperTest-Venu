@@ -1,9 +1,8 @@
 
 from datetime import timedelta
+import logging
 
 from django.utils import timezone
-from django.core.mail import send_mail
-from django.conf import settings
 
 from rest_framework import generics, status
 from rest_framework.response import Response
@@ -15,12 +14,88 @@ from rest_framework.authtoken.models import Token
 from .models import Applicant, ApplicantOTP
 from .serializers import ApplicantSerializer
 from .otp_serializers import OTPRequestSerializer, OTPVerifySerializer
+from .gmail_service import (
+    GmailAuthError,
+    GmailConfigurationError,
+    GmailDeliveryError,
+    GmailRateLimitError,
+)
 from .otp_service import (
     generate_otp,
     hash_otp,
     get_otp_expiry,
     validate_otp_record,
+    send_otp_email,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _deliver_otp_email_or_error(otp_record, subject, message, recipient_email, context_label):
+    """Deliver OTP via Gmail API; clean up otp_record and return an error Response on failure."""
+    try:
+        sent_count = send_otp_email(
+            subject=subject,
+            message=message,
+            recipient_email=recipient_email,
+        )
+
+        if sent_count != 1:
+            logger.warning(
+                "Unexpected sent_count=%s when sending %s OTP email to %s",
+                sent_count,
+                context_label,
+                recipient_email,
+            )
+            otp_record.delete()
+            return Response(
+                {"error": "Unable to send OTP email. Please try again."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        return None
+
+    except GmailRateLimitError as exc:
+        logger.warning(
+            "%s OTP email rate-limited for %s (%s: %s)",
+            context_label.capitalize(),
+            recipient_email,
+            type(exc).__name__,
+            exc,
+        )
+        otp_record.delete()
+        return Response(
+            {"error": "Email rate limit reached. Please try again later."},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    except (GmailConfigurationError, GmailAuthError) as exc:
+        logger.exception(
+            "%s OTP email authentication/config failed for %s (%s: %s)",
+            context_label.capitalize(),
+            recipient_email,
+            type(exc).__name__,
+            exc,
+        )
+        otp_record.delete()
+        return Response(
+            {"error": "Email service authentication failed. Please try again later."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    except (GmailDeliveryError, Exception) as exc:
+        logger.exception(
+            "%s OTP email delivery failed for %s (%s: %s)",
+            context_label.capitalize(),
+            recipient_email,
+            type(exc).__name__,
+            exc,
+        )
+        otp_record.delete()
+        return Response(
+            {"error": "Email delivery failed. Please try again later."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
 
 
 # =========================================================
@@ -30,6 +105,26 @@ from .otp_service import (
 class ApplicantRegistrationView(generics.CreateAPIView):
     queryset = Applicant.objects.all()
     serializer_class = ApplicantSerializer
+
+    def create(self, request, *args, **kwargs):
+        email = (request.data.get("email") or "").strip().lower()
+        if email:
+            existing_applicant = Applicant.objects.filter(email__iexact=email).first()
+            if (
+                existing_applicant
+                and not existing_applicant.email_verified
+                and not existing_applicant.mobile_verified
+                and not existing_applicant.payments.exists()
+            ):
+                serializer = self.get_serializer(
+                    existing_applicant,
+                    data=request.data,
+                )
+                serializer.is_valid(raise_exception=True)
+                serializer.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+
+        return super().create(request, *args, **kwargs)
 
 
 # =========================================================
@@ -147,36 +242,15 @@ class OTPRequestView(APIView):
             "ZayloPe Team"
         )
 
-        try:
-
-            sent_count = send_mail(
-                subject=email_subject,
-                message=email_message,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[applicant.email],
-                fail_silently=False,
-            )
-
-            if sent_count != 1:
-                otp_record.delete()
-
-                return Response(
-                    {
-                        "error": "Unable to send OTP email. Please try again."
-                    },
-                    status=status.HTTP_502_BAD_GATEWAY
-                )
-
-        except Exception:
-
-            otp_record.delete()
-
-            return Response(
-                {
-                    "error": "Email delivery failed. Please try again later."
-                },
-                status=status.HTTP_502_BAD_GATEWAY
-            )
+        error_response = _deliver_otp_email_or_error(
+            otp_record=otp_record,
+            subject=email_subject,
+            message=email_message,
+            recipient_email=applicant.email,
+            context_label="registration",
+        )
+        if error_response is not None:
+            return error_response
 
         return Response(
             {
@@ -364,36 +438,21 @@ class LoginOTPRequestView(APIView):
             expires_at=get_otp_expiry()
         )
 
-        try:
-            sent_count = send_mail(
-                subject="ZayloPe Login OTP",
-                message=(
-                    f"Hello {applicant.full_name},\n\n"
-                    f"Your login OTP is: {otp}\n\n"
-                    "This OTP is valid for 5 minutes.\n"
-                    "Do not share this code with anyone.\n\n"
-                    "Regards,\nZayloPe Team"
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[applicant.email],
-                fail_silently=False
-            )
-
-            if sent_count != 1:
-                otp_record.delete()
-
-                return Response(
-                    {"error": "Unable to send login OTP."},
-                    status=status.HTTP_502_BAD_GATEWAY
-                )
-
-        except Exception:
-            otp_record.delete()
-
-            return Response(
-                {"error": "Email delivery failed."},
-                status=status.HTTP_502_BAD_GATEWAY
-            )
+        error_response = _deliver_otp_email_or_error(
+            otp_record=otp_record,
+            subject="ZayloPe Login OTP",
+            message=(
+                f"Hello {applicant.full_name},\n\n"
+                f"Your login OTP is: {otp}\n\n"
+                "This OTP is valid for 5 minutes.\n"
+                "Do not share this code with anyone.\n\n"
+                "Regards,\nZayloPe Team"
+            ),
+            recipient_email=applicant.email,
+            context_label="login",
+        )
+        if error_response is not None:
+            return error_response
 
         return Response(
             {"message": "Login OTP sent successfully."},

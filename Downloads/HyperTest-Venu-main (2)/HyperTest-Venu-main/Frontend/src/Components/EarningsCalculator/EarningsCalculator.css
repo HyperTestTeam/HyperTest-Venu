@@ -1,0 +1,219 @@
+
+.earningsSection {
+  width: 100%;
+  padding: 65px 20px;
+  background: #f8faf9;
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.earningsContainer {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.earningsHeading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  text-align: center;
+  font-size: 28px;
+  font-weight: 700;
+  color: #151515;
+  margin: 0 0 35px;
+}
+
+.headingDecoration {
+  color: #00a982;
+  font-size: 25px;
+}
+
+.earningsCard {
+  max-width: 650px;
+  margin: 0 auto;
+  padding: 28px 25px 15px;
+  background: #ffffff;
+  border-radius: 22px;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.13);
+  box-sizing: border-box;
+}
+
+.calculatorLabel {
+  text-align: center;
+  color: #00604e;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 25px;
+}
+
+.dottedDivider {
+  border-top: 2px dotted #aaa;
+  margin-bottom: 25px;
+}
+
+.categoriesList {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.categoryRow {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  align-items: center;
+  gap: 15px;
+  min-height: 85px;
+}
+
+.categoryIcon {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #e0f8ef;
+  border: 1px solid #b7d8ce;
+  border-radius: 14px;
+  font-size: 25px;
+  margin-left: 10px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.categoryContent {
+  width: 100%;
+}
+
+.categoryInfo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #005b49;
+  font-size: 15px;
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+
+.orderCount {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.earningsSlider {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 10px;
+  border-radius: 20px;
+  outline: none;
+  cursor: pointer;
+  display: block;
+}
+
+.earningsSlider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  background: #ffffff;
+  border: 3px solid #005b49;
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.earningsSlider::-moz-range-thumb {
+  width: 19px;
+  height: 19px;
+  background: #ffffff;
+  border: 3px solid #005b49;
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.earningsSummary {
+  margin-top: 30px;
+  padding: 20px;
+  background: #ddf8ec;
+  border-radius: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.summaryItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #123d32;
+  font-size: 16px;
+}
+
+.summaryItem strong {
+  font-size: 20px;
+  color: #005b49;
+}
+
+.earningsAmount {
+  font-size: 24px !important;
+  font-weight: 700;
+}
+
+.earningsNote {
+  text-align: center;
+  color: #777;
+  font-size: 11px;
+  margin: 13px 0 0;
+}
+
+@media (max-width: 600px) {
+  .earningsSection {
+    padding: 40px 12px;
+  }
+
+  .earningsHeading {
+    font-size: 20px;
+    gap: 7px;
+    margin-bottom: 25px;
+  }
+
+  .headingDecoration {
+    font-size: 17px;
+  }
+
+  .earningsCard {
+    padding: 22px 14px 15px;
+    border-radius: 18px;
+  }
+
+  .categoryRow {
+    grid-template-columns: 48px 1fr;
+    gap: 10px;
+    min-height: 85px;
+  }
+
+  .categoryIcon {
+    width: 42px;
+    height: 42px;
+    margin-left: 0;
+    font-size: 21px;
+  }
+
+  .categoryInfo {
+    font-size: 13px;
+  }
+
+  .earningsSummary {
+    gap: 12px;
+    flex-direction: column;
+  }
+
+  .summaryItem {
+    font-size: 14px;
+  }
+
+  .earningsAmount {
+    font-size: 21px !important;
+  }
+}

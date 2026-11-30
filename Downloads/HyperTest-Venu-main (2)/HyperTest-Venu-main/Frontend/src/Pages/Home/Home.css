@@ -1,0 +1,519 @@
+
+.home {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+/* =================================
+   HERO SECTION
+================================= */
+
+.hero {
+    width: 100%;
+    min-height: 720px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+}
+
+/* HERO IMAGE */
+
+.hero-background {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    z-index: 0;
+}
+
+/* =================================
+   TEXT CONTENT
+================================= */
+
+.hero-content {
+    position: relative;
+    z-index: 1;
+    width: 43%;
+    max-width: 600px;
+    padding: 50px 0 50px 4.6%;
+    box-sizing: border-box;
+    color: white;
+}
+
+.hero-content h1 {
+    font-size: clamp(28px, 4vw, 64px);
+    font-weight: 800;
+    line-height: 1.1;
+    margin: 0 0 20px;
+}
+
+.hero-content h1 span {
+    color: #70ff64;
+    font-style: italic;
+}
+
+.hero-content > p {
+    font-size: clamp(13px, 1.5vw, 20px);
+    line-height: 1.5;
+    margin: 0 0 30px;
+}
+
+.hero-content > p strong {
+    color: #70ff64;
+}
+
+/* =================================
+   LOGIN BUTTON
+================================= */
+
+.login-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+    max-width: 350px;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 50px;
+    background: #ffffff;
+    color: #064b32;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.login-btn:hover {
+    background: #e0f7ed;
+    transform: translateY(-3px);
+}
+
+.button-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    background: #079b55;
+    color: white;
+    border-radius: 50%;
+    font-size: 22px;
+}
+
+/* =================================
+   HERO FEATURES
+================================= */
+
+.hero-features {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-top: 30px;
+}
+
+.hero-feature {
+    min-width: 85px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    align-self: flex-start;
+    text-align: center;
+}
+
+/* =================================
+   FEATURE ICONS
+================================= */
+
+.hero-feature .feature-icon {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    width: 82px;
+    height: 82px;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 22px;
+    background: linear-gradient(145deg, #ffffff, #eaf8f0);
+    box-shadow:
+        0 8px 22px rgba(0, 65, 45, 0.15),
+        inset 0 1px 4px rgba(255, 255, 255, 0.9);
+    transition: all 0.3s ease;
+}
+
+.hero-feature .feature-icon svg {
+    width: 36px;
+    height: 36px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.hero-feature .trusted-icon {
+    color: #07865e;
+    background: linear-gradient(145deg, #ffffff, #d9f8e8);
+    border-color: #c4f2d7;
+}
+
+.hero-feature .rewards-icon {
+    color: #d99a16;
+    background: linear-gradient(145deg, #fffdf2, #fff0c5);
+    border-color: #f7df9c;
+}
+
+.hero-feature .rewards-icon svg {
+    fill: rgba(245, 184, 55, 0.12);
+}
+
+.hero-feature .brands-icon {
+    color: #087f8c;
+    background: linear-gradient(145deg, #ffffff, #d9f4f3);
+    border-color: #bce9e7;
+}
+
+.hero-feature:hover .feature-icon {
+    transform: translateY(-6px) scale(1.04);
+    box-shadow:
+        0 13px 26px rgba(0, 65, 45, 0.22),
+        inset 0 1px 4px rgba(255, 255, 255, 0.9);
+}
+
+.hero-feature p {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    margin: 10px 0 0;
+}
+
+.feature-divider {
+    width: 2px;
+    height: 60px;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.8);
+}
+
+/* =================================
+   LARGE DESKTOP
+================================= */
+
+@media (min-width: 1400px) {
+    .hero {
+        min-height: 780px;
+    }
+
+    .hero-content {
+        width: 45%;
+        padding-left: 6%;
+    }
+}
+
+/* =================================
+   TABLET AND SMALL DESKTOP
+================================= */
+
+@media (max-width: 1000px) and (min-width: 769px) {
+    .hero {
+        min-height: 750px;
+    }
+
+    .hero-content {
+        width: 40%;
+        max-width: 400px;
+        padding-left: 4%;
+    }
+
+    .hero-content h1 {
+        font-size: 34px;
+    }
+
+    .hero-content > p {
+        font-size: 14px;
+    }
+
+    .login-btn {
+        max-width: 280px;
+        padding: 11px 15px;
+        font-size: 15px;
+    }
+
+    .hero-features {
+        gap: 12px;
+    }
+
+    .hero-feature {
+        min-width: 65px;
+    }
+
+    .hero-feature .feature-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 17px;
+    }
+
+    .hero-feature .feature-icon svg {
+        width: 29px;
+        height: 29px;
+    }
+
+    .hero-feature p {
+        font-size: 12px;
+    }
+}
+
+/* =================================
+   SMALL TABLETS
+================================= */
+
+@media (max-width: 768px) and (min-width: 601px) {
+    .hero {
+        min-height: 600px;
+    }
+
+    .hero-background {
+        object-position: 60% center;
+    }
+
+    .hero-content {
+        width: 43%;
+        padding-left: 3%;
+    }
+
+    .hero-content h1 {
+        font-size: 27px;
+    }
+
+    .hero-content > p {
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .login-btn {
+        max-width: 240px;
+        padding: 10px;
+        font-size: 14px;
+    }
+
+    .hero-features {
+        gap: 8px;
+        margin-top: 20px;
+    }
+
+    .hero-feature {
+        min-width: 55px;
+    }
+
+    .hero-feature .feature-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+    }
+
+    .hero-feature .feature-icon svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .hero-feature p {
+        font-size: 10px;
+    }
+
+    .feature-divider {
+        height: 45px;
+    }
+}
+
+/* =================================
+   MOBILE - EXTRAPE STYLE
+================================= */
+
+@media (max-width: 600px) {
+
+    /* Main hero becomes a vertical layout */
+
+    .hero {
+        min-height: auto;
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    /* Show the COMPLETE hero image */
+
+    .hero-background {
+        position: relative;
+        inset: auto;
+        display: block;
+        width: 100%;
+        height: auto;
+        max-width: 100%;
+        object-fit: contain;
+        object-position: center;
+        flex-shrink: 0;
+    }
+
+    /* Content below the image */
+
+    .hero-content {
+        position: relative;
+        width: 100%;
+        max-width: 100%;
+        padding: 35px 22px 40px;
+        box-sizing: border-box;
+        color: #111111;
+        background: #ffffff;
+    }
+
+    /* Heading */
+
+    .hero-content h1 {
+        font-size: 34px;
+        line-height: 1.28;
+        font-weight: 800;
+        margin: 0 0 18px;
+        color: #111111;
+    }
+
+    .hero-content h1 span {
+        color: #079b55;
+        font-style: normal;
+    }
+
+    /* Description */
+
+    .hero-content > p {
+        font-size: 15px;
+        line-height: 1.6;
+        margin: 0 0 22px;
+        color: #555555;
+    }
+
+    .hero-content > p strong {
+        color: #079b55;
+    }
+
+    /* Button */
+
+    .login-btn {
+        width: 100%;
+        max-width: 350px;
+        padding: 10px 15px 10px 20px;
+        font-size: 15px;
+        background: #079b55;
+        color: #ffffff;
+    }
+
+    .login-btn:hover {
+        background: #067c45;
+    }
+
+    .button-arrow {
+        width: 36px;
+        height: 36px;
+        background: #ffffff;
+        color: #079b55;
+        font-size: 20px;
+    }
+
+    /* Feature icons */
+
+    .hero-features {
+        display: flex;
+        justify-content: flex-start;
+        align-items: flex-start;
+        gap: 12px;
+        margin-top: 30px;
+        flex-wrap: nowrap;
+    }
+
+    .hero-feature {
+        min-width: 65px;
+        flex: 0 1 75px;
+        align-items: center;
+        text-align: center;
+    }
+
+    .hero-feature .feature-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 15px;
+        border: 2px solid #e0eee7;
+        box-shadow: 0 4px 12px rgba(0, 65, 45, 0.08);
+    }
+
+    .hero-feature .feature-icon svg {
+        width: 26px;
+        height: 26px;
+    }
+
+    .hero-feature p {
+        color: #333333;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.4;
+        margin-top: 9px;
+    }
+
+    .feature-divider {
+        height: 42px;
+        width: 1px;
+        margin-top: 5px;
+        background: #d9e5de;
+    }
+}
+
+/* =================================
+   EXTRA SMALL MOBILE
+================================= */
+
+@media (max-width: 380px) {
+
+    .hero-content {
+        padding: 30px 18px 35px;
+    }
+
+    .hero-content h1 {
+        font-size: 30px;
+    }
+
+    .hero-content > p {
+        font-size: 14px;
+    }
+
+    .hero-features {
+        gap: 8px;
+    }
+
+    .hero-feature {
+        min-width: 58px;
+    }
+
+    .hero-feature .feature-icon {
+        width: 47px;
+        height: 47px;
+        border-radius: 13px;
+    }
+
+    .hero-feature .feature-icon svg {
+        width: 23px;
+        height: 23px;
+    }
+
+    .hero-feature p {
+        font-size: 10px;
+    }
+
+    .feature-divider {
+        height: 38px;
+    }
+}

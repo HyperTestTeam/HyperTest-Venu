@@ -1,0 +1,627 @@
+
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import "./Register.css";
+import API from "../../Services/api";
+
+export default function Register() {
+    const navigate = useNavigate();
+
+    const [formData, setFormData] = useState({
+        full_name: "",
+        mobile_number: "",
+        email: "",
+    });
+
+    const [currentStep, setCurrentStep] = useState(1);
+    const [applicantId, setApplicantId] = useState(null);
+
+    const [verificationType, setVerificationType] = useState("");
+    const [otp, setOtp] = useState("");
+    const [otpSent, setOtpSent] = useState(false);
+    const [otpVerified, setOtpVerified] = useState(false);
+
+    const [paymentMethod, setPaymentMethod] = useState("");
+
+    const [loading, setLoading] = useState(false);
+    const [success, setSuccess] = useState("");
+    const [error, setError] = useState("");
+
+    const registrationAmount = 599;
+
+    const steps = ["Personal Details", "Verification", "Payment"];
+
+    const loadRazorpayScript = () => {
+        return new Promise((resolve) => {
+            if (window.Razorpay) {
+                resolve(true);
+                return;
+            }
+
+            const script = document.createElement("script");
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            document.body.appendChild(script);
+        });
+    };
+
+    const validatePersonalDetails = () => {
+        if (!/^[a-zA-Z\s]+$/.test(formData.full_name.trim())) {
+            return "Please enter a valid full name.";
+        }
+
+        if (!/^\d{10}$/.test(formData.mobile_number)) {
+            return "Please enter a valid 10-digit mobile number.";
+        }
+
+        if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/.test(formData.email)) {
+            return "Please enter a valid Gmail address.";
+        }
+
+        return "";
+    };
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        let updatedValue = value;
+
+        if (name === "full_name") {
+            updatedValue = value.replace(/[^a-zA-Z\s]/g, "");
+        }
+
+        if (name === "mobile_number") {
+            updatedValue = value.replace(/\D/g, "").slice(0, 10);
+        }
+
+        if (name === "email") {
+            updatedValue = value.toLowerCase().replace(/\s/g, "");
+        }
+
+        setFormData((prev) => ({
+            ...prev,
+            [name]: updatedValue,
+        }));
+    };
+
+    // Select method and send OTP immediately
+    const handleVerificationSelection = async (type) => {
+        setError("");
+        setSuccess("");
+
+        if (applicantId && verificationType !== type) {
+            setError("Verification method cannot be changed after registration details are saved.");
+            return;
+        }
+
+        if (applicantId && otpSent && verificationType === type) {
+            setCurrentStep(2);
+            setSuccess("OTP has already been sent. Please enter it.");
+            return;
+        }
+
+        const validationError = validatePersonalDetails();
+
+        if (validationError) {
+            setError(validationError);
+            return;
+        }
+
+        setVerificationType(type);
+        setOtp("");
+        setOtpVerified(false);
+        setLoading(true);
+
+        let savedApplicantId = applicantId;
+
+        try {
+            if (!savedApplicantId) {
+                const applicantResponse = await API.post(
+                    "applicants/",
+                    formData
+                );
+
+                savedApplicantId = applicantResponse.data.id;
+
+                if (!savedApplicantId) {
+                    throw new Error("Applicant registration failed.");
+                }
+
+                setApplicantId(savedApplicantId);
+            }
+
+            const otpResponse = await API.post(
+                "applicants/otp/request/",
+                {
+                    applicant_id: savedApplicantId,
+                    verification_type: type,
+                }
+            );
+
+            setOtpSent(true);
+            setOtp("");
+            setCurrentStep(2);
+
+            setSuccess(
+                otpResponse.data.message ||
+                `OTP sent successfully to your ${type === "mobile" ? "mobile number" : "email address"}.`
+            );
+
+        } catch (err) {
+            const data = err.response?.data;
+
+            if (data && typeof data === "object") {
+                setError(
+                    Object.entries(data)
+                        .map(([field, messages]) => {
+                            const details = Array.isArray(messages)
+                                ? messages.join(", ")
+                                : String(messages);
+
+                            return `${field.replaceAll("_", " ")}: ${details}`;
+                        })
+                        .join(" | ")
+                );
+            } else {
+                setError(err.message || "Unable to send OTP. Please try again.");
+            }
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+
+        setError("");
+        setSuccess("");
+
+        if (currentStep === 1) {
+            const validationError = validatePersonalDetails();
+
+            if (validationError) {
+                setError(validationError);
+                return;
+            }
+
+            if (!verificationType || !otpSent) {
+                setError("Please select a verification method to receive your OTP.");
+            }
+        }
+
+        if (currentStep === 2) {
+            if (!otpVerified) {
+                setError("Please verify your OTP before continuing.");
+                return;
+            }
+
+            setCurrentStep(3);
+        }
+    };
+
+    const handleStepClick = (step) => {
+        setError("");
+        setSuccess("");
+
+        if (step > 1 && (!applicantId || !otpSent)) {
+            setError("Please complete your personal details and send the OTP first.");
+            setCurrentStep(1);
+            return;
+        }
+
+        if (step > 2 && !otpVerified) {
+            setError("Please verify your OTP first.");
+            setCurrentStep(2);
+            return;
+        }
+
+        setCurrentStep(step);
+    };
+
+    const handleVerifyOTP = async () => {
+        setError("");
+        setSuccess("");
+
+        if (!/^\d{6}$/.test(otp)) {
+            setError("Please enter a valid 6-digit OTP.");
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const response = await API.post(
+                "applicants/otp/verify/",
+                {
+                    applicant_id: applicantId,
+                    verification_type: verificationType,
+                    otp,
+                }
+            );
+
+            if (response.data.verified) {
+                setOtpVerified(true);
+                setSuccess("OTP verified successfully.");
+            } else {
+                setError("OTP verification failed. Please try again.");
+            }
+
+        } catch (err) {
+            const data = err.response?.data;
+
+            setError(
+                data && typeof data === "object"
+                    ? Object.values(data).flat().join(" ")
+                    : "Unable to connect to the server."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleProceedPayment = async () => {
+        setError("");
+        setSuccess("");
+
+        if (!paymentMethod) {
+            setError("Please select a payment method.");
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const scriptLoaded = await loadRazorpayScript();
+
+            if (!scriptLoaded) {
+                throw new Error("Unable to load Razorpay. Check your internet connection.");
+            }
+
+            const orderResponse = await API.post(
+                "payments/create/",
+                {
+                    applicant_id: applicantId,
+                    payment_method: paymentMethod,
+                }
+            );
+
+            const orderData = orderResponse.data;
+
+            if (
+                !orderData.razorpay_order_id ||
+                !orderData.razorpay_key_id ||
+                !orderData.payment_id
+            ) {
+                throw new Error("Invalid Razorpay order response.");
+            }
+
+            const options = {
+                key: orderData.razorpay_key_id,
+                amount: orderData.amount,
+                currency: orderData.currency,
+                name: "ZayloPe",
+                description: "Registration Membership Fee",
+                order_id: orderData.razorpay_order_id,
+
+                prefill: {
+                    name: orderData.applicant_name || formData.full_name,
+                    email: orderData.applicant_email || formData.email,
+                    contact: orderData.applicant_mobile || formData.mobile_number,
+                },
+
+                theme: {
+                    color: "#16a34a",
+                },
+
+                handler: async function (response) {
+                    setLoading(true);
+                    setError("");
+                    setSuccess("Verifying your payment...");
+
+                    try {
+                        const verifyResponse = await API.post(
+                            "payments/verify/",
+                            {
+                                payment_id: orderData.payment_id,
+                                razorpay_order_id: response.razorpay_order_id,
+                                razorpay_payment_id: response.razorpay_payment_id,
+                                razorpay_signature: response.razorpay_signature,
+                            }
+                        );
+
+                        if (verifyResponse.data.verified) {
+                            setSuccess("Payment successful! Registration completed.");
+
+                            setTimeout(() => {
+                                navigate("/login");
+                            }, 2000);
+                        } else {
+                            setError("Payment verification failed.");
+                        }
+
+                    } catch (err) {
+                        setError(
+                            err.response?.data?.error ||
+                            "Unable to verify payment. Please contact support."
+                        );
+                    } finally {
+                        setLoading(false);
+                    }
+                },
+
+                modal: {
+                    ondismiss: function () {
+                        setError("Payment window closed. You can try again.");
+                        setLoading(false);
+                    },
+                },
+            };
+
+            const razorpay = new window.Razorpay(options);
+
+            razorpay.on("payment.failed", function (response) {
+                setError(
+                    response.error?.description || "Payment failed. Please try again."
+                );
+                setLoading(false);
+            });
+
+            razorpay.open();
+
+        } catch (err) {
+            setError(
+                err.response?.data?.error ||
+                err.message ||
+                "Unable to start payment."
+            );
+            setLoading(false);
+        }
+    };
+
+    const selectedContact =
+        verificationType === "mobile"
+            ? formData.mobile_number
+            : formData.email;
+
+    const selectedVerificationName =
+        verificationType === "mobile" ? "Mobile Number" : "Email Address";
+
+    return (
+        <div className="register-page">
+            <div className="register-container">
+
+                <h1>Applicant Registration</h1>
+
+                <p className="register-description">
+                    Complete all three sections to finish your ZayloPe registration.
+                </p>
+
+                <div className="register-progress">
+                    {steps.map((step, index) => {
+                        const stepNumber = index + 1;
+
+                        return (
+                            <span
+                                key={stepNumber}
+                                className={
+                                    currentStep === stepNumber
+                                        ? "active-step"
+                                        : currentStep > stepNumber
+                                        ? "completed-step"
+                                        : ""
+                                }
+                                onClick={() => handleStepClick(stepNumber)}
+                            >
+                                {stepNumber}. {step}
+                            </span>
+                        );
+                    })}
+                </div>
+
+                <form className="register-form" onSubmit={handleSubmit}>
+
+                    {/* PERSONAL DETAILS */}
+                    {currentStep === 1 && (
+                        <>
+                            <h2>Personal Information</h2>
+
+                            <label>Full Name</label>
+                            <input
+                                type="text"
+                                name="full_name"
+                                value={formData.full_name}
+                                onChange={handleChange}
+                                placeholder="Enter your full name"
+                                required
+                                disabled={!!applicantId}
+                            />
+
+                            <label>Mobile Number</label>
+                            <input
+                                type="tel"
+                                name="mobile_number"
+                                value={formData.mobile_number}
+                                onChange={handleChange}
+                                placeholder="Enter your 10-digit mobile number"
+                                maxLength={10}
+                                required
+                                disabled={!!applicantId}
+                            />
+
+                            <label>Email Address</label>
+                            <input
+                                type="email"
+                                name="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                placeholder="Enter your Gmail address"
+                                required
+                                disabled={!!applicantId}
+                            />
+
+                            <div className="verification-selection">
+                                <h3>Choose OTP Verification Method</h3>
+
+                                <p>
+                                    Select your preferred method. OTP will be sent immediately.
+                                </p>
+
+                                <div className="otp-method-buttons">
+                                    <button
+                                        type="button"
+                                        className={verificationType === "mobile" ? "selected-verification" : ""}
+                                        onClick={() => handleVerificationSelection("mobile")}
+                                        disabled={loading || (!!applicantId && verificationType !== "mobile")}
+                                    >
+                                        {loading && verificationType === "mobile"
+                                            ? "Sending..."
+                                            : "Mobile OTP"}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className={verificationType === "email" ? "selected-verification" : ""}
+                                        onClick={() => handleVerificationSelection("email")}
+                                        disabled={loading || (!!applicantId && verificationType !== "email")}
+                                    >
+                                        {loading && verificationType === "email"
+                                            ? "Sending..."
+                                            : "Email OTP"}
+                                    </button>
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* OTP VERIFICATION */}
+                    {currentStep === 2 && (
+                        <>
+                            <h2>{selectedVerificationName} Verification</h2>
+
+                            <label>{selectedVerificationName}</label>
+
+                            <input
+                                type={verificationType === "mobile" ? "tel" : "email"}
+                                value={selectedContact}
+                                readOnly
+                            />
+
+                            {!otpVerified ? (
+                                <>
+                                    <label>Enter 6-Digit OTP</label>
+
+                                    <input
+                                        type="text"
+                                        value={otp}
+                                        onChange={(e) =>
+                                            setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                                        }
+                                        placeholder="Enter your 6-digit OTP"
+                                        maxLength={6}
+                                        inputMode="numeric"
+                                        autoComplete="one-time-code"
+                                    />
+
+                                    <button
+                                        type="button"
+                                        onClick={handleVerifyOTP}
+                                        disabled={loading || otp.length !== 6}
+                                    >
+                                        {loading ? "Verifying..." : "Verify OTP"}
+                                    </button>
+                                </>
+                            ) : (
+                                <p className="register-success">
+                                    {selectedVerificationName} verified successfully.
+                                </p>
+                            )}
+                        </>
+                    )}
+
+                    {/* PAYMENT */}
+                    {currentStep === 3 && (
+                        <>
+                            <h2>Payment Details</h2>
+
+                            <p>Complete your registration by paying the membership fee.</p>
+
+                            <div className="payment-section">
+                                <div className="payment-amount">
+                                    <label>Membership Amount</label>
+                                    <h2>₹{registrationAmount}/-</h2>
+                                </div>
+
+                                <h3>Select Payment Method</h3>
+
+                                <div className="payment-methods">
+                                    {["UPI", "CREDIT_CARD", "DEBIT_CARD"].map((method) => (
+                                        <label
+                                            key={method}
+                                            className={
+                                                paymentMethod === method
+                                                    ? "payment-method selected-payment"
+                                                    : "payment-method"
+                                            }
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="payment_method"
+                                                value={method}
+                                                checked={paymentMethod === method}
+                                                onChange={(e) => setPaymentMethod(e.target.value)}
+                                            />
+
+                                            <span>
+                                                {method === "CREDIT_CARD"
+                                                    ? "Credit Card"
+                                                    : method === "DEBIT_CARD"
+                                                    ? "Debit Card"
+                                                    : "UPI"}
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+
+                                <button
+                                    type="button"
+                                    className="payment-submit-button"
+                                    onClick={handleProceedPayment}
+                                    disabled={loading}
+                                >
+                                    {loading ? "Processing Payment..." : "Proceed to Payment"}
+                                </button>
+                            </div>
+                        </>
+                    )}
+
+                    {/* SINGLE MESSAGE AREA */}
+                    {error && <p className="register-error">{error}</p>}
+                    {success && <p className="register-success">{success}</p>}
+
+                    {/* NAVIGATION */}
+                    <div className="register-buttons">
+                        {currentStep > 1 && (
+                            <button
+                                type="button"
+                                onClick={() => handleStepClick(currentStep - 1)}
+                                disabled={loading}
+                            >
+                                Back
+                            </button>
+                        )}
+
+                        {currentStep === 2 && (
+                            <button
+                                type="submit"
+                                disabled={loading || !otpVerified}
+                            >
+                                Continue
+                            </button>
+                        )}
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    );
+}

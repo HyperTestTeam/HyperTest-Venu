@@ -1,0 +1,9 @@
+Django
+gunicorn
+dj-database-url
+python-dotenv
+mysqlclient
+PyMySQL
+djangorestframework
+django-cors-headers
+razorpay

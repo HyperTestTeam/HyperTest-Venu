@@ -1,0 +1,492 @@
+
+/* ==============================
+   REGISTER PAGE
+============================== */
+
+.register-page {
+    width: 100%;
+    min-height: 80vh;
+    padding: 50px 20px;
+    background: #f7faf8;
+    box-sizing: border-box;
+}
+
+.register-container {
+    width: 100%;
+    max-width: 750px;
+    margin: 0 auto;
+    padding: 35px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    box-sizing: border-box;
+}
+
+/* HEADER */
+
+.register-container h1 {
+    color: #202124;
+    text-align: center;
+    margin: 0 0 10px;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.register-description {
+    text-align: center;
+    color: #666;
+    margin-bottom: 30px;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+/* PROGRESS STEPS */
+
+.register-progress {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 30px;
+    padding-bottom: 18px;
+    border-bottom: 2px solid #eeeeee;
+    font-size: 14px;
+    color: #888;
+}
+
+.register-progress span {
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+}
+
+.register-progress span:hover {
+    color: #16a34a;
+}
+
+.active-step {
+    color: #16a34a !important;
+    font-weight: 700;
+}
+
+.completed-step {
+    color: #15803d !important;
+    font-weight: 600;
+}
+
+/* FORM */
+
+.register-form {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.register-form h2 {
+    margin: 0 0 20px;
+    color: #202124;
+    font-size: 23px;
+    font-weight: 700;
+}
+
+.register-form h3 {
+    color: #202124;
+    font-size: 18px;
+    margin: 20px 0 12px;
+}
+
+.register-form p {
+    color: #555;
+    line-height: 1.5;
+    margin: 0 0 15px;
+}
+
+/* LABELS */
+
+.register-form label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #333;
+    font-size: 14px;
+}
+
+/* INPUT FIELDS */
+
+.register-form input {
+    width: 100%;
+    min-width: 0;
+    padding: 13px 14px;
+    margin-bottom: 18px;
+    border: 1px solid #d5d5d5;
+    border-radius: 6px;
+    font-size: 15px;
+    color: #202124;
+    outline: none;
+    background: #ffffff;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.register-form input::placeholder {
+    color: #999;
+}
+
+.register-form input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.10);
+}
+
+.register-form input[readonly],
+.register-form input:disabled {
+    background: #f3f7f5;
+    color: #555;
+    cursor: default;
+}
+
+/* OTP INPUT */
+
+.register-form input[maxlength="6"] {
+    letter-spacing: 4px;
+    font-weight: 600;
+}
+
+/* GENERAL BUTTONS */
+
+.register-form button {
+    padding: 13px 20px;
+    background: #16a34a;
+    color: #ffffff;
+    border: none;
+    border-radius: 7px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.register-form button:hover {
+    background: #087b3d;
+}
+
+.register-form button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* VERIFICATION METHOD */
+
+.verification-selection {
+    width: 100%;
+    margin-top: 10px;
+}
+
+.verification-selection h3 {
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.verification-selection p {
+    font-size: 14px;
+}
+
+.otp-method-buttons {
+    display: flex;
+    gap: 15px;
+    margin: 15px 0 20px;
+    width: 100%;
+}
+
+.register-form .otp-method-buttons button {
+    flex: 1;
+    background: #ffffff;
+    color: #16a34a;
+    border: 2px solid #16a34a;
+    border-radius: 8px;
+}
+
+.register-form .otp-method-buttons button:hover {
+    background: #f0fdf4;
+}
+
+.register-form .otp-method-buttons button.selected-verification {
+    background: #f0fdf4;
+    border-color: #15803d;
+    color: #15803d;
+}
+
+/* OTP VERIFICATION */
+
+.selected-otp-section {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-top: 10px;
+}
+
+.selected-otp-section h3 {
+    margin-top: 5px;
+}
+
+.selected-otp-section button {
+    width: 100%;
+    margin-bottom: 15px;
+}
+
+/* SUCCESS MESSAGE */
+
+.register-success {
+    color: #15803d !important;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    padding: 12px 15px;
+    border-radius: 6px;
+    margin: 10px 0 18px !important;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* ERROR MESSAGE */
+
+.register-error {
+    color: #dc2626 !important;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    padding: 12px 15px;
+    border-radius: 6px;
+    margin: 10px 0 18px !important;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* BACK AND CONTINUE */
+
+.register-buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 15px;
+    width: 100%;
+}
+
+.register-buttons button[type="submit"] {
+    flex: 1;
+}
+
+.register-buttons button[type="button"] {
+    background: #e5e7eb;
+    color: #333;
+}
+
+.register-buttons button[type="button"]:hover {
+    background: #d1d5db;
+}
+
+/* PAYMENT SECTION */
+
+.payment-section {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-top: 10px;
+}
+
+.payment-amount {
+    margin-bottom: 15px;
+}
+
+.payment-amount h2 {
+    margin: 0 0 20px;
+    color: #16a34a;
+    font-size: 28px;
+}
+
+/* PAYMENT METHODS */
+
+.payment-section h3 {
+    font-size: 18px;
+    margin: 10px 0 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.payment-methods {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+.register-form .payment-method {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 15px;
+    margin: 0;
+    background: #ffffff;
+    color: #333;
+    border: 1px solid #d5d5d5;
+    border-radius: 7px;
+    font-size: 15px;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.register-form .payment-method input[type="radio"] {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: #16a34a;
+}
+
+.register-form .payment-method:hover {
+    border-color: #16a34a;
+    background: #f8fdf9;
+}
+
+.register-form .payment-method.selected-payment {
+    border: 2px solid #16a34a;
+    background: #f0fdf4;
+}
+
+/* PAYMENT BUTTON */
+
+.register-form .payment-submit-button {
+    width: 100%;
+    margin-top: 5px;
+    background: #16a34a;
+}
+
+.register-form .payment-submit-button:hover {
+    background: #087b3d;
+}
+
+/* TABLET */
+
+@media (max-width: 768px) {
+    .register-page {
+        padding: 35px 15px;
+    }
+
+    .register-container {
+        max-width: 650px;
+        padding: 28px;
+    }
+
+    .register-container h1 {
+        font-size: 27px;
+    }
+
+    .register-progress {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 15px;
+    }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+    .register-page {
+        min-height: 100vh;
+        padding: 20px 12px;
+    }
+
+    .register-container {
+        padding: 22px 18px;
+        border-radius: 10px;
+    }
+
+    .register-container h1 {
+        font-size: 24px;
+    }
+
+    .register-description {
+        font-size: 14px;
+        margin-bottom: 22px;
+    }
+
+    .register-progress {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        font-size: 12px;
+        margin-bottom: 24px;
+    }
+
+    .register-progress span {
+        white-space: normal;
+    }
+
+    .register-form h2 {
+        font-size: 21px;
+    }
+
+    .register-form h3 {
+        font-size: 17px;
+    }
+
+    .register-form input {
+        padding: 12px;
+        font-size: 14px;
+    }
+
+    .register-form label {
+        font-size: 13px;
+    }
+
+    .register-form button {
+        padding: 13px;
+        font-size: 14px;
+    }
+
+    .otp-method-buttons {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .register-buttons {
+        flex-direction: row;
+    }
+
+    .payment-amount h2 {
+        font-size: 25px;
+    }
+
+    .register-form .payment-method {
+        font-size: 14px;
+        padding: 13px;
+    }
+
+    .register-error,
+    .register-success {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* SMALL MOBILE */
+
+@media (max-width: 380px) {
+    .register-container {
+        padding: 18px 14px;
+    }
+
+    .register-container h1 {
+        font-size: 22px;
+    }
+
+    .register-progress {
+        grid-template-columns: 1fr;
+    }
+
+    .register-buttons {
+        flex-direction: column;
+    }
+
+    .register-buttons button {
+        width: 100%;
+    }
+}

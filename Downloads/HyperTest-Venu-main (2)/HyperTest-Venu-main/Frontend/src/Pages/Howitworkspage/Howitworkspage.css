@@ -1,0 +1,222 @@
+
+.full-how-page {
+    width: 100%;
+    background: #ffffff;
+    color:#15803d;
+    font-family: Arial, sans-serif;
+}
+
+/* HERO */
+.full-how-hero {
+    padding: 100px 20px;
+    text-align: center;
+    background: #528675;
+    color: white;
+}
+
+.full-how-tag {
+    padding: 10px 20px;
+    border: 1px solid white;
+    border-radius: 30px;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+
+.full-how-hero h1 {
+    font-size: clamp(35px, 5vw, 55px);
+    margin: 30px 0 20px;
+}
+
+.full-how-hero h1 span {
+    color: #e0f4b9;
+}
+
+.full-how-hero p {
+    max-width: 650px;
+    margin: auto;
+    line-height: 1.8;
+    font-size: 17px;
+}
+
+.full-how-button {
+    display: inline-block;
+    margin-top: 30px;
+    padding: 15px 30px;
+    background: white;
+    color: #528675;
+    border-radius: 7px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+/* STEPS */
+.full-how-steps {
+    padding: 85px 9%;
+}
+
+.full-how-heading {
+    text-align: center;
+    margin-bottom: 45px;
+}
+
+.full-how-heading span,
+.full-how-features span {
+    color: #528675;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.full-how-heading h2 {
+    font-size: 35px;
+}
+
+.full-how-heading p {
+    color: #77847c;
+}
+
+.full-how-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 25px;
+}
+
+.full-how-card {
+    padding: 30px;
+    background: #f4f8f5;
+    border-radius: 12px;
+    border-bottom: 4px solid #528675;
+    transition: 0.3s;
+}
+
+.full-how-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+}
+
+.full-how-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #528675;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.full-how-icon {
+    font-size: 35px;
+}
+
+.full-how-card h3 {
+    margin-top: 25px;
+    color: #315e4e;
+}
+
+.full-how-card p {
+    color: #77847c;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+/* FEATURES */
+.full-how-features {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 50px;
+    padding: 85px 10%;
+    background: #f4f8f5;
+}
+
+.full-how-features > div {
+    flex: 1;
+}
+
+.full-how-features h2 {
+    font-size: 35px;
+    line-height: 1.3;
+}
+
+.full-how-features p {
+    color: #77847c;
+    line-height: 1.9;
+}
+
+.full-how-feature-list {
+    display: grid;
+    gap: 20px;
+}
+
+.full-how-feature-list div {
+    padding: 18px;
+    background: white;
+    border-radius: 8px;
+    color: #315e4e;
+    font-weight: bold;
+}
+
+/* NOTE */
+.full-how-note {
+    padding: 65px 10%;
+    text-align: center;
+}
+
+.full-how-note h2 {
+    font-size: 30px;
+}
+
+.full-how-note p {
+    max-width: 750px;
+    margin: auto;
+    color: #77847c;
+    line-height: 1.9;
+}
+
+/* CTA */
+.full-how-cta {
+    padding: 75px 20px;
+    text-align: center;
+    background: #528675;
+    color: white;
+}
+
+.full-how-cta h2 {
+    font-size: 35px;
+}
+
+.full-how-cta p {
+    line-height: 1.8;
+}
+
+.full-how-cta a {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 15px 30px;
+    background: white;
+    color: #528675;
+    border-radius: 7px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+/* RESPONSIVE */
+@media (max-width: 850px) {
+    .full-how-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .full-how-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .full-how-features {
+        flex-direction: column;
+        padding: 60px 7%;
+    }
+
+    .full-how-features h2 {
+        font-size: 28px;
+    }
+}

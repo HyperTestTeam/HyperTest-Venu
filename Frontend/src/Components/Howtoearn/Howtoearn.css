@@ -1,0 +1,117 @@
+
+.how-earn-section {
+  width: 100%;
+  padding: 65px 20px;
+  background: #ffffff;
+  font-family: Arial, sans-serif;
+}
+
+.how-earn-container {
+  max-width: 1150px;
+  margin: 0 auto;
+}
+
+.how-earn-heading {
+  text-align: center;
+  margin-bottom: 55px;
+}
+
+.how-earn-heading span {
+  color: #00b99a;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.how-earn-heading h2 {
+  color: #102b29;
+  font-size: 32px;
+  margin: 12px 0;
+}
+
+.how-earn-heading p {
+  color: #666;
+  font-size: 16px;
+}
+
+.how-earn-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 35px;
+}
+
+.how-earn-card {
+  text-align: center;
+  padding: 20px 15px;
+}
+
+.how-earn-icon {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: #00b99a;
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 18px;
+}
+
+.how-earn-icon svg {
+  width: 43px;
+  height: 43px;
+}
+
+.how-earn-card h3 {
+  color: #102b29;
+  font-size: 20px;
+  margin: 12px 0;
+  line-height: 1.4;
+}
+
+.how-earn-card p {
+  color: #555;
+  font-size: 16px;
+  line-height: 1.7;
+  margin: 0 auto;
+  max-width: 300px;
+}
+
+/* Mobile layout */
+@media (max-width: 600px) {
+  .how-earn-section {
+    padding: 35px 18px;
+  }
+
+  .how-earn-heading {
+    margin-bottom: 25px;
+  }
+
+  .how-earn-heading h2 {
+    font-size: 25px;
+  }
+
+  .how-earn-grid {
+    grid-template-columns: 1fr;
+    gap: 45px;
+  }
+
+  .how-earn-card {
+    padding: 5px 0;
+  }
+
+  .how-earn-icon {
+    width: 90px;
+    height: 90px;
+    margin-bottom: 14px;
+  }
+
+  .how-earn-card h3 {
+    font-size: 20px;
+  }
+
+  .how-earn-card p {
+    font-size: 16px;
+  }
+}

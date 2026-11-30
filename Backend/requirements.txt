@@ -6,3 +6,4 @@ mysqlclient
 PyMySQL
 djangorestframework
 django-cors-headers
+razorpay

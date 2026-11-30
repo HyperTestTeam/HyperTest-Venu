@@ -1,76 +1,90 @@
 
-.extrape-how {
-  padding: 65px 8%;
-  background: #548d7c;
-  color: #ffffff;
+/* ==============================
+   ZAYLOPE HOW IT WORKS SECTION
+============================== */
+
+.zaylope-how {
+    width: 100%;
+    padding: 65px 8%;
+    background: #04f4b8;
+    color: #ffffff;
+    box-sizing: border-box;
 }
 
-.extrape-how-header {
+.zaylope-how-header {
   text-align: center;
   margin-bottom: 45px;
 }
 
-.extrape-how-header h2 {
+.zaylope-how-header h2 {
   font-size: 36px;
   font-weight: 700;
   margin-bottom: 12px;
 }
 
-.extrape-how-header p {
+.zaylope-how-header p {
   font-size: 16px;
   color: #e9f4ef;
 }
 
-.extrape-how-grid {
+/* Five cards in one row */
+
+.zaylope-how-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 22px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
 }
 
-.extrape-how-card {
+.zaylope-how-card {
   background: #ffffff;
   color: #222222;
   border-radius: 12px;
-  padding: 28px 22px;
+  padding: 22px 8px;
   text-align: center;
   min-height: 270px;
+  min-width: 0;
   transition: transform 0.3s ease;
 }
 
-.extrape-how-card:hover {
+.zaylope-how-card:hover {
   transform: translateY(-6px);
 }
 
-.extrape-how-icon {
-  font-size: 42px;
+.zaylope-how-icon {
+  font-size: 36px;
   margin-bottom: 18px;
 }
 
-.extrape-how-number {
+.zaylope-how-number {
   color: #548d7c;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1px;
 }
 
-.extrape-how-card h3 {
-  font-size: 19px;
+.zaylope-how-card h3 {
+  font-size: 16px;
   margin: 15px 0;
   line-height: 1.4;
+  overflow-wrap: break-word;
 }
 
-.extrape-how-card p {
+.zaylope-how-card p {
   color: #666666;
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: break-word;
 }
 
-.extrape-how-cta {
+/* CTA BUTTON */
+
+.zaylope-how-cta {
   text-align: center;
   margin-top: 40px;
 }
 
-.extrape-how-cta a {
+.zaylope-how-cta a {
   display: inline-block;
   background: #ffffff;
   color: #548d7c;
@@ -80,26 +94,40 @@
   font-weight: 700;
 }
 
-.extrape-how-cta a:hover {
+.zaylope-how-cta a:hover {
   background: #eaf4ef;
 }
 
-@media (max-width: 1000px) {
-  .extrape-how-grid {
-    grid-template-columns: repeat(2, 1fr);
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 1024px) {
+  .zaylope-how-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 600px) {
-  .extrape-how {
+  .zaylope-how {
     padding: 45px 5%;
   }
 
-  .extrape-how-header h2 {
+  .zaylope-how-header h2 {
     font-size: 27px;
   }
 
-  .extrape-how-grid {
+  .zaylope-how-grid {
     grid-template-columns: 1fr;
+  }
+
+  .zaylope-how-card {
+    padding: 28px 22px;
+  }
+
+  .zaylope-how-card h3 {
+    font-size: 19px;
+  }
+
+  .zaylope-how-card p {
+    font-size: 14px;
   }
 }

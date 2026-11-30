@@ -29,3 +29,6 @@ Frontend/build/
 .DS_Store
 Thumbs.db
 Backend/venv/
+
+# Database backups
+Backend/zaylope_before_duplicate_cleanup.sql

@@ -1,3 +1,4 @@
+
 import "./Howtoearn.css";
 
 const steps = [
@@ -9,7 +10,7 @@ const steps = [
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
-          d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V4a1 1 0 0 1 1-1h9l7.6 7.6a2 2 0 0 1 0 2.8Z"
+          d="M20.59 13.41 11 3.83V3H4a1 1 0 0 0-1 1v7h.83l9.58 9.59a2 2 0 0 0 2.83 0l3.35-3.35a2 2 0 0 0 0-2.83Z"
           fill="currentColor"
         />
         <circle cx="7.5" cy="7.5" r="1.5" fill="#00b99a" />
@@ -24,11 +25,20 @@ const steps = [
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
-          d="M10 13.5 14 9.5M8.5 15l-1 1a4 4 0 0 1-5.7-5.7l4-4a4 4 0 0 1 5.7 0M15.5 9l1-1a4 4 0 0 1 5.7 5.7l-4 4a4 4 0 0 1-5.7 0"
+          d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
           fill="none"
           stroke="currentColor"
           strokeWidth="2.5"
           strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
     ),
@@ -40,9 +50,36 @@ const steps = [
       "Share your earning links with friends and family. Earn commission on eligible purchases.",
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle
+          cx="18"
+          cy="5"
+          r="3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        />
+        <circle
+          cx="6"
+          cy="12"
+          r="3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        />
+        <circle
+          cx="18"
+          cy="19"
+          r="3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        />
         <path
-          d="M5 6h15l-1.3 2.5H5V6Zm0 4h14l-1.3 2.5H5V10Zm0 4h7a4 4 0 0 1 0 3H5v-3Zm0 0 9 8h4l-9-8H5Z"
-          fill="currentColor"
+          d="m8.7 10.5 6.6-4M8.7 13.5l6.6 4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
         />
       </svg>
     ),

@@ -8,7 +8,10 @@ class Applicant(models.Model):
 
     mobile_number = models.CharField(max_length=15)
 
-    email = models.EmailField(max_length=254)
+    email = models.EmailField(
+        max_length=254,
+        unique=True
+    )
 
     mobile_verified = models.BooleanField(default=False)
 
@@ -20,49 +23,6 @@ class Applicant(models.Model):
 
     def __str__(self):
         return self.full_name
-
-
-class ApplicantBankDetails(models.Model):
-
-    applicant = models.OneToOneField(
-        Applicant,
-        on_delete=models.CASCADE,
-        related_name='bank_details'
-    )
-
-    account_holder_name = models.CharField(max_length=150)
-
-    bank_name = models.CharField(max_length=150)
-
-    account_number = models.CharField(max_length=255)
-
-    account_number_is_encrypted = models.BooleanField(
-        default=False,
-        editable=False
-    )
-
-    ifsc_code = models.CharField(max_length=11)
-
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    updated_at = models.DateTimeField(auto_now=True)
-
-    def save(self, *args, **kwargs):
-
-        if self.account_number and not self.account_number_is_encrypted:
-
-            from .encryption import encrypt_account_number
-
-            self.account_number = encrypt_account_number(
-                self.account_number
-            )
-
-            self.account_number_is_encrypted = True
-
-        super().save(*args, **kwargs)
-
-    def __str__(self):
-        return f"{self.applicant.full_name} - Bank Details"
 
 
 class ApplicantOTP(models.Model):

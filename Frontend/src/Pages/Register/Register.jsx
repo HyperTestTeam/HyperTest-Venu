@@ -1,206 +1,229 @@
+
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "./Register.css";
 import API from "../../Services/api";
 
 export default function Register() {
-    // =========================
-    // PERSONAL DETAILS
-    // =========================
+    const navigate = useNavigate();
+
     const [formData, setFormData] = useState({
         full_name: "",
         mobile_number: "",
         email: "",
     });
 
-    // =========================
-    // REGISTRATION NAVIGATION
-    // =========================
     const [currentStep, setCurrentStep] = useState(1);
     const [applicantId, setApplicantId] = useState(null);
 
-    // =========================
-    // OTP STATES
-    // =========================
-    const [mobileOTP, setMobileOTP] = useState("");
-    const [emailOTP, setEmailOTP] = useState("");
+    const [verificationType, setVerificationType] = useState("");
+    const [otp, setOtp] = useState("");
+    const [otpSent, setOtpSent] = useState(false);
+    const [otpVerified, setOtpVerified] = useState(false);
 
-    const [mobileVerified, setMobileVerified] = useState(false);
-    const [emailVerified, setEmailVerified] = useState(false);
+    const [paymentMethod, setPaymentMethod] = useState("");
 
-    // =========================
-    // DOCUMENT STATES
-    // =========================
-    const [documentType, setDocumentType] = useState("");
-    const [selectedFile, setSelectedFile] = useState(null);
-    const [uploadedDocuments, setUploadedDocuments] = useState([]);
-
-    // =========================
-    // BANK DETAILS STATES
-    // =========================
-    const [bankData, setBankData] = useState({
-        account_holder_name: "",
-        bank_name: "",
-        account_number: "",
-        confirm_account_number: "",
-        ifsc_code: "",
-    });
-
-    const [bankConsent, setBankConsent] = useState(false);
-    const [bankDetailsSaved, setBankDetailsSaved] = useState(false);
-
-    // =========================
-    // GENERAL STATES
-    // =========================
     const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState("");
     const [error, setError] = useState("");
 
-    // =========================
-    // REGISTRATION STEPS
-    // =========================
-    const steps = [
-        "Personal Details",
-        "Verification",
-        "Documents",
-        "Bank Details",
-    ];
+    const registrationAmount = 599;
 
-    // =========================
-    // DOCUMENT TYPES
-    // =========================
-    const documentTypes = [
-        "Aadhaar Card",
-        "PAN Card",
-        "Passport",
-        "Voter ID",
-        "Other",
-    ];
+    const steps = ["Personal Details", "Verification", "Payment"];
 
-    // =========================
-    // FILE VALIDATION
-    // =========================
-    const allowedExtensions = ["pdf", "jpg", "jpeg", "png"];
-    const maxFileSize = 5 * 1024 * 1024; // 5 MB
+    const loadRazorpayScript = () => {
+        return new Promise((resolve) => {
+            if (window.Razorpay) {
+                resolve(true);
+                return;
+            }
 
-    // =========================
-    // HANDLE PERSONAL INPUT
-    // =========================
+            const script = document.createElement("script");
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            document.body.appendChild(script);
+        });
+    };
+
+    const validatePersonalDetails = () => {
+        if (!/^[a-zA-Z\s]+$/.test(formData.full_name.trim())) {
+            return "Please enter a valid full name.";
+        }
+
+        if (!/^\d{10}$/.test(formData.mobile_number)) {
+            return "Please enter a valid 10-digit mobile number.";
+        }
+
+        if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/.test(formData.email)) {
+            return "Please enter a valid Gmail address.";
+        }
+
+        return "";
+    };
+
     const handleChange = (e) => {
         const { name, value } = e.target;
+        let updatedValue = value;
+
+        if (name === "full_name") {
+            updatedValue = value.replace(/[^a-zA-Z\s]/g, "");
+        }
+
+        if (name === "mobile_number") {
+            updatedValue = value.replace(/\D/g, "").slice(0, 10);
+        }
+
+        if (name === "email") {
+            updatedValue = value.toLowerCase().replace(/\s/g, "");
+        }
 
         setFormData((prev) => ({
             ...prev,
-            [name]: value,
+            [name]: updatedValue,
         }));
     };
 
-    // =========================
-    // HANDLE BANK INPUT
-    // =========================
-    const handleBankChange = (e) => {
-        const { name, value } = e.target;
+    // Select method and send OTP immediately
+    const handleVerificationSelection = async (type) => {
+        setError("");
+        setSuccess("");
 
-        setBankData((prev) => ({
-            ...prev,
-            [name]:
-                name === "ifsc_code"
-                    ? value.toUpperCase().replace(/\s/g, "")
-                    : value,
-        }));
+        if (applicantId && verificationType !== type) {
+            setError("Verification method cannot be changed after registration details are saved.");
+            return;
+        }
+
+        if (applicantId && otpSent && verificationType === type) {
+            setCurrentStep(2);
+            setSuccess("OTP has already been sent. Please enter it.");
+            return;
+        }
+
+        const validationError = validatePersonalDetails();
+
+        if (validationError) {
+            setError(validationError);
+            return;
+        }
+
+        setVerificationType(type);
+        setOtp("");
+        setOtpVerified(false);
+        setLoading(true);
+
+        let savedApplicantId = applicantId;
+
+        try {
+            if (!savedApplicantId) {
+                const applicantResponse = await API.post(
+                    "applicants/",
+                    formData
+                );
+
+                savedApplicantId = applicantResponse.data.id;
+
+                if (!savedApplicantId) {
+                    throw new Error("Applicant registration failed.");
+                }
+
+                setApplicantId(savedApplicantId);
+            }
+
+            const otpResponse = await API.post(
+                "applicants/otp/request/",
+                {
+                    applicant_id: savedApplicantId,
+                    verification_type: type,
+                }
+            );
+
+            setOtpSent(true);
+            setOtp("");
+            setCurrentStep(2);
+
+            setSuccess(
+                otpResponse.data.message ||
+                `OTP sent successfully to your ${type === "mobile" ? "mobile number" : "email address"}.`
+            );
+
+        } catch (err) {
+            const data = err.response?.data;
+
+            if (data && typeof data === "object") {
+                setError(
+                    Object.entries(data)
+                        .map(([field, messages]) => {
+                            const details = Array.isArray(messages)
+                                ? messages.join(", ")
+                                : String(messages);
+
+                            return `${field.replaceAll("_", " ")}: ${details}`;
+                        })
+                        .join(" | ")
+                );
+            } else {
+                setError(err.message || "Unable to send OTP. Please try again.");
+            }
+        } finally {
+            setLoading(false);
+        }
     };
 
-    // =========================
-    // PERSONAL DETAILS REGISTRATION
-    // =========================
-    const handleSubmit = async (e) => {
+    const handleSubmit = (e) => {
         e.preventDefault();
 
         setError("");
         setSuccess("");
 
         if (currentStep === 1) {
-            // Prevent duplicate applicant creation
-            if (applicantId) {
-                setCurrentStep(2);
+            const validationError = validatePersonalDetails();
+
+            if (validationError) {
+                setError(validationError);
                 return;
             }
 
-            setLoading(true);
-
-            try {
-                const response = await API.post(
-                    "applicants/",
-                    formData
-                );
-
-                setApplicantId(response.data.id);
-                setSuccess("Personal details saved successfully.");
-                setCurrentStep(2);
-            } catch (err) {
-                if (err.response?.data) {
-                    const errors = err.response.data;
-
-                    const errorMessage = Object.entries(errors)
-                        .map(([field, messages]) => {
-                            const readableField = field.replaceAll("_", " ");
-
-                            const details = Array.isArray(messages)
-                                ? messages.join(", ")
-                                : messages;
-
-                            return `${readableField}: ${details}`;
-                        })
-                        .join(" | ");
-
-                    setError(errorMessage || "Registration failed.");
-                } else {
-                    setError(
-                        "Unable to connect to the server. Please try again."
-                    );
-                }
-            } finally {
-                setLoading(false);
+            if (!verificationType || !otpSent) {
+                setError("Please select a verification method to receive your OTP.");
             }
-
-            return;
         }
 
-        // Continue navigation
-        if (currentStep < 4) {
-            setCurrentStep(currentStep + 1);
+        if (currentStep === 2) {
+            if (!otpVerified) {
+                setError("Please verify your OTP before continuing.");
+                return;
+            }
+
+            setCurrentStep(3);
         }
     };
 
-    // =========================
-    // NAVIGATE BETWEEN STEPS
-    // =========================
     const handleStepClick = (step) => {
         setError("");
         setSuccess("");
 
-        if (step > 1 && !applicantId) {
-            setError("Please complete Personal Details first.");
+        if (step > 1 && (!applicantId || !otpSent)) {
+            setError("Please complete your personal details and send the OTP first.");
             setCurrentStep(1);
+            return;
+        }
+
+        if (step > 2 && !otpVerified) {
+            setError("Please verify your OTP first.");
+            setCurrentStep(2);
             return;
         }
 
         setCurrentStep(step);
     };
 
-    // =========================
-    // REQUEST MOBILE OTP
-    // =========================
-    const handleSendMobileOTP = async () => {
+    const handleVerifyOTP = async () => {
         setError("");
         setSuccess("");
 
-        if (!applicantId) {
-            setError("Please complete Personal Details first.");
-            return;
-        }
-
-        if (mobileVerified) {
-            setSuccess("Mobile number is already verified.");
+        if (!/^\d{6}$/.test(otp)) {
+            setError("Please enter a valid 6-digit OTP.");
             return;
         }
 
@@ -208,331 +231,161 @@ export default function Register() {
 
         try {
             const response = await API.post(
-                "applicants/otp/request/",
+                "applicants/otp/verify/",
                 {
                     applicant_id: applicantId,
-                    verification_type: "mobile",
+                    verification_type: verificationType,
+                    otp,
                 }
             );
 
-            setSuccess(
-                response.data.message || "OTP request processed."
-            );
-        } catch (err) {
-            if (err.response?.data) {
-                const data = err.response.data;
-
-                if (typeof data === "object") {
-                    setError(Object.values(data).flat().join(" "));
-                } else {
-                    setError(String(data));
-                }
+            if (response.data.verified) {
+                setOtpVerified(true);
+                setSuccess("OTP verified successfully.");
             } else {
-                setError("Unable to connect to the server.");
+                setError("OTP verification failed. Please try again.");
             }
+
+        } catch (err) {
+            const data = err.response?.data;
+
+            setError(
+                data && typeof data === "object"
+                    ? Object.values(data).flat().join(" ")
+                    : "Unable to connect to the server."
+            );
         } finally {
             setLoading(false);
         }
     };
 
-    // =========================
-    // REQUEST EMAIL OTP
-    // =========================
-    const handleSendEmailOTP = async () => {
+    const handleProceedPayment = async () => {
         setError("");
         setSuccess("");
 
-        if (!applicantId) {
-            setError("Please complete Personal Details first.");
-            return;
-        }
-
-        if (emailVerified) {
-            setSuccess("Email address is already verified.");
+        if (!paymentMethod) {
+            setError("Please select a payment method.");
             return;
         }
 
         setLoading(true);
 
         try {
-            const response = await API.post(
-                "applicants/otp/request/",
+            const scriptLoaded = await loadRazorpayScript();
+
+            if (!scriptLoaded) {
+                throw new Error("Unable to load Razorpay. Check your internet connection.");
+            }
+
+            const orderResponse = await API.post(
+                "payments/create/",
                 {
                     applicant_id: applicantId,
-                    verification_type: "email",
+                    payment_method: paymentMethod,
                 }
             );
 
-            setSuccess(
-                response.data.message || "OTP request processed."
-            );
-        } catch (err) {
-            if (err.response?.data) {
-                const data = err.response.data;
+            const orderData = orderResponse.data;
 
-                if (typeof data === "object") {
-                    setError(Object.values(data).flat().join(" "));
-                } else {
-                    setError(String(data));
-                }
-            } else {
-                setError("Unable to connect to the server.");
+            if (
+                !orderData.razorpay_order_id ||
+                !orderData.razorpay_key_id ||
+                !orderData.payment_id
+            ) {
+                throw new Error("Invalid Razorpay order response.");
             }
-        } finally {
-            setLoading(false);
-        }
-    };
 
-    // =========================
-    // SELECT AND VALIDATE DOCUMENT
-    // =========================
-    const handleFileChange = (e) => {
-        setError("");
-        setSuccess("");
+            const options = {
+                key: orderData.razorpay_key_id,
+                amount: orderData.amount,
+                currency: orderData.currency,
+                name: "ZayloPe",
+                description: "Registration Membership Fee",
+                order_id: orderData.razorpay_order_id,
 
-        const file = e.target.files?.[0];
+                prefill: {
+                    name: orderData.applicant_name || formData.full_name,
+                    email: orderData.applicant_email || formData.email,
+                    contact: orderData.applicant_mobile || formData.mobile_number,
+                },
 
-        if (!file) {
-            setSelectedFile(null);
-            return;
-        }
+                theme: {
+                    color: "#16a34a",
+                },
 
-        // File size validation
-        if (file.size > maxFileSize) {
-            setError("File size cannot exceed 5 MB.");
-            setSelectedFile(null);
-            e.target.value = "";
-            return;
-        }
+                handler: async function (response) {
+                    setLoading(true);
+                    setError("");
+                    setSuccess("Verifying your payment...");
 
-        // File extension validation
-        const extension = file.name.split(".").pop().toLowerCase();
+                    try {
+                        const verifyResponse = await API.post(
+                            "payments/verify/",
+                            {
+                                payment_id: orderData.payment_id,
+                                razorpay_order_id: response.razorpay_order_id,
+                                razorpay_payment_id: response.razorpay_payment_id,
+                                razorpay_signature: response.razorpay_signature,
+                            }
+                        );
 
-        if (!allowedExtensions.includes(extension)) {
-            setError(
-                "Only PDF, JPG, JPEG and PNG files are allowed."
-            );
-            setSelectedFile(null);
-            e.target.value = "";
-            return;
-        }
+                        if (verifyResponse.data.verified) {
+                            setSuccess("Payment successful! Registration completed.");
 
-        setSelectedFile(file);
-    };
+                            setTimeout(() => {
+                                navigate("/login");
+                            }, 2000);
+                        } else {
+                            setError("Payment verification failed.");
+                        }
 
-    // =========================
-    // UPLOAD DOCUMENT
-    // =========================
-    const handleUploadDocument = async () => {
-        setError("");
-        setSuccess("");
+                    } catch (err) {
+                        setError(
+                            err.response?.data?.error ||
+                            "Unable to verify payment. Please contact support."
+                        );
+                    } finally {
+                        setLoading(false);
+                    }
+                },
 
-        if (!applicantId) {
-            setError(
-                "Applicant ID is missing. Complete Personal Details first."
-            );
-            return;
-        }
-
-        if (!documentType) {
-            setError("Please select a document type.");
-            return;
-        }
-
-        if (!selectedFile) {
-            setError("Please select a document file.");
-            return;
-        }
-
-        const uploadData = new FormData();
-
-        uploadData.append("applicant", applicantId);
-        uploadData.append("document_type", documentType);
-        uploadData.append("document_file", selectedFile);
-
-        setLoading(true);
-
-        try {
-            const response = await API.post(
-                "documents/",
-                uploadData
-            );
-
-            setUploadedDocuments((prev) => [
-                ...prev,
-                response.data,
-            ]);
-
-            setSuccess(`${documentType} uploaded successfully.`);
-
-            setDocumentType("");
-            setSelectedFile(null);
-
-            const fileInput = document.getElementById("document-file");
-
-            if (fileInput) {
-                fileInput.value = "";
-            }
-        } catch (err) {
-            if (err.response?.data) {
-                const data = err.response.data;
-
-                if (typeof data === "object") {
-                    setError(
-                        Object.entries(data)
-                            .map(([field, messages]) => {
-                                const readableField = field.replaceAll("_", " ");
-
-                                const details = Array.isArray(messages)
-                                    ? messages.join(", ")
-                                    : messages;
-
-                                return `${readableField}: ${details}`;
-                            })
-                            .join(" | ")
-                    );
-                } else {
-                    setError(String(data));
-                }
-            } else {
-                setError(
-                    "Unable to upload document. Please try again."
-                );
-            }
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // =========================
-    // FORMAT DOCUMENT DATE
-    // =========================
-    const formatDate = (dateString) => {
-        if (!dateString) return "Just uploaded";
-
-        return new Date(dateString).toLocaleString();
-    };
-
-    // =========================
-    // SUBMIT BANK DETAILS
-    // =========================
-    const handleBankSubmit = async (e) => {
-        e.preventDefault();
-
-        setError("");
-        setSuccess("");
-
-        // Applicant validation
-        if (!applicantId) {
-            setError(
-                "Applicant ID is missing. Complete registration first."
-            );
-            return;
-        }
-
-        // Required fields validation
-        if (
-            !bankData.account_holder_name.trim() ||
-            !bankData.bank_name.trim() ||
-            !bankData.account_number.trim() ||
-            !bankData.confirm_account_number.trim() ||
-            !bankData.ifsc_code.trim()
-        ) {
-            setError("Please fill in all bank details.");
-            return;
-        }
-
-        // Account number format validation
-        if (!/^\d{9,18}$/.test(bankData.account_number)) {
-            setError(
-                "Please enter a valid account number containing 9–18 digits."
-            );
-            return;
-        }
-
-        // Account number confirmation
-        if (
-            bankData.account_number !==
-            bankData.confirm_account_number
-        ) {
-            setError("Account numbers do not match.");
-            return;
-        }
-
-        // IFSC validation
-        if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankData.ifsc_code)) {
-            setError("Please enter a valid 11-character IFSC code.");
-            return;
-        }
-
-        // Consent validation
-        if (!bankConsent) {
-            setError(
-                "Please confirm your bank details before submitting."
-            );
-            return;
-        }
-
-        setLoading(true);
-
-        try {
-            const payload = {
-                applicant: applicantId,
-                account_holder_name: bankData.account_holder_name.trim(),
-                bank_name: bankData.bank_name.trim(),
-                account_number: bankData.account_number,
-                ifsc_code: bankData.ifsc_code.trim(),
+                modal: {
+                    ondismiss: function () {
+                        setError("Payment window closed. You can try again.");
+                        setLoading(false);
+                    },
+                },
             };
 
-            const response = await API.post(
-                "applicants/bank-details/",
-                payload
-            );
+            const razorpay = new window.Razorpay(options);
 
-            setBankDetailsSaved(true);
+            razorpay.on("payment.failed", function (response) {
+                setError(
+                    response.error?.description || "Payment failed. Please try again."
+                );
+                setLoading(false);
+            });
 
-            setSuccess(
-                response.data.message ||
-                "Bank details saved successfully."
-            );
+            razorpay.open();
+
         } catch (err) {
-            if (err.response?.status === 403) {
-                setError(
-                    "Access denied. The bank details API currently requires admin authentication."
-                );
-            } else if (err.response?.data) {
-                const data = err.response.data;
-
-                if (typeof data === "object") {
-                    setError(
-                        Object.entries(data)
-                            .map(([field, messages]) => {
-                                const readableField = field.replaceAll("_", " ");
-
-                                const details = Array.isArray(messages)
-                                    ? messages.join(", ")
-                                    : messages;
-
-                                return `${readableField}: ${details}`;
-                            })
-                            .join(" | ")
-                    );
-                } else {
-                    setError(String(data));
-                }
-            } else {
-                setError(
-                    "Unable to save bank details. Please try again."
-                );
-            }
-        } finally {
+            setError(
+                err.response?.data?.error ||
+                err.message ||
+                "Unable to start payment."
+            );
             setLoading(false);
         }
     };
 
-    // =========================
-    // UI
-    // =========================
+    const selectedContact =
+        verificationType === "mobile"
+            ? formData.mobile_number
+            : formData.email;
+
+    const selectedVerificationName =
+        verificationType === "mobile" ? "Mobile Number" : "Email Address";
+
     return (
         <div className="register-page">
             <div className="register-container">
@@ -540,10 +393,9 @@ export default function Register() {
                 <h1>Applicant Registration</h1>
 
                 <p className="register-description">
-                    Complete all four sections to finish your ZayloPe registration.
+                    Complete all three sections to finish your ZayloPe registration.
                 </p>
 
-                {/* PROGRESS NAVIGATION */}
                 <div className="register-progress">
                     {steps.map((step, index) => {
                         const stepNumber = index + 1;
@@ -559,7 +411,6 @@ export default function Register() {
                                         : ""
                                 }
                                 onClick={() => handleStepClick(stepNumber)}
-                                style={{ cursor: "pointer" }}
                             >
                                 {stepNumber}. {step}
                             </span>
@@ -567,14 +418,9 @@ export default function Register() {
                     })}
                 </div>
 
-                <form
-                    className="register-form"
-                    onSubmit={handleSubmit}
-                >
+                <form className="register-form" onSubmit={handleSubmit}>
 
-                    {/* ========================= */}
-                    {/* STEP 1 - PERSONAL DETAILS */}
-                    {/* ========================= */}
+                    {/* PERSONAL DETAILS */}
                     {currentStep === 1 && (
                         <>
                             <h2>Personal Information</h2>
@@ -587,6 +433,7 @@ export default function Register() {
                                 onChange={handleChange}
                                 placeholder="Enter your full name"
                                 required
+                                disabled={!!applicantId}
                             />
 
                             <label>Mobile Number</label>
@@ -595,8 +442,10 @@ export default function Register() {
                                 name="mobile_number"
                                 value={formData.mobile_number}
                                 onChange={handleChange}
-                                placeholder="Enter your mobile number"
+                                placeholder="Enter your 10-digit mobile number"
+                                maxLength={10}
                                 required
+                                disabled={!!applicantId}
                             />
 
                             <label>Email Address</label>
@@ -605,413 +454,171 @@ export default function Register() {
                                 name="email"
                                 value={formData.email}
                                 onChange={handleChange}
-                                placeholder="Enter your email address"
+                                placeholder="Enter your Gmail address"
                                 required
+                                disabled={!!applicantId}
                             />
+
+                            <div className="verification-selection">
+                                <h3>Choose OTP Verification Method</h3>
+
+                                <p>
+                                    Select your preferred method. OTP will be sent immediately.
+                                </p>
+
+                                <div className="otp-method-buttons">
+                                    <button
+                                        type="button"
+                                        className={verificationType === "mobile" ? "selected-verification" : ""}
+                                        onClick={() => handleVerificationSelection("mobile")}
+                                        disabled={loading || (!!applicantId && verificationType !== "mobile")}
+                                    >
+                                        {loading && verificationType === "mobile"
+                                            ? "Sending..."
+                                            : "Mobile OTP"}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className={verificationType === "email" ? "selected-verification" : ""}
+                                        onClick={() => handleVerificationSelection("email")}
+                                        disabled={loading || (!!applicantId && verificationType !== "email")}
+                                    >
+                                        {loading && verificationType === "email"
+                                            ? "Sending..."
+                                            : "Email OTP"}
+                                    </button>
+                                </div>
+                            </div>
                         </>
                     )}
 
-                    {/* ========================= */}
-                    {/* STEP 2 - VERIFICATION */}
-                    {/* ========================= */}
+                    {/* OTP VERIFICATION */}
                     {currentStep === 2 && (
                         <>
-                            <h2>Verification</h2>
+                            <h2>{selectedVerificationName} Verification</h2>
 
-                            <p>
-                                Verify your mobile number and email address.
-                            </p>
+                            <label>{selectedVerificationName}</label>
 
-                            {/* MOBILE VERIFICATION */}
-                            <h3>Mobile Verification</h3>
-
-                            <label>Mobile Number</label>
                             <input
-                                type="tel"
-                                value={formData.mobile_number}
+                                type={verificationType === "mobile" ? "tel" : "email"}
+                                value={selectedContact}
                                 readOnly
                             />
 
-                            <button
-                                type="button"
-                                onClick={handleSendMobileOTP}
-                                disabled={loading || mobileVerified}
-                            >
-                                {mobileVerified
-                                    ? "Mobile Verified"
-                                    : loading
-                                    ? "Processing..."
-                                    : "Send Mobile OTP"}
-                            </button>
+                            {!otpVerified ? (
+                                <>
+                                    <label>Enter 6-Digit OTP</label>
 
-                            <label>Enter Mobile OTP</label>
-                            <input
-                                type="text"
-                                value={mobileOTP}
-                                onChange={(e) =>
-                                    setMobileOTP(e.target.value)
-                                }
-                                placeholder="Enter 6-digit mobile OTP"
-                                maxLength={6}
-                            />
+                                    <input
+                                        type="text"
+                                        value={otp}
+                                        onChange={(e) =>
+                                            setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                                        }
+                                        placeholder="Enter your 6-digit OTP"
+                                        maxLength={6}
+                                        inputMode="numeric"
+                                        autoComplete="one-time-code"
+                                    />
 
-                            {/* EMAIL VERIFICATION */}
-                            <h3>Email Verification</h3>
-
-                            <label>Email Address</label>
-                            <input
-                                type="email"
-                                value={formData.email}
-                                readOnly
-                            />
-
-                            <button
-                                type="button"
-                                onClick={handleSendEmailOTP}
-                                disabled={loading || emailVerified}
-                            >
-                                {emailVerified
-                                    ? "Email Verified"
-                                    : loading
-                                    ? "Processing..."
-                                    : "Send Email OTP"}
-                            </button>
-
-                            <label>Enter Email OTP</label>
-                            <input
-                                type="text"
-                                value={emailOTP}
-                                onChange={(e) =>
-                                    setEmailOTP(e.target.value)
-                                }
-                                placeholder="Enter 6-digit email OTP"
-                                maxLength={6}
-                            />
-
-                            <p>
-                                OTP delivery is pending provider configuration.
-                            </p>
-                        </>
-                    )}
-
-                    {/* ========================= */}
-                    {/* STEP 3 - DOCUMENTS */}
-                    {/* ========================= */}
-                    {currentStep === 3 && (
-                        <>
-                            <h2>Upload Documents</h2>
-
-                            <p>
-                                Upload your identity documents for registration.
-                            </p>
-
-                            <div className="document-upload-section">
-
-                                <label htmlFor="document-type">
-                                    Document Type
-                                </label>
-
-                                <select
-                                    id="document-type"
-                                    value={documentType}
-                                    onChange={(e) =>
-                                        setDocumentType(e.target.value)
-                                    }
-                                >
-                                    <option value="">
-                                        -- Select Document Type --
-                                    </option>
-
-                                    {documentTypes.map((type) => (
-                                        <option
-                                            key={type}
-                                            value={type}
-                                        >
-                                            {type}
-                                        </option>
-                                    ))}
-                                </select>
-
-                                <label htmlFor="document-file">
-                                    Select Document File
-                                </label>
-
-                                <input
-                                    id="document-file"
-                                    type="file"
-                                    accept=".pdf,.jpg,.jpeg,.png"
-                                    onChange={handleFileChange}
-                                />
-
-                                <small>
-                                    Accepted formats: PDF, JPG, JPEG, PNG.
-                                    Maximum file size: 5 MB.
-                                </small>
-
-                                {/* SELECTED FILE */}
-                                {selectedFile && (
-                                    <div className="selected-file">
-                                        <strong>Selected File:</strong>
-
-                                        <span>{selectedFile.name}</span>
-
-                                        <span>
-                                            {(
-                                                selectedFile.size /
-                                                (1024 * 1024)
-                                            ).toFixed(2)} MB
-                                        </span>
-                                    </div>
-                                )}
-
-                                {/* UPLOAD BUTTON */}
-                                <button
-                                    type="button"
-                                    onClick={handleUploadDocument}
-                                    disabled={loading}
-                                    className="document-upload-button"
-                                >
-                                    {loading
-                                        ? "Uploading..."
-                                        : "Upload Document"}
-                                </button>
-                            </div>
-
-                            {/* UPLOADED DOCUMENTS */}
-                            {uploadedDocuments.length > 0 && (
-                                <div className="uploaded-documents">
-                                    <h3>Uploaded Documents</h3>
-
-                                    {uploadedDocuments.map((doc) => (
-                                        <div
-                                            className="uploaded-document-card"
-                                            key={doc.id}
-                                        >
-                                            <div className="uploaded-document-info">
-                                                <strong>
-                                                    {doc.document_type}
-                                                </strong>
-
-                                                <span>
-                                                    Document ID: {doc.id}
-                                                </span>
-
-                                                <span>
-                                                    Uploaded:{" "}
-                                                    {formatDate(
-                                                        doc.uploaded_at
-                                                    )}
-                                                </span>
-                                            </div>
-
-                                            <span
-                                                className={`document-status ${String(
-                                                    doc.status || "PENDING"
-                                                ).toLowerCase()}`}
-                                            >
-                                                {doc.status || "PENDING"}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleVerifyOTP}
+                                        disabled={loading || otp.length !== 6}
+                                    >
+                                        {loading ? "Verifying..." : "Verify OTP"}
+                                    </button>
+                                </>
+                            ) : (
+                                <p className="register-success">
+                                    {selectedVerificationName} verified successfully.
+                                </p>
                             )}
                         </>
                     )}
 
-                    {/* ========================= */}
-                    {/* STEP 4 - BANK DETAILS */}
-                    {/* ========================= */}
-                    {currentStep === 4 && (
+                    {/* PAYMENT */}
+                    {currentStep === 3 && (
                         <>
-                            <h2>Bank Account Details</h2>
+                            <h2>Payment Details</h2>
 
-                            <p>
-                                Provide your bank account information carefully.
-                                Make sure the details match your bank records.
-                            </p>
+                            <p>Complete your registration by paying the membership fee.</p>
 
-                            <div className="bank-details-section">
-
-                                {/* ACCOUNT HOLDER NAME */}
-                                <label htmlFor="account-holder-name">
-                                    Account Holder Name
-                                </label>
-
-                                <input
-                                    id="account-holder-name"
-                                    type="text"
-                                    name="account_holder_name"
-                                    value={bankData.account_holder_name}
-                                    onChange={handleBankChange}
-                                    placeholder="Enter account holder name"
-                                    autoComplete="name"
-                                    required
-                                />
-
-                                {/* BANK NAME */}
-                                <label htmlFor="bank-name">
-                                    Bank Name
-                                </label>
-
-                                <input
-                                    id="bank-name"
-                                    type="text"
-                                    name="bank_name"
-                                    value={bankData.bank_name}
-                                    onChange={handleBankChange}
-                                    placeholder="Enter bank name"
-                                    required
-                                />
-
-                                {/* ACCOUNT NUMBER */}
-                                <label htmlFor="account-number">
-                                    Account Number
-                                </label>
-
-                                <input
-                                    id="account-number"
-                                    type="password"
-                                    name="account_number"
-                                    value={bankData.account_number}
-                                    onChange={handleBankChange}
-                                    placeholder="Enter account number"
-                                    autoComplete="new-password"
-                                    inputMode="numeric"
-                                    maxLength={18}
-                                    required
-                                />
-
-                                {/* CONFIRM ACCOUNT NUMBER */}
-                                <label htmlFor="confirm-account-number">
-                                    Confirm Account Number
-                                </label>
-
-                                <input
-                                    id="confirm-account-number"
-                                    type="password"
-                                    name="confirm_account_number"
-                                    value={bankData.confirm_account_number}
-                                    onChange={handleBankChange}
-                                    placeholder="Re-enter account number"
-                                    autoComplete="new-password"
-                                    inputMode="numeric"
-                                    maxLength={18}
-                                    required
-                                />
-
-                                {/* IFSC */}
-                                <label htmlFor="ifsc-code">
-                                    IFSC Code
-                                </label>
-
-                                <input
-                                    id="ifsc-code"
-                                    type="text"
-                                    name="ifsc_code"
-                                    value={bankData.ifsc_code}
-                                    onChange={handleBankChange}
-                                    placeholder="e.g. SBIN0001234"
-                                    maxLength={11}
-                                    autoCapitalize="characters"
-                                    required
-                                />
-
-                                <small className="bank-info-note">
-                                    IFSC code must contain 11 characters.
-                                </small>
-
-                                {/* CONSENT */}
-                                <div className="bank-consent">
-                                    <input
-                                        type="checkbox"
-                                        id="bank-consent"
-                                        checked={bankConsent}
-                                        onChange={(e) =>
-                                            setBankConsent(e.target.checked)
-                                        }
-                                    />
-
-                                    <label htmlFor="bank-consent">
-                                        I confirm that the bank details provided
-                                        above are accurate and that I am
-                                        authorized to use this account.
-                                    </label>
+                            <div className="payment-section">
+                                <div className="payment-amount">
+                                    <label>Membership Amount</label>
+                                    <h2>₹{registrationAmount}/-</h2>
                                 </div>
 
-                                {/* SAVE BANK DETAILS */}
+                                <h3>Select Payment Method</h3>
+
+                                <div className="payment-methods">
+                                    {["UPI", "CREDIT_CARD", "DEBIT_CARD"].map((method) => (
+                                        <label
+                                            key={method}
+                                            className={
+                                                paymentMethod === method
+                                                    ? "payment-method selected-payment"
+                                                    : "payment-method"
+                                            }
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="payment_method"
+                                                value={method}
+                                                checked={paymentMethod === method}
+                                                onChange={(e) => setPaymentMethod(e.target.value)}
+                                            />
+
+                                            <span>
+                                                {method === "CREDIT_CARD"
+                                                    ? "Credit Card"
+                                                    : method === "DEBIT_CARD"
+                                                    ? "Debit Card"
+                                                    : "UPI"}
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+
                                 <button
                                     type="button"
-                                    className="bank-submit-button"
-                                    onClick={handleBankSubmit}
-                                    disabled={
-                                        loading || bankDetailsSaved
-                                    }
+                                    className="payment-submit-button"
+                                    onClick={handleProceedPayment}
+                                    disabled={loading}
                                 >
-                                    {bankDetailsSaved
-                                        ? "Bank Details Saved"
-                                        : loading
-                                        ? "Saving Bank Details..."
-                                        : "Save Bank Details"}
+                                    {loading ? "Processing Payment..." : "Proceed to Payment"}
                                 </button>
                             </div>
                         </>
                     )}
 
-                    {/* ========================= */}
-                    {/* ERROR MESSAGE */}
-                    {/* ========================= */}
-                    {error && (
-                        <p className="register-error">
-                            {error}
-                        </p>
-                    )}
+                    {/* SINGLE MESSAGE AREA */}
+                    {error && <p className="register-error">{error}</p>}
+                    {success && <p className="register-success">{success}</p>}
 
-                    {/* ========================= */}
-                    {/* SUCCESS MESSAGE */}
-                    {/* ========================= */}
-                    {success && (
-                        <p className="register-success">
-                            {success}
-                        </p>
-                    )}
-
-                    {/* ========================= */}
-                    {/* NAVIGATION BUTTONS */}
-                    {/* ========================= */}
+                    {/* NAVIGATION */}
                     <div className="register-buttons">
-
                         {currentStep > 1 && (
                             <button
                                 type="button"
-                                onClick={() =>
-                                    handleStepClick(currentStep - 1)
-                                }
+                                onClick={() => handleStepClick(currentStep - 1)}
                                 disabled={loading}
                             >
                                 Back
                             </button>
                         )}
 
-                        {currentStep < 4 && (
+                        {currentStep === 2 && (
                             <button
                                 type="submit"
-                                disabled={loading}
+                                disabled={loading || !otpVerified}
                             >
-                                {loading
-                                    ? "Submitting..."
-                                    : "Continue"}
+                                Continue
                             </button>
                         )}
                     </div>
-
-                    {/* ========================= */}
-                    {/* APPLICANT ID */}
-                    {/* ========================= */}
-                    {applicantId && (
-                        <p className="register-success">
-                            Applicant ID: {applicantId}
-                        </p>
-                    )}
 
                 </form>
             </div>

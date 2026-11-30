@@ -1,65 +1,70 @@
 
 import { Link } from "react-router-dom";
 import Navbar from "../../Components/Navbar/Navbar";
+import Footer from "../../Components/Footer/Footer";
 import "./About.css";
 
-function About() {
+export default function About() {
+    
+const features = [
+    {
+        icon: "🛍️",
+        title: "Shop Smarter",
+        description:
+            "Discover amazing deals and offers from your favourite online stores."
+    },
+    {
+        icon: "💰",
+        title: "Earn More",
+        description:
+            "Share products and deals with others and earn commissions through successful purchases."
+    },
+    {
+        icon: "🔗",
+        title: "Easy Sharing",
+        description:
+            "Convert product links into profit links and share them across your social platforms."
+    },
+    {
+        icon: "🎁",
+        title: "Exclusive Benefits",
+        description:
+            "Enjoy exciting shopping offers, rewards, and additional benefits through ZayloPe."
+    }
+];
 
-    const features = [
-        {
-            icon: "🛍️",
-            title: "Explore Deals",
-            description:
-                "Discover exciting products, trending items and shopping offers from online stores."
-        },
-        {
-            icon: "🔗",
-            title: "Convert Links",
-            description:
-                "Convert eligible product URLs into affiliate links through our simple platform."
-        },
-        {
-            icon: "📲",
-            title: "Share & Earn",
-            description:
-                "Share your affiliate links with friends and communities through social media."
-        },
-        {
-            icon: "💰",
-            title: "Track Earnings",
-            description:
-                "Keep track of eligible clicks, orders, commissions and transactions."
-        }
-    ];
 
     const steps = [
         {
             number: "01",
-            title: "Explore Deals",
-            description: "Find products and offers you love."
+            title: "Join ZayloPe",
+            description:
+                "Register with ZayloPe and become part of our affiliate earning community."
         },
         {
             number: "02",
-            title: "Convert Links",
-            description: "Create eligible affiliate links."
+            title: "Discover Deals",
+            description:
+                "Explore products, stores, and exciting offers available on the platform."
         },
         {
             number: "03",
-            title: "Share Links",
-            description: "Share links with your audience."
+            title: "Share Profit Links",
+            description:
+                "Convert product links into profit links and share them with your network."
         },
         {
             number: "04",
             title: "Earn Rewards",
             description:
-                "Receive eligible commissions on qualifying purchases."
+                "Earn commissions when people purchase products through your shared links."
         }
     ];
 
     return (
         <div className="about-page">
 
-            {/* COMMON NAVBAR */}
+            {/* NAVBAR */}
             <Navbar />
 
             {/* HERO SECTION */}
@@ -68,32 +73,29 @@ function About() {
                 <div className="about-hero-content">
 
                     <span className="about-tag">
-                        WELCOME TO ZAYLOPE
+                        ABOUT ZAYLOPE
                     </span>
 
                     <h1>
-                        Discover Deals.
-                        <br />
-                        Share Products.
-                        <br />
-                        <span>Earn Together.</span>
+                        About <span>ZayloPe</span>
                     </h1>
 
                     <p>
-                        Your simple destination for discovering shopping
-                        deals, creating affiliate links and exploring
-                        earning opportunities.
+                        Shop Smarter. Share Better. Earn More.
+                        Your journey towards smarter shopping and
+                        rewarding opportunities starts here.
                     </p>
 
                     <Link
-                        to="/login"
+                        to="/how-it-works"
                         className="about-primary-btn"
                     >
-                        Get Started →
+                        Explore How It Works
                     </Link>
 
                 </div>
 
+                {/* HERO ILLUSTRATION */}
                 <div className="about-hero-art">
 
                     <div className="about-circle">
@@ -103,19 +105,19 @@ function About() {
                         </div>
 
                         <div className="floating-icon icon-one">
-                            💰
+                            🎁
                         </div>
 
                         <div className="floating-icon icon-two">
-                            🔗
+                            💰
                         </div>
 
                         <div className="floating-icon icon-three">
-                            📱
+                            🛒
                         </div>
 
                         <div className="floating-icon icon-four">
-                            🎁
+                            🔗
                         </div>
 
                     </div>
@@ -124,7 +126,7 @@ function About() {
 
             </section>
 
-            {/* WHO WE ARE */}
+            {/* INTRODUCTION */}
             <section className="about-intro">
 
                 <span className="about-small-title">
@@ -132,15 +134,20 @@ function About() {
                 </span>
 
                 <h2>
-                    Welcome to <span>ZAYLOPE</span>
+                    Who We Are
                 </h2>
 
                 <p>
-                    ZAYLOPE is an affiliate marketing platform designed
-                    to make product discovery and link sharing simple.
-                    We help users explore online shopping deals, convert
-                    eligible product URLs into affiliate links and share
-                    them with their friends and communities.
+                    ZayloPe is an affiliate shopping platform designed
+                    to help people discover exciting online shopping
+                    deals and earn through product sharing.
+                </p>
+
+                <p>
+                    Our platform connects shoppers, products, and
+                    earning opportunities in one convenient place.
+                    We aim to make online shopping more rewarding
+                    through simple and accessible affiliate sharing.
                 </p>
 
             </section>
@@ -154,13 +161,10 @@ function About() {
                         OUR FEATURES
                     </span>
 
-                    <h2>
-                        What You Can Do With ZAYLOPE
-                    </h2>
+                    <h2>Why Choose ZayloPe?</h2>
 
                     <p>
-                        Everything you need to get started with affiliate
-                        link sharing in one place.
+                        Experience a smarter way to shop, share, and earn.
                     </p>
 
                 </div>
@@ -168,11 +172,7 @@ function About() {
                 <div className="about-feature-grid">
 
                     {features.map((feature, index) => (
-
-                        <div
-                            className="about-feature-card"
-                            key={index}
-                        >
+                        <div className="about-feature-card" key={index}>
 
                             <div className="feature-icon">
                                 {feature.icon}
@@ -183,7 +183,6 @@ function About() {
                             <p>{feature.description}</p>
 
                         </div>
-
                     ))}
 
                 </div>
@@ -199,13 +198,10 @@ function About() {
                         SIMPLE PROCESS
                     </span>
 
-                    <h2>
-                        How ZAYLOPE Works
-                    </h2>
+                    <h2>How ZayloPe Works</h2>
 
                     <p>
-                        Start exploring affiliate opportunities in four
-                        simple steps.
+                        Get started with a few simple steps.
                     </p>
 
                 </div>
@@ -213,22 +209,17 @@ function About() {
                 <div className="about-steps">
 
                     {steps.map((step, index) => (
+                        <div className="about-step" key={index}>
 
-                        <div
-                            className="about-step"
-                            key={index}
-                        >
-
-                            <div className="step-number">
+                            <span className="step-number">
                                 {step.number}
-                            </div>
+                            </span>
 
                             <h3>{step.title}</h3>
 
                             <p>{step.description}</p>
 
                         </div>
-
                     ))}
 
                 </div>
@@ -240,33 +231,28 @@ function About() {
 
                 <div className="mission-box">
 
-                    <div className="mission-icon">
-                        🎯
-                    </div>
+                    <div className="mission-icon">🎯</div>
 
                     <h2>Our Mission</h2>
 
                     <p>
-                        To make affiliate marketing easier and more
-                        accessible through a simple, user-friendly
-                        platform that connects people with shopping
-                        opportunities.
+                        Our mission is to make affiliate shopping simple
+                        and accessible by connecting people with
+                        exciting shopping deals and earning opportunities.
                     </p>
 
                 </div>
 
                 <div className="mission-box">
 
-                    <div className="mission-icon">
-                        🚀
-                    </div>
+                    <div className="mission-icon">🚀</div>
 
                     <h2>Our Vision</h2>
 
                     <p>
-                        To build a trusted platform where discovering
-                        products, sharing useful deals and exploring
-                        earning opportunities come together.
+                        Our vision is to build a platform where people
+                        can shop smarter, share valuable deals, and
+                        explore new earning opportunities.
                     </p>
 
                 </div>
@@ -277,58 +263,26 @@ function About() {
             <section className="about-cta">
 
                 <h2>
-                    Ready to Explore ZAYLOPE?
+                    Start Your ZayloPe Journey Today!
                 </h2>
 
                 <p>
-                    Discover deals, convert eligible links and share
-                    products with your community.
+                    Discover deals, share products, and explore
+                    earning opportunities with ZayloPe.
                 </p>
 
                 <Link
-                    to="/login"
+                    to="/register"
                     className="about-cta-btn"
                 >
-                    Join ZAYLOPE →
+                    Join ZayloPe
                 </Link>
 
             </section>
 
-            {/* FOOTER */}
-            <footer className="about-footer">
-
-                <div className="footer-logo">
-                    ZayloPe
-                </div>
-
-                <p>
-                    Discover Deals. Share Products. Explore Opportunities.
-                </p>
-
-                <div className="footer-links">
-
-                    <Link to="/">
-                        Home
-                    </Link>
-
-                    <Link to="/about">
-                        About Us
-                    </Link>
-
-                    <Link to="/login">
-                        Login / Signup
-                    </Link>
-
-                </div>
-
-                <div className="footer-bottom">
-                    © 2026 ZAYLOPE. All Rights Reserved.
-                </div>
-
-            </footer>
+            {/* COMMON FOOTER */}
+            <Footer />
 
         </div>
     );
 }
-
-export default About;

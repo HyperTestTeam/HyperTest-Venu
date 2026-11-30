@@ -1,13 +1,18 @@
 
 import "./App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
 
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { GoogleOAuthProvider } from "@react-oauth/google";
+
+// Pages
 import Navbar from "./Components/Navbar/Navbar";
 import Home from "./Pages/Home/Home";
 import About from "./Pages/About/About";
 import Login from "./Pages/Login/Login";
 import Dashboard from "./Pages/Dashboard/Dashboard";
+import Register from "./Pages/Register/Register";
 
+// Home components
 import HowItWorks from "./Pages/Home/Howitworks/Howitworks";
 import HowItWorksPage from "./Pages/Howitworkspage/Howitworkspage";
 
@@ -16,7 +21,9 @@ import Howtoearn from "./Components/Howtoearn/Howtoearn";
 import OurPartners from "./Components/OurPartners/OurPartners";
 import SuccessStories from "./Components/SuccessStories/SuccessStories";
 import Footer from "./Components/Footer/Footer";
-import Register from "./Pages/Register/Register";
+
+// Google Client ID from Frontend/.env
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 function HomePage() {
     return (
@@ -54,16 +61,59 @@ function RegisterRoute() {
 }
 
 export default function App() {
+
+    if (!GOOGLE_CLIENT_ID) {
+        return (
+            <div style={{ padding: "30px", textAlign: "center" }}>
+                Google Client ID is missing.
+                Please check your Frontend .env file.
+            </div>
+        );
+    }
+
     return (
-        <BrowserRouter>
-            <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/about" element={<About />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/how-it-works" element={<HowItWorksRoute />} />
-                <Route path="/register" element={<RegisterRoute />} />
-            </Routes>
-        </BrowserRouter>
+        <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+            <BrowserRouter>
+                <Routes>
+
+                    {/* Home */}
+                    <Route
+                        path="/"
+                        element={<HomePage />}
+                    />
+
+                    {/* About */}
+                    <Route
+                        path="/about"
+                        element={<About />}
+                    />
+
+                    {/* Login */}
+                    <Route
+                        path="/login"
+                        element={<Login />}
+                    />
+
+                    {/* Dashboard */}
+                    <Route
+                        path="/dashboard"
+                        element={<Dashboard />}
+                    />
+
+                    {/* How It Works */}
+                    <Route
+                        path="/how-it-works"
+                        element={<HowItWorksRoute />}
+                    />
+
+                    {/* Registration */}
+                    <Route
+                        path="/register"
+                        element={<RegisterRoute />}
+                    />
+
+                </Routes>
+            </BrowserRouter>
+        </GoogleOAuthProvider>
     );
 }

@@ -1,8 +1,10 @@
+
 import "./OurPartners.css";
 
 const partners = [
   { name: "M", className: "myntra" },
   { name: "AJIO", className: "ajio" },
+  { name: "Zaylo", className: "zaylope" },
   { name: "adidas", className: "adidas" },
   { name: "Flipkart", className: "flipkart" },
   { name: "1+ ONEPLUS", className: "oneplus" },

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "./Dashboard.css";
+import Converter from "../Converter/Converter";
 
 const menuItems = [
     { icon: "⌂", name: "Home" },
@@ -72,6 +73,7 @@ function getFirstName() {
 export default function Dashboard() {
     const [activeMenu, setActiveMenu] = useState("Home");
     const [bannerIndex, setBannerIndex] = useState(0);
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
 
     const navigate = useNavigate();
 
@@ -94,6 +96,7 @@ export default function Dashboard() {
 
     const openMenu = (name) => {
         setActiveMenu(name);
+        setIsProfileOpen(false);
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
@@ -103,7 +106,6 @@ export default function Dashboard() {
             {/* LEFT SIDEBAR COLUMN */}
             <div className="z-sidebar-column">
 
-                {/* BRAND ABOVE SIDEBAR */}
                 <div className="z-sidebar-brand">
                     <Link to="/" className="z-brand">
                         <span className="z-brand-icon">Z</span>
@@ -114,7 +116,6 @@ export default function Dashboard() {
                 {/* SIDEBAR */}
                 <aside className="z-sidebar">
 
-                    {/* USER PROFILE */}
                     <div className="z-profile-card">
                         <div className="z-profile-avatar">
                             {userInitial}
@@ -124,7 +125,6 @@ export default function Dashboard() {
                         <h4>{userName}</h4>
                     </div>
 
-                    {/* NAVIGATION */}
                     <nav className="z-side-menu">
                         {menuItems.map((item) => (
                             <button
@@ -144,7 +144,6 @@ export default function Dashboard() {
                         ))}
                     </nav>
 
-                    {/* LOGOUT */}
                     <button
                         type="button"
                         className="z-logout"
@@ -176,38 +175,113 @@ export default function Dashboard() {
                             type="button"
                             className="z-addon-button"
                         >
-                            <span>⊕</span> Add Our Add-On
+                            <span className="z-addon-icon">◉</span>
+                            Add Our Extension
                         </button>
 
+                        {/* EARNINGS */}
                         <button
                             type="button"
                             className="z-earnings-button"
                             onClick={() => openMenu("My Earnings")}
                         >
-                            <span>₹</span>
-                            Earnings ₹0.00
-                            <span>⌄</span>
+                            <span className="z-earnings-icon">₹</span>
+                            <span>Earnings ₹0.00</span>
+
+                            <svg
+                                className="z-chevron"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
                         </button>
 
+                        {/* NOTIFICATIONS */}
                         <button
                             type="button"
                             className="z-notification"
                             aria-label="Notifications"
                         >
-                            ♧
-                            <span className="z-notification-count">0</span>
+                            <svg
+                                viewBox="0 0 24 24"
+                                className="z-bell-icon"
+                                aria-hidden="true"
+                            >
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" />
+                                <path d="M10 21h4" />
+                            </svg>
+
+                            <span className="z-notification-count">1</span>
                         </button>
 
-                        <button
-                            type="button"
-                            className="z-top-profile"
-                            onClick={() => openMenu("My Account")}
-                        >
-                            <span className="z-small-avatar">
-                                {userInitial}
-                            </span>
-                            {userName}⌄
-                        </button>
+                        {/* PROFILE DROPDOWN */}
+                        <div className="z-profile-dropdown-wrapper">
+
+                            <button
+                                type="button"
+                                className="z-top-profile"
+                                onClick={() =>
+                                    setIsProfileOpen((prev) => !prev)
+                                }
+                                aria-expanded={isProfileOpen}
+                                aria-haspopup="true"
+                            >
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    className="z-profile-icon"
+                                    aria-hidden="true"
+                                >
+                                    <circle cx="12" cy="8" r="4" />
+                                    <path d="M4 21a8 8 0 0 1 16 0" />
+                                </svg>
+
+                                <span>Profile</span>
+
+                                <svg
+                                    className={`z-chevron ${
+                                        isProfileOpen ? "rotated" : ""
+                                    }`}
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                >
+                                    <path d="m6 9 6 6 6-6" />
+                                </svg>
+                            </button>
+
+                            {isProfileOpen && (
+                                <div className="z-profile-dropdown">
+
+                                    <button
+                                        type="button"
+                                        className="z-dropdown-item"
+                                        onClick={() => openMenu("My Account")}
+                                    >
+                                        <span className="z-dropdown-account-icon">
+                                            ●
+                                        </span>
+
+                                        <span>My Account</span>
+                                    </button>
+
+                                    <div className="z-dropdown-divider"></div>
+
+                                    <button
+                                        type="button"
+                                        className="z-dropdown-item logout-item"
+                                        onClick={handleLogout}
+                                    >
+                                        <span className="z-dropdown-logout-icon">
+                                            ⇥
+                                        </span>
+
+                                        <span>Logout</span>
+                                    </button>
+
+                                </div>
+                            )}
+
+                        </div>
 
                     </div>
                 </header>
@@ -373,141 +447,182 @@ export default function Dashboard() {
 
                             </section>
 
-                            
+                            {/* SALE CALENDAR */}
+                            <section className="z-sale-section">
+                                <h2 className="z-sale-heading">Sale Calendar</h2>
 
+                                <div className="z-sale-table">
+                                    <div className="z-sale-table-header">
+                                        <div>Brand</div>
+                                        <div>Sale Date</div>
+                                    </div>
 
-{/* SALE CALENDAR */}
-<section className="z-sale-section">
-    <h2 className="z-sale-heading">Sale Calendar</h2>
+                                    {stores.map((store) => (
+                                        <div className="z-sale-row" key={store.name}>
+                                            <div className="z-sale-brand">
+                                                <div className={`z-sale-logo ${store.style}`}>
+                                                    {store.logo}
+                                                </div>
 
-    <div className="z-sale-table">
-        <div className="z-sale-table-header">
-            <div>Brand</div>
-            <div>Sale Date</div>
-        </div>
+                                                <div className="z-sale-details">
+                                                    <h4>
+                                                        {store.name} {store.name === "Myntra"
+                                                            ? "Grand Wedding Sale 💗"
+                                                            : store.name === "AJIO"
+                                                            ? "Clearance Sale 🛍️"
+                                                            : store.name === "Dot & Key"
+                                                            ? "Glow Sale ✨"
+                                                            : "Shopping Sale ✨"}
+                                                    </h4>
 
-        {stores.map((store) => (
-            <div className="z-sale-row" key={store.name}>
-                <div className="z-sale-brand">
-                    <div className={`z-sale-logo ${store.style}`}>
-                        {store.logo}
-                    </div>
+                                                    <p>
+                                                        {store.name}
+                                                        <span className="z-live-dot"></span>
+                                                        <span className="z-live-text">Live</span>
+                                                    </p>
+                                                </div>
+                                            </div>
 
-                    <div className="z-sale-details">
-                        <h4>
-                            {store.name} {store.name === "Myntra"
-                                ? "Grand Wedding Sale 💗"
-                                : store.name === "AJIO"
-                                ? "Clearance Sale 🛍️"
-                                : store.name === "Dot & Key"
-                                ? "Glow Sale ✨"
-                                : "Shopping Sale ✨"}
-                        </h4>
+                                            <div className="z-sale-date">
+                                                <span className="z-live-dot"></span>
+                                                <span className="z-live-text">Live</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </section>
 
-                        <p>
-                            {store.name}
-                            <span className="z-live-dot"></span>
-                            <span className="z-live-text">Live</span>
-                        </p>
-                    </div>
-                </div>
+                            {/* FLASH DEALS */}
+                            <section className="z-section z-flash-section">
+                                <div className="z-section-heading">
+                                    <h2>Flash Deals</h2>
+                                    <a href="/deals">View All →</a>
+                                </div>
 
-                <div className="z-sale-date">
-                    <span className="z-live-dot"></span>
-                    <span className="z-live-text">Live</span>
-                </div>
-            </div>
-        ))}
-    </div>
-</section>
+                                <div className="z-flash-grid">
+                                    <div className="z-flash-card">
+                                        <div className="z-flash-icon">⚡</div>
+                                        <h3>Today's Best Deals</h3>
+                                        <p>Discover exciting offers from popular stores.</p>
+                                        <span>Explore Deals →</span>
+                                    </div>
 
-{/* FLASH DEALS */}
-<section className="z-section z-flash-section">
-    <div className="z-section-heading">
-        <h2>Flash Deals</h2>
-        <a href="/deals">View All →</a>
-    </div>
+                                    <div className="z-flash-card">
+                                        <div className="z-flash-icon">🔥</div>
+                                        <h3>Trending Offers</h3>
+                                        <p>Explore popular shopping offers and discounts.</p>
+                                        <span>Explore Offers →</span>
+                                    </div>
 
-    <div className="z-flash-grid">
-        <div className="z-flash-card">
-            <div className="z-flash-icon">⚡</div>
-            <h3>Today's Best Deals</h3>
-            <p>Discover exciting offers from popular stores.</p>
-            <span>Explore Deals →</span>
-        </div>
+                                    <div className="z-flash-card">
+                                        <div className="z-flash-icon">🛍️</div>
+                                        <h3>Popular Stores</h3>
+                                        <p>Find offers from your favourite shopping brands.</p>
+                                        <span>Explore Stores →</span>
+                                    </div>
+                                </div>
+                            </section>
 
-        <div className="z-flash-card">
-            <div className="z-flash-icon">🔥</div>
-            <h3>Trending Offers</h3>
-            <p>Explore popular shopping offers and discounts.</p>
-            <span>Explore Offers →</span>
-        </div>
+                            {/* MOST SHARED DEALS */}
+                            <section className="z-section z-most-shared-section">
+                                <div className="z-section-heading">
+                                    <h2>Most Shared Deals</h2>
+                                    <a href="/most-shared-deals">View All →</a>
+                                </div>
 
-        <div className="z-flash-card">
-            <div className="z-flash-icon">🛍️</div>
-            <h3>Popular Stores</h3>
-            <p>Find offers from your favourite shopping brands.</p>
-            <span>Explore Stores →</span>
-        </div>
-    </div>
-                        </section>
+                                <div className="z-shared-grid">
+                                    <div className="z-shared-card">
+                                        <div className="z-shared-image">
+                                            <span>🛍️</span>
+                                            <small>Popular</small>
+                                        </div>
+                                        <div className="z-shared-info">
+                                            <h3>Popular Shopping Deals</h3>
+                                            <p>Amazon</p>
+                                            <div className="z-shared-bottom">
+                                                <span>Most Shared</span>
+                                                <strong>↗ Popular</strong>
+                                            </div>
+                                        </div>
+                                    </div>
 
-{/* MOST SHARED DEALS */}
-<section className="z-section z-most-shared-section">
-    <div className="z-section-heading">
-        <h2>Most Shared Deals</h2>
-        <a href="/most-shared-deals">View All →</a>
-    </div>
+                                    <div className="z-shared-card">
+                                        <div className="z-shared-image">
+                                            <span>👗</span>
+                                            <small>Trending</small>
+                                        </div>
+                                        <div className="z-shared-info">
+                                            <h3>Fashion & Lifestyle Deals</h3>
+                                            <p>Myntra</p>
+                                            <div className="z-shared-bottom">
+                                                <span>Most Shared</span>
+                                                <strong>↗ Popular</strong>
+                                            </div>
+                                        </div>
+                                    </div>
 
-    <div className="z-shared-grid">
-        <div className="z-shared-card">
-            <div className="z-shared-image">
-                <span>🛍️</span>
-                <small>Popular</small>
-            </div>
-            <div className="z-shared-info">
-                <h3>Popular Shopping Deals</h3>
-                <p>Amazon</p>
-                <div className="z-shared-bottom">
-                    <span>Most Shared</span>
-                    <strong>↗ Popular</strong>
-                </div>
-            </div>
-        </div>
-
-        <div className="z-shared-card">
-            <div className="z-shared-image">
-                <span>👗</span>
-                <small>Trending</small>
-            </div>
-            <div className="z-shared-info">
-                <h3>Fashion & Lifestyle Deals</h3>
-                <p>Myntra</p>
-                <div className="z-shared-bottom">
-                    <span>Most Shared</span>
-                    <strong>↗ Popular</strong>
-                </div>
-            </div>
-        </div>
-
-        <div className="z-shared-card">
-            <div className="z-shared-image">
-                <span>✨</span>
-                <small>Popular</small>
-            </div>
-            <div className="z-shared-info">
-                <h3>Beauty & Lifestyle Offers</h3>
-                <p>AJIO</p>
-                <div className="z-shared-bottom">
-                    <span>Most Shared</span>
-                    <strong>↗ Popular</strong>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
+                                    <div className="z-shared-card">
+                                        <div className="z-shared-image">
+                                            <span>✨</span>
+                                            <small>Popular</small>
+                                        </div>
+                                        <div className="z-shared-info">
+                                            <h3>Beauty & Lifestyle Offers</h3>
+                                            <p>AJIO</p>
+                                            <div className="z-shared-bottom">
+                                                <span>Most Shared</span>
+                                                <strong>↗ Popular</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
 
                         </>
+                    ) : activeMenu === "Converter" ? (
+
+                        <Converter />
+
+                    ) : activeMenu === "Stores" ? (
+
+                        <section className="z-stores-page">
+                            <div className="z-stores-page-heading">
+                                <h2>All Stores</h2>
+                                <p>Explore all available shopping stores on ZAYLOPE.</p>
+                            </div>
+
+                            <div className="z-store-grid">
+                                {stores.map((store) => (
+                                    <div className="z-store-card" key={store.name}>
+                                        <div className={`z-store-logo ${store.style}`}>
+                                            {store.logo}
+                                        </div>
+
+                                        <h4>{store.name}</h4>
+                                        <p>Earn through offers</p>
+
+                                        <div className="z-store-actions">
+                                            <button
+                                                type="button"
+                                                onClick={() => openMenu("Home")}
+                                            >
+                                                View
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="z-share-icon"
+                                                aria-label={`More about ${store.name}`}
+                                                onClick={() => openMenu("Home")}
+                                            >
+                                                ↗
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+
                     ) : (
 
                         <section className="z-other-page">

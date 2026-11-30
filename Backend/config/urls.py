@@ -17,6 +17,12 @@ urlpatterns = [
         'api/v1/documents/',
         include('documents.urls')
     ),
+
+    # Payments API
+    path(
+        'api/v1/payments/',
+        include('payments.urls')
+    ),
 ]
 
 if settings.DEBUG:

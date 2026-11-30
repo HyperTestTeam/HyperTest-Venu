@@ -1,4 +1,8 @@
 
+/* ==============================
+   OUR PARTNERS SECTION
+============================== */
+
 .partners-section {
   width: 100%;
   padding: 48px 20px 15px;
@@ -19,23 +23,30 @@
   margin: 0 0 55px;
 }
 
+/* PARTNER LOGOS ALIGNMENT */
+
 .partners-logos {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
-  justify-content: space-between;
-  gap: 35px;
-  flex-wrap: wrap;
+  justify-items: center;
+  gap: 20px;
+  width: 100%;
 }
 
 .partner-logo {
-  min-width: 100px;
+  width: 100%;
+  min-width: 0;
+  min-height: 55px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 /* Myntra */
+
 .myntra {
   font-size: 52px;
   font-weight: 900;
@@ -52,6 +63,7 @@
 }
 
 /* AJIO */
+
 .ajio {
   color: #344b5b;
   font-size: 29px;
@@ -62,6 +74,7 @@
 }
 
 /* Adidas */
+
 .adidas {
   color: #222;
   font-size: 25px;
@@ -71,6 +84,7 @@
 }
 
 /* Flipkart */
+
 .flipkart {
   color: #1685d8;
   background: #fff;
@@ -85,6 +99,7 @@
 }
 
 /* OnePlus */
+
 .oneplus {
   color: #eb0029;
   background: #fff;
@@ -93,7 +108,21 @@
   font-weight: 800;
 }
 
-/* 500+ more */
+/* ZayloPe - Remove background completely */
+.partner-logo.zaylope {
+  color: #16865f !important;
+  background: none !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 8px 12px;
+  border-radius: 0;
+  font-size: 23px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+/* 500+ MORE */
+
 .partners-more {
   color: #344052;
   font-size: 25px;
@@ -101,7 +130,21 @@
   margin: 30px 0 0;
 }
 
-/* Mobile responsive */
+/* ==============================
+   TABLET RESPONSIVE
+============================== */
+
+@media (max-width: 900px) {
+  .partners-logos {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 30px 20px;
+  }
+}
+
+/* ==============================
+   MOBILE RESPONSIVE
+============================== */
+
 @media (max-width: 600px) {
   .partners-section {
     padding: 35px 15px 20px;
@@ -120,7 +163,9 @@
   }
 
   .partner-logo {
-    min-width: 100px;
+    min-width: 0;
+    width: 100%;
+    min-height: 50px;
   }
 
   .myntra {
@@ -141,6 +186,10 @@
 
   .oneplus {
     font-size: 12px;
+  }
+
+  .zaylope {
+    font-size: 23px;
   }
 
   .partners-more {

@@ -29,15 +29,11 @@
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-
-    /* Only scrolling change */
     position: sticky;
     top: 0;
     align-self: flex-start;
     z-index: 20;
 }
-
-/* BRAND ABOVE SIDEBAR */
 
 .z-sidebar-brand {
     width: 100%;
@@ -87,11 +83,8 @@
     width: 100%;
     min-width: 0;
     height: calc(100% - 75px);
-
-    /* Only scrolling change */
     position: relative;
     top: 0;
-
     display: flex;
     flex-direction: column;
     padding: 0 20px 20px;
@@ -142,13 +135,15 @@
 }
 
 .z-profile-card p {
-    font-size: 14px;
+    font-size: 15px;
+    font-weight: 700;
     color: #82969a;
     margin: 0 0 5px;
 }
 
 .z-profile-card h4 {
     font-size: 19px;
+    font-weight: 800;
     color: #203b45;
     margin: 0;
 }
@@ -167,17 +162,23 @@
     display: flex;
     align-items: center;
     gap: 18px;
-    padding: 12px 17px;
+    padding: 8px 17px;
+    margin-bottom: 4px;
     border: none;
     border-radius: 13px;
     background: transparent;
     color: #40536a;
-    font-size: 17px;
-    font-weight: 400;
+    font-size: 16px;
+    font-weight: 700;
     text-align: left;
     cursor: pointer;
     transition: all 0.2s ease;
     flex-shrink: 0;
+}
+
+.z-menu-item span {
+    font-size: 16px;
+    font-weight: 700;
 }
 
 .z-menu-icon {
@@ -248,7 +249,7 @@
     z-index: 10;
 }
 
-/* SEARCH BAR - MORE VISIBLE */
+/* SEARCH BAR */
 
 .z-search {
     width: 38%;
@@ -258,11 +259,9 @@
     align-items: center;
     gap: 10px;
     padding: 0 14px;
-
     background: #f0f3f2;
     border: 1px solid #cbd8d2;
     border-radius: 8px;
-
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
 }
 
@@ -285,34 +284,61 @@
     opacity: 1;
 }
 
+/* TOP ACTIONS */
+
 .z-top-actions {
     display: flex;
     align-items: center;
-    gap: 17px;
+    justify-content: flex-end;
+    gap: 12px;
 }
 
 .z-top-actions button {
     border: none;
-    background: transparent;
     cursor: pointer;
     white-space: nowrap;
 }
 
+/* ADD OUR EXTENSION */
+
 .z-addon-button {
-    color: #15a96b;
-    font-size: 13px;
-    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid #c8eee0 !important;
+    border-radius: 30px;
+    background: #f5fffb !important;
+    color: #087d65;
+    font-size: 16px;
+    font-weight: 500;
 }
 
-.z-addon-button span {
-    font-size: 19px;
-    margin-right: 4px;
+.z-addon-icon {
+    width: 25px;
+    height: 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #dff5ed;
+    color: #159b79;
+    font-size: 22px;
 }
+
+/* EARNINGS */
 
 .z-earnings-button {
-    color: #33443b;
-    font-size: 13px;
-    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 10px 17px;
+    border-radius: 30px;
+    background: #f2f5f5 !important;
+    color: #526174;
+    font-size: 17px;
+    font-weight: 600;
 }
 
 .z-earnings-button span:first-child {
@@ -320,45 +346,182 @@
     margin-right: 5px;
 }
 
+.z-wallet-icon {
+    width: 25px;
+    height: 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    background: #d8f5e9;
+    color: #08a77a;
+}
+
+.z-earnings-button strong {
+    color: #202c35;
+    font-size: 17px;
+}
+
+.z-dropdown-arrow {
+    font-size: 20px;
+    color: #34434c;
+}
+
+/* NOTIFICATIONS */
+
 .z-notification {
-    font-size: 21px;
-    color: #5d6c64;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f3f6f6 !important;
+    color: #526174;
+    font-size: 23px;
     position: relative;
+}
+
+.z-bell-icon {
+    width: 21px;
+    height: 21px;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .z-notification-count {
     position: absolute;
     top: -7px;
-    right: -7px;
-    background: #ed4b5a;
-    color: #ffffff;
-    font-size: 9px;
-    width: 15px;
-    height: 15px;
+    right: -6px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
+    background: #ef4056;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* PROFILE BUTTON */
+
+.z-profile-dropdown-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
 }
 
 .z-top-profile {
     display: flex;
     align-items: center;
-    gap: 7px;
-    color: #4b5a52;
-    font-size: 13px;
+    justify-content: center;
+    gap: 9px;
+    padding: 8px 16px;
+    border-radius: 30px;
+    background: #f3f6f6 !important;
+    color: #526174;
+    font-size: 16px;
+    font-weight: 600;
 }
 
-.z-small-avatar {
-    width: 30px;
-    height: 30px;
-    background: #e1f7e9;
-    color: #12a94b;
-    border-radius: 50%;
+.z-profile-icon {
+    width: 19px;
+    height: 19px;
+    display: block;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.z-chevron {
+    width: 16px;
+    height: 16px;
+    display: block;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.2s ease;
+}
+
+.z-chevron.rotated {
+    transform: rotate(180deg);
+}
+
+/* =================================
+   PROFILE DROPDOWN MENU
+================================= */
+
+.z-profile-dropdown {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    width: 260px;
+    padding: 12px 18px;
+    background: #ffffff;
+    border: 1px solid #edf0f3;
+    border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+    z-index: 1000;
+}
+
+.z-dropdown-item {
+    width: 100%;
+    min-height: 62px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 10px 4px;
+    border: none !important;
+    background: transparent !important;
+    color: #526174;
+    font-size: 17px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.z-dropdown-item:hover {
+    background: #f7faf9 !important;
+}
+
+.z-dropdown-account-icon {
+    width: 26px;
+    height: 26px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: bold;
+    border-radius: 50%;
+    background: #548dff;
+    color: #ffffff;
+    font-size: 16px;
+}
+
+.z-dropdown-logout-icon {
+    color: #ff5365;
+    font-size: 27px;
+    font-weight: 500;
+}
+
+.z-dropdown-divider {
+    width: 100%;
+    height: 1px;
+    background: #dedede;
+}
+
+.z-dropdown-item.logout-item {
+    color: #526174;
 }
 
 /* =================================
@@ -778,66 +941,302 @@
    SALE CALENDAR
 ================================= */
 
-.z-calendar-card {
-    border: 1px solid #e9efeb;
-    border-radius: 10px;
+.z-sale-section {
+    width: 100%;
+    margin: 25px 0;
+    padding: 25px 3%;
+    border-radius: 12px;
+    background-color: #65dcb3;
+    background-image:
+        repeating-linear-gradient(
+            135deg,
+            transparent 0px,
+            transparent 75px,
+            rgba(255,255,255,0.07) 76px,
+            rgba(255,255,255,0.07) 110px
+        ),
+        linear-gradient(120deg, #55d8ae, #72d9b7);
+}
+
+.z-sale-heading {
+    color: #fff1a8;
+    font-size: 30px;
+    font-weight: 700;
+    margin: 0 0 25px;
+}
+
+.z-sale-table {
+    width: 100%;
+    background: #fff;
+    border-radius: 16px;
     overflow: hidden;
+    box-shadow: 0 3px 5px rgba(0,0,0,0.08);
 }
 
-.z-calendar-title {
+.z-sale-table-header,
+.z-sale-row {
+    display: grid;
+    grid-template-columns: 62% 38%;
+}
+
+.z-sale-table-header {
+    background: #e7e0ff;
+    color: #111;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.z-sale-table-header > div {
+    padding: 20px 30px;
+    border-right: 1px solid #c9c3d8;
+}
+
+.z-sale-row {
+    min-height: 88px;
+    border-top: 1px solid #dedede;
+    align-items: stretch;
+}
+
+.z-sale-brand {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 17px;
-    background: #eafaf2;
+    gap: 22px;
+    padding: 12px 25px;
+    border-right: 1px solid #dedede;
 }
 
-.z-calendar-title h3 {
-    font-size: 15px;
-    margin: 0 0 6px;
+.z-sale-logo {
+    width: 115px;
+    min-width: 115px;
+    height: 55px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 17px;
+    font-weight: 700;
+    color: #333;
 }
 
-.z-calendar-title p {
-    font-size: 11px;
-    color: #77877d;
+.z-sale-logo.zaylo {
+    width: 115px;
+    min-width: 115px;
+    height: 55px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    color: #548d7c;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.7px;
+    line-height: 1;
+    padding: 0;
     margin: 0;
 }
 
-.z-calendar-title > span {
-    font-size: 25px;
+.z-sale-details h4 {
+    margin: 0 0 8px;
+    color: #171717;
+    font-size: 17px;
+    font-weight: 500;
 }
 
-.z-calendar-empty {
-    padding: 25px 15px;
-    color: #929c95;
-    font-size: 12px;
-    text-align: center;
+.z-sale-details p {
+    margin: 0;
+    color: #858585;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.z-live-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    min-width: 9px;
+    border-radius: 50%;
+    background: #a9e9df;
+}
+
+.z-live-text {
+    color: #00b99b;
+    font-size: 16px;
+}
+
+.z-sale-date {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 15px 30px;
 }
 
 /* =================================
    FLASH DEALS
 ================================= */
 
-.z-deal-placeholder {
-    padding: 30px 15px;
-    text-align: center;
-    background: #f7faf8;
-    border-radius: 10px;
+.z-flash-section {
+    margin: 30px 0;
 }
 
-.z-deal-placeholder > div {
-    font-size: 35px;
+.z-flash-section .z-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
 }
 
-.z-deal-placeholder h3 {
-    font-size: 16px;
-    margin: 8px 0;
-}
-
-.z-deal-placeholder p {
-    font-size: 12px;
-    color: #849087;
+.z-flash-section .z-section-heading h2 {
+    font-size: 22px;
+    color: #263238;
     margin: 0;
+}
+
+.z-flash-section .z-section-heading a {
+    color: #548d7c;
+    font-size: 14px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.z-flash-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+}
+
+.z-flash-card {
+    min-height: 180px;
+    padding: 22px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid #e8eeeb;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+}
+
+.z-flash-icon {
+    font-size: 28px;
+    margin-bottom: 12px;
+}
+
+.z-flash-card h3 {
+    font-size: 17px;
+    margin: 0 0 9px;
+    color: #263238;
+}
+
+.z-flash-card p {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #777;
+    margin: 0 0 14px;
+}
+
+.z-flash-card span {
+    font-size: 13px;
+    font-weight: 600;
+    color: #548d7c;
+}
+
+/* =================================
+   MOST SHARED DEALS
+================================= */
+
+.z-most-shared-section {
+    margin: 30px 0;
+}
+
+.z-most-shared-section .z-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.z-most-shared-section .z-section-heading h2 {
+    margin: 0;
+    font-size: 22px;
+    color: #263238;
+}
+
+.z-most-shared-section .z-section-heading a {
+    color: #548d7c;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.z-shared-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.z-shared-card {
+    background: #fff;
+    border: 1px solid #e7eeea;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+}
+
+.z-shared-image {
+    height: 155px;
+    background: #f0f6f3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.z-shared-image > span {
+    font-size: 55px;
+}
+
+.z-shared-image small {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: #548d7c;
+    color: white;
+    padding: 5px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+}
+
+.z-shared-info {
+    padding: 17px;
+}
+
+.z-shared-info h3 {
+    font-size: 16px;
+    color: #263238;
+    margin: 0 0 8px;
+}
+
+.z-shared-info p {
+    color: #888;
+    font-size: 13px;
+    margin: 0 0 16px;
+}
+
+.z-shared-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #eee;
+    padding-top: 12px;
+}
+
+.z-shared-bottom span {
+    color: #777;
+    font-size: 12px;
+}
+
+.z-shared-bottom strong {
+    color: #548d7c;
+    font-size: 12px;
 }
 
 /* =================================
@@ -880,6 +1279,40 @@
 }
 
 /* =================================
+   STORES PAGE
+================================= */
+
+.z-stores-page {
+    width: 100%;
+    padding: 20px 10px;
+    box-sizing: border-box;
+}
+
+.z-stores-page .z-stores-page-heading {
+    margin-bottom: 30px;
+}
+
+.z-stores-page .z-stores-page-heading h2 {
+    font-size: 28px;
+    font-weight: 700;
+    color: #183b32;
+    margin-bottom: 10px;
+}
+
+.z-stores-page .z-stores-page-heading p {
+    font-size: 16px;
+    color: #777;
+    margin: 0;
+}
+
+.z-stores-page .z-store-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 25px;
+}
+
+/* =================================
    FOOTER
 ================================= */
 
@@ -897,7 +1330,6 @@
 ================================= */
 
 @media (max-width: 1050px) {
-
     .z-sidebar-column {
         width: 270px;
         min-width: 270px;
@@ -927,7 +1359,6 @@
 ================================= */
 
 @media (max-width: 700px) {
-
     .z-dashboard {
         display: block;
     }
@@ -937,8 +1368,6 @@
         min-width: 0;
         height: auto;
         margin: 0;
-
-        /* Disable desktop sticky behavior on mobile */
         position: relative;
         top: auto;
     }
@@ -1038,6 +1467,14 @@
         font-size: 0;
     }
 
+    .z-profile-dropdown {
+        width: 220px;
+    }
+
+    .z-dropdown-item {
+        font-size: 15px;
+    }
+
     .z-content {
         padding: 15px 10px 0;
     }
@@ -1087,153 +1524,7 @@
     .z-earning-alert > button {
         width: 100%;
     }
-}
 
-/* =================================
-   SMALL MOBILE
-================================= */
-
-@media (max-width: 380px) {
-
-    .z-top-actions {
-        gap: 5px;
-    }
-
-    .z-earnings-button {
-        font-size: 9px;
-    }
-
-    .z-banner-art {
-        display: none;
-    }
-
-    .z-banner-content {
-        max-width: 100%;
-    }
-}
-
-/* SALE CALENDAR */
-
-.z-sale-section {
-    width: 100%;
-    margin: 25px 0;
-    padding: 25px 3%;
-    border-radius: 12px;
-    background-color: #65dcb3;
-    background-image:
-        repeating-linear-gradient(
-            135deg,
-            transparent 0px,
-            transparent 75px,
-            rgba(255,255,255,0.07) 76px,
-            rgba(255,255,255,0.07) 110px
-        ),
-        linear-gradient(120deg, #55d8ae, #72d9b7);
-}
-
-.z-sale-heading {
-    color: #fff1a8;
-    font-size: 30px;
-    font-weight: 700;
-    margin: 0 0 25px;
-}
-
-.z-sale-table {
-    width: 100%;
-    background: #fff;
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 3px 5px rgba(0,0,0,0.08);
-}
-
-.z-sale-table-header,
-.z-sale-row {
-    display: grid;
-    grid-template-columns: 62% 38%;
-}
-
-.z-sale-table-header {
-    background: #e7e0ff;
-    color: #111;
-    font-size: 17px;
-    font-weight: 700;
-}
-
-.z-sale-table-header > div {
-    padding: 20px 30px;
-    border-right: 1px solid #c9c3d8;
-}
-
-.z-sale-row {
-    min-height: 88px;
-    border-top: 1px solid #dedede;
-    align-items: stretch;
-}
-
-.z-sale-brand {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    padding: 12px 25px;
-    border-right: 1px solid #dedede;
-}
-
-.z-sale-logo {
-    width: 115px;
-    min-width: 115px;
-    height: 55px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 17px;
-    font-weight: 700;
-    color: #333;
-}
-
-.z-sale-logo.zaylo {
-    color: #548d7c;
-    font-size: 20px;
-    font-weight: 800;
-}
-
-.z-sale-details h4 {
-    margin: 0 0 8px;
-    color: #171717;
-    font-size: 17px;
-    font-weight: 500;
-}
-
-.z-sale-details p {
-    margin: 0;
-    color: #858585;
-    font-size: 15px;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-}
-
-.z-live-dot {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    min-width: 9px;
-    border-radius: 50%;
-    background: #a9e9df;
-}
-
-.z-live-text {
-    color: #00b99b;
-    font-size: 16px;
-}
-
-.z-sale-date {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 15px 30px;
-}
-
-@media (max-width: 700px) {
     .z-sale-section {
         padding: 18px 12px;
     }
@@ -1263,6 +1554,13 @@
         font-size: 11px;
     }
 
+    .z-sale-logo.zaylo {
+        width: 55px;
+        min-width: 55px;
+        font-size: 10px;
+        letter-spacing: -0.5px;
+    }
+
     .z-sale-details h4 {
         font-size: 12px;
     }
@@ -1276,210 +1574,54 @@
         padding: 10px;
         gap: 5px;
     }
-}
-/* ZayloPe logo alignment */
 
-.z-sale-logo.zaylo {
-    width: 115px;
-    min-width: 115px;
-    height: 55px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    white-space: nowrap;
-    color: #548d7c;
-    font-size: 19px;
-    font-weight: 800;
-    letter-spacing: -0.7px;
-    line-height: 1;
-    padding: 0;
-    margin: 0;
-}
-@media (max-width: 700px) {
-    .z-sale-logo.zaylo {
-        width: 55px;
-        min-width: 55px;
-        font-size: 10px;
-        letter-spacing: -0.5px;
-    }
-}
-
-/* FLASH DEALS */
-
-.z-flash-section {
-    margin: 30px 0;
-}
-
-.z-flash-section .z-section-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 18px;
-}
-
-.z-flash-section .z-section-heading h2 {
-    font-size: 22px;
-    color: #263238;
-    margin: 0;
-}
-
-.z-flash-section .z-section-heading a {
-    color: #548d7c;
-    font-size: 14px;
-    text-decoration: none;
-    font-weight: 600;
-}
-
-.z-flash-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 18px;
-}
-
-.z-flash-card {
-    min-height: 180px;
-    padding: 22px;
-    border-radius: 12px;
-    background: #fff;
-    border: 1px solid #e8eeeb;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.04);
-}
-
-.z-flash-icon {
-    font-size: 28px;
-    margin-bottom: 12px;
-}
-
-.z-flash-card h3 {
-    font-size: 17px;
-    margin: 0 0 9px;
-    color: #263238;
-}
-
-.z-flash-card p {
-    font-size: 13px;
-    line-height: 1.6;
-    color: #777;
-    margin: 0 0 14px;
-}
-
-.z-flash-card span {
-    font-size: 13px;
-    font-weight: 600;
-    color: #548d7c;
-}
-
-@media (max-width: 700px) {
     .z-flash-grid {
         grid-template-columns: 1fr;
     }
-}
 
-/* MOST SHARED DEALS */
-
-.z-most-shared-section {
-    margin: 30px 0;
-}
-
-.z-most-shared-section .z-section-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 18px;
-}
-
-.z-most-shared-section .z-section-heading h2 {
-    margin: 0;
-    font-size: 22px;
-    color: #263238;
-}
-
-.z-most-shared-section .z-section-heading a {
-    color: #548d7c;
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.z-shared-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
-}
-
-.z-shared-card {
-    background: #fff;
-    border: 1px solid #e7eeea;
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.04);
-}
-
-.z-shared-image {
-    height: 155px;
-    background: #f0f6f3;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-}
-
-.z-shared-image > span {
-    font-size: 55px;
-}
-
-.z-shared-image small {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    background: #548d7c;
-    color: white;
-    padding: 5px 11px;
-    border-radius: 20px;
-    font-size: 11px;
-}
-
-.z-shared-info {
-    padding: 17px;
-}
-
-.z-shared-info h3 {
-    font-size: 16px;
-    color: #263238;
-    margin: 0 0 8px;
-}
-
-.z-shared-info p {
-    color: #888;
-    font-size: 13px;
-    margin: 0 0 16px;
-}
-
-.z-shared-bottom {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid #eee;
-    padding-top: 12px;
-}
-
-.z-shared-bottom span {
-    color: #777;
-    font-size: 12px;
-}
-
-.z-shared-bottom strong {
-    color: #548d7c;
-    font-size: 12px;
-}
-
-@media (max-width: 700px) {
     .z-shared-grid {
         grid-template-columns: 1fr;
     }
 
     .z-shared-image {
         height: 140px;
+    }
+}
+
+/* =================================
+   STORES PAGE RESPONSIVE
+================================= */
+
+@media (max-width: 900px) {
+    .z-stores-page .z-store-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 550px) {
+    .z-stores-page .z-store-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* =================================
+   SMALL MOBILE
+================================= */
+
+@media (max-width: 380px) {
+    .z-top-actions {
+        gap: 5px;
+    }
+
+    .z-earnings-button {
+        font-size: 9px;
+    }
+
+    .z-banner-art {
+        display: none;
+    }
+
+    .z-banner-content {
+        max-width: 100%;
     }
 }

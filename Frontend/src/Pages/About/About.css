@@ -1,5 +1,7 @@
 
-* {
+/* GENERAL */
+.about-page,
+.about-page * {
     box-sizing: border-box;
 }
 
@@ -417,9 +419,10 @@
     font-size: 13px;
 }
 
-/* MOBILE RESPONSIVE */
+/* TABLET RESPONSIVE */
 
 @media (max-width: 900px) {
+
     .about-feature-grid,
     .about-steps {
         grid-template-columns: repeat(2, 1fr);
@@ -439,22 +442,9 @@
     }
 }
 
+/* MOBILE RESPONSIVE */
+
 @media (max-width: 600px) {
-    .about-navbar {
-        padding: 18px 5%;
-        flex-direction: column;
-        gap: 18px;
-    }
-
-    .about-links {
-        gap: 15px;
-        flex-wrap: wrap;
-        justify-content: center;
-    }
-
-    .about-links a {
-        font-size: 13px;
-    }
 
     .about-hero {
         flex-direction: column;
@@ -471,6 +461,21 @@
         font-size: 15px;
     }
 
+    .about-circle {
+        width: 210px;
+        height: 210px;
+    }
+
+    .about-shopping-icon {
+        font-size: 75px;
+    }
+
+    .floating-icon {
+        width: 52px;
+        height: 52px;
+        font-size: 25px;
+    }
+
     .about-feature-grid,
     .about-steps,
     .about-mission {
@@ -483,8 +488,55 @@
         font-size: 27px;
     }
 
+    .about-intro {
+        padding: 60px 20px;
+    }
+
     .about-features,
     .about-how {
         padding: 60px 7%;
+    }
+
+    .mission-box {
+        padding: 28px 20px;
+    }
+
+    .about-cta {
+        padding: 60px 20px;
+    }
+
+    .footer-links {
+        gap: 16px;
+    }
+}
+
+/* EXTRA SMALL MOBILE */
+
+@media (max-width: 380px) {
+
+    .about-hero h1 {
+        font-size: 34px;
+    }
+
+    .about-circle {
+        width: 185px;
+        height: 185px;
+    }
+
+    .about-shopping-icon {
+        font-size: 65px;
+    }
+
+    .about-feature-card {
+        padding: 25px 18px;
+    }
+
+    .about-intro p {
+        font-size: 15px;
+    }
+
+    .about-footer {
+        padding-left: 15px;
+        padding-right: 15px;
     }
 }

@@ -31,9 +31,6 @@ export default function Footer() {
                     <a href="#how-it-works">How it works?</a>
                     <a href="/terms">Terms & Conditions</a>
                     <a href="/privacy">Privacy Policy</a>
-                    <a href="/careers">Careers</a>
-                    <a href="/deals">Explore Deals</a>
-                    <a href="/blog">Zaylope Blog</a>
 
                 </div>
 

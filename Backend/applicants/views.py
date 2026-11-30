@@ -105,7 +105,6 @@ def _deliver_otp_email_or_error(otp_record, subject, message, recipient_email, c
             status=status.HTTP_502_BAD_GATEWAY,
         )
 
-)
 
 
 

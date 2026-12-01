@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,17 +33,12 @@ public class BrevoEmailService {
 
 	private final BrevoProperties properties;
 	private final ObjectMapper objectMapper;
-	private final HttpClient httpClient;
+	private volatile HttpClient httpClient;
 
 	@Autowired
 	public BrevoEmailService(BrevoProperties properties, ObjectMapper objectMapper) {
-		this(
-				properties,
-				objectMapper,
-				HttpClient.newBuilder()
-						.connectTimeout((properties != null ? properties.connectTimeout() : BrevoProperties.DEFAULT_CONNECT_TIMEOUT))
-						.followRedirects(HttpClient.Redirect.NEVER)
-						.build());
+		this.properties = properties;
+		this.objectMapper = Objects.requireNonNullElseGet(objectMapper, ObjectMapper::new);
 	}
 
 	public BrevoEmailService(BrevoProperties properties, ObjectMapper objectMapper, HttpClient httpClient) {
@@ -81,7 +77,7 @@ public class BrevoEmailService {
 
 		try {
 			HttpResponse<String> response =
-					httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+					client().send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 			handleResponse(response);
 		} catch (VerificationDeliveryUnavailableException failure) {
 			throw failure;
@@ -95,6 +91,25 @@ public class BrevoEmailService {
 		} catch (IOException | RuntimeException failure) {
 			LOGGER.warn("Brevo email request failed: exceptionType={}", failure.getClass().getSimpleName());
 			throw new VerificationDeliveryUnavailableException(Reason.TEMPORARY_UNAVAILABLE);
+		}
+	}
+
+	private HttpClient client() {
+		HttpClient existing = httpClient;
+		if (existing != null) {
+			return existing;
+		}
+		synchronized (this) {
+			if (httpClient == null) {
+				Duration connectTimeout = properties != null
+						? properties.connectTimeout()
+						: BrevoProperties.DEFAULT_CONNECT_TIMEOUT;
+				httpClient = HttpClient.newBuilder()
+						.connectTimeout(connectTimeout)
+						.followRedirects(HttpClient.Redirect.NEVER)
+						.build();
+			}
+			return httpClient;
 		}
 	}
 

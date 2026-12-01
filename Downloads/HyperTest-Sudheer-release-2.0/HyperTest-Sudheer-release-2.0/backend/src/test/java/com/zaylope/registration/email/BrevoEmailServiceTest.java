@@ -14,19 +14,21 @@ import static org.mockito.Mockito.when;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.sun.net.httpserver.HttpServer;
 import com.zaylope.registration.config.BrevoProperties;
 import com.zaylope.registration.verification.VerificationDeliveryUnavailableException;
 import com.zaylope.registration.verification.VerificationDeliveryUnavailableException.Reason;
 import java.io.IOException;
-import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Flow;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
@@ -51,50 +53,39 @@ class BrevoEmailServiceTest {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
 	void sendsTransactionalEmailWithExpectedBrevoRestRequestAndHeaders() throws Exception {
-		AtomicReference<String> capturedMethod = new AtomicReference<>();
-		AtomicReference<String> capturedPath = new AtomicReference<>();
-		AtomicReference<String> capturedApiKey = new AtomicReference<>();
-		AtomicReference<String> capturedContentType = new AtomicReference<>();
-		AtomicReference<String> capturedAccept = new AtomicReference<>();
-		AtomicReference<String> capturedBody = new AtomicReference<>();
-
-		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-		server.createContext("/v3/smtp/email", exchange -> {
-			capturedMethod.set(exchange.getRequestMethod());
-			capturedPath.set(exchange.getRequestURI().getPath());
-			capturedApiKey.set(exchange.getRequestHeaders().getFirst("api-key"));
-			capturedContentType.set(exchange.getRequestHeaders().getFirst("content-type"));
-			capturedAccept.set(exchange.getRequestHeaders().getFirst("accept"));
-			capturedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-
-			byte[] responseBytes = "{\"messageId\":\"<msg-123@brevo.test>\"}".getBytes(StandardCharsets.UTF_8);
-			exchange.getResponseHeaders().add("Content-Type", "application/json");
-			exchange.sendResponseHeaders(201, responseBytes.length);
-			exchange.getResponseBody().write(responseBytes);
-			exchange.close();
-		});
-		server.start();
+		HttpClient client = mock(HttpClient.class);
+		HttpResponse<String> response = mock(HttpResponse.class);
+		when(response.statusCode()).thenReturn(201);
+		when(response.body()).thenReturn("{\"messageId\":\"<msg-123@brevo.test>\"}");
+		when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
 
 		Logger logger = (Logger) LoggerFactory.getLogger(BrevoEmailService.class);
 		ListAppender<ILoggingEvent> appender = new ListAppender<>();
 		appender.start();
 		logger.addAppender(appender);
 		try {
-			String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/v3/smtp/email";
-			BrevoEmailService service = new BrevoEmailService(validProperties(url), OBJECT_MAPPER);
+			BrevoEmailService service = new BrevoEmailService(
+					validProperties(BrevoProperties.DEFAULT_API_URL), OBJECT_MAPPER, client);
 			String recipient = "applicant.secret@example.com";
 			String otpMessage = "Your six-digit verification code is 654321.";
 
 			service.sendEmail(recipient, "Your ZAYLOPE verification code", otpMessage);
 
-			assertEquals("POST", capturedMethod.get());
-			assertEquals("/v3/smtp/email", capturedPath.get());
-			assertEquals(TEST_API_KEY, capturedApiKey.get());
-			assertEquals("application/json", capturedContentType.get());
-			assertEquals("application/json", capturedAccept.get());
+			ArgumentCaptor<HttpRequest> requestCaptor = ArgumentCaptor.forClass(HttpRequest.class);
+			verify(client).send(requestCaptor.capture(), any());
+			HttpRequest request = requestCaptor.getValue();
 
-			JsonNode json = OBJECT_MAPPER.readTree(capturedBody.get());
+			assertEquals("POST", request.method());
+			assertEquals(URI.create("https://api.brevo.com/v3/smtp/email"), request.uri());
+			assertEquals(TEST_API_KEY, request.headers().firstValue("api-key").orElse(null));
+			assertEquals("application/json", request.headers().firstValue("content-type").orElse(null));
+			assertEquals("application/json", request.headers().firstValue("accept").orElse(null));
+			assertEquals(Duration.ofSeconds(3), request.timeout().orElseThrow());
+
+			String requestBody = readRequestBody(request);
+			JsonNode json = OBJECT_MAPPER.readTree(requestBody);
 			assertEquals(TEST_SENDER_NAME, json.path("sender").path("name").asText());
 			assertEquals(TEST_SENDER_EMAIL, json.path("sender").path("email").asText());
 			assertEquals(1, json.path("to").size());
@@ -112,7 +103,6 @@ class BrevoEmailServiceTest {
 		} finally {
 			logger.detachAppender(appender);
 			appender.stop();
-			server.stop(0);
 		}
 	}
 
@@ -229,5 +219,40 @@ class BrevoEmailServiceTest {
 			logger.detachAppender(appender);
 			appender.stop();
 		}
+	}
+
+	private static String readRequestBody(HttpRequest request) {
+		HttpRequest.BodyPublisher publisher = request.bodyPublisher().orElseThrow();
+		List<byte[]> chunks = new ArrayList<>();
+		publisher.subscribe(new Flow.Subscriber<>() {
+			@Override
+			public void onSubscribe(Flow.Subscription subscription) {
+				subscription.request(Long.MAX_VALUE);
+			}
+
+			@Override
+			public void onNext(ByteBuffer item) {
+				byte[] bytes = new byte[item.remaining()];
+				item.get(bytes);
+				chunks.add(bytes);
+			}
+
+			@Override
+			public void onError(Throwable throwable) {
+				throw new AssertionError(throwable);
+			}
+
+			@Override
+			public void onComplete() {
+			}
+		});
+		int total = chunks.stream().mapToInt(chunk -> chunk.length).sum();
+		byte[] combined = new byte[total];
+		int offset = 0;
+		for (byte[] chunk : chunks) {
+			System.arraycopy(chunk, 0, combined, offset, chunk.length);
+			offset += chunk.length;
+		}
+		return new String(combined, StandardCharsets.UTF_8);
 	}
 }

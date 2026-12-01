@@ -1,8 +1,41 @@
 {
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/how-it-works", "destination": "/how-it-works.html" },
+    { "source": "/membership", "destination": "/membership.html" },
+    { "source": "/privacy-policy", "destination": "/privacy-policy.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/login", "destination": "/login.html" },
+    { "source": "/register", "destination": "/register.html" },
+    { "source": "/create-password", "destination": "/create-password.html" },
+    { "source": "/forgot-password", "destination": "/forgot-password.html" },
+    { "source": "/forgot-password/verify", "destination": "/forgot-password-verify.html" },
+    { "source": "/reset-password", "destination": "/reset-password.html" },
+    { "source": "/change-password", "destination": "/change-password.html" },
+    { "source": "/payment", "destination": "/payment.html" },
+    { "source": "/dashboard", "destination": "/dashboard.html" },
+    { "source": "/affiliate/dashboard", "destination": "/affiliate-dashboard.html" },
+    { "source": "/affiliate", "destination": "/affiliate.html" },
+    { "source": "/affiliate/converter", "destination": "/affiliate.html" },
+    { "source": "/affiliate/store", "destination": "/affiliate.html" },
+    { "source": "/affiliate/account", "destination": "/affiliate.html" },
+    { "source": "/affiliate/earnings", "destination": "/affiliate.html" },
+    { "source": "/affiliate/activity", "destination": "/affiliate.html" },
+    { "source": "/affiliate/flash-deals", "destination": "/affiliate.html" },
+    { "source": "/affiliate/most-shared", "destination": "/affiliate.html" },
+    { "source": "/affiliate/top-deals", "destination": "/affiliate.html" },
+    { "source": "/affiliate/traffic-sources", "destination": "/affiliate.html" },
+    { "source": "/affiliate/sale-calendar", "destination": "/affiliate.html" },
+    { "source": "/affiliate/link-shortener", "destination": "/affiliate.html" },
+    { "source": "/affiliate/marketing-tools", "destination": "/affiliate.html" },
+    { "source": "/affiliate/smart-affiliate", "destination": "/affiliate.html" },
+    { "source": "/affiliate/contests", "destination": "/affiliate.html" },
+    { "source": "/affiliate/telegram", "destination": "/affiliate.html" },
+    { "source": "/affiliate/instagram", "destination": "/affiliate.html" },
+    { "source": "/affiliate/learning", "destination": "/affiliate.html" },
+    { "source": "/affiliate/support", "destination": "/affiliate.html" },
+    { "source": "/affiliate/notifications", "destination": "/affiliate.html" },
+    { "source": "/(.*)", "destination": "/not-found.html" }
   ]
 }

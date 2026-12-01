@@ -1,199 +1,90 @@
 
-/* ==============================
-   OUR PARTNERS SECTION
-============================== */
-
 .partners-section {
   width: 100%;
-  padding: 48px 20px 15px;
-  background: #fafafa;
-  font-family: Arial, sans-serif;
+  padding: 48px var(--zp-space-gutter) 32px;
+  background: var(--zp-warm);
+  color: var(--zp-ink);
+  font-family: var(--zp-font-body);
+}
+
+.partners-section + .success-section {
+  margin-top: 0;
+  padding-top: 48px;
 }
 
 .partners-container {
-  max-width: 1100px;
-  margin: 0 auto;
+  width: min(var(--zp-container), 100%);
+  margin-inline: auto;
   text-align: center;
 }
 
-.partners-container h2 {
-  color: #102b29;
-  font-size: 23px;
-  font-weight: 700;
-  margin: 0 0 55px;
+.zp-home .partners-heading h2 {
+  margin: 0 0 8px;
+  color: var(--zp-forest);
+  font: 700 clamp(28px, 2.5vw, 36px)/1.2 var(--zp-font-heading);
+  letter-spacing: -.04em;
+  text-wrap: balance;
 }
 
-/* PARTNER LOGOS ALIGNMENT */
+.partners-heading p {
+  margin: 0;
+  color: var(--zp-text-secondary);
+  font-size: 16px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
 
 .partners-logos {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  align-items: center;
-  justify-items: center;
-  gap: 20px;
-  width: 100%;
+  width: min(100%, 440px);
+  margin: 24px auto 0;
 }
 
 .partner-logo {
-  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
   min-width: 0;
-  min-height: 55px;
+  padding: 24px;
+  border: 1px solid var(--zp-border);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--zp-forest);
+  box-shadow: 0 12px 24px -20px #083d3140;
+}
+
+.partner-brand-lockup {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
-  white-space: nowrap;
+  gap: 12px;
 }
 
-/* Myntra */
-
-.myntra {
-  font-size: 52px;
-  font-weight: 900;
-  font-style: italic;
-  background: linear-gradient(
-    120deg,
-    #ff168d 35%,
-    #ff6b00 50%,
-    #ff168d 70%
-  );
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+.partners-section .partner-logo-mark {
+  display: block;
+  width: clamp(48px, 4vw, 64px);
+  height: clamp(48px, 4vw, 64px);
+  flex: 0 0 auto;
 }
 
-/* AJIO */
-
-.ajio {
-  color: #344b5b;
-  font-size: 29px;
-  font-weight: 500;
-  letter-spacing: 3px;
-  background: #fff;
-  padding: 5px 9px;
+.zp-home .partner-logo h3 {
+  margin: 0;
+  color: var(--zp-forest);
+  font: 700 clamp(28px, 2.5vw, 36px)/1.2 var(--zp-font-heading);
+  letter-spacing: -.03em;
 }
 
-/* Adidas */
-
-.adidas {
-  color: #222;
-  font-size: 25px;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -1px;
+.partner-logo p {
+  margin: 0;
+  color: var(--zp-text-secondary);
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
 }
 
-/* Flipkart */
-
-.flipkart {
-  color: #1685d8;
-  background: #fff;
-  padding: 8px;
-  font-size: 17px;
-  font-style: italic;
-  font-weight: 800;
-}
-
-.flipkart::after {
-  content: " 🛍️";
-}
-
-/* OnePlus */
-
-.oneplus {
-  color: #eb0029;
-  background: #fff;
-  padding: 9px;
+.partner-logo .partner-label {
+  color: var(--zp-forest);
   font-size: 14px;
-  font-weight: 800;
-}
-
-/* ZayloPe - Remove background completely */
-.partner-logo.zaylope {
-  color: #16865f !important;
-  background: none !important;
-  background-color: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding: 8px 12px;
-  border-radius: 0;
-  font-size: 23px;
-  font-weight: 900;
-  white-space: nowrap;
-}
-/* 500+ MORE */
-
-.partners-more {
-  color: #344052;
-  font-size: 25px;
-  font-weight: 400;
-  margin: 30px 0 0;
-}
-
-/* ==============================
-   TABLET RESPONSIVE
-============================== */
-
-@media (max-width: 900px) {
-  .partners-logos {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 30px 20px;
-  }
-}
-
-/* ==============================
-   MOBILE RESPONSIVE
-============================== */
-
-@media (max-width: 600px) {
-  .partners-section {
-    padding: 35px 15px 20px;
-  }
-
-  .partners-container h2 {
-    font-size: 22px;
-    margin-bottom: 35px;
-  }
-
-  .partners-logos {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 28px 15px;
-    justify-items: center;
-  }
-
-  .partner-logo {
-    min-width: 0;
-    width: 100%;
-    min-height: 50px;
-  }
-
-  .myntra {
-    font-size: 45px;
-  }
-
-  .ajio {
-    font-size: 25px;
-  }
-
-  .adidas {
-    font-size: 23px;
-  }
-
-  .flipkart {
-    font-size: 15px;
-  }
-
-  .oneplus {
-    font-size: 12px;
-  }
-
-  .zaylope {
-    font-size: 23px;
-  }
-
-  .partners-more {
-    font-size: 23px;
-    margin-top: 30px;
-  }
+  font-weight: 700;
 }

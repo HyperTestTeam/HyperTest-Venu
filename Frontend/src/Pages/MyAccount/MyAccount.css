@@ -1,0 +1,725 @@
+
+/* =====================================
+   GLOBAL MY ACCOUNT
+===================================== */
+
+.my-account-page,
+.my-account-page * {
+    box-sizing: border-box;
+}
+
+.my-account-page {
+    width: 100%;
+    min-height: 650px;
+    padding: 20px 25px 40px;
+    background: #fff;
+    color: #555;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+/* =====================================
+   ACCOUNT TABS
+===================================== */
+
+.account-tabs {
+    width: 100%;
+    min-height: 58px;
+    display: flex;
+    align-items: stretch;
+    gap: 5px;
+    overflow-x: auto;
+    white-space: nowrap;
+    border-bottom: 1px solid #e5e5e5;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+    scrollbar-width: thin;
+}
+
+.account-tabs button {
+    position: relative;
+    flex-shrink: 0;
+    padding: 0 20px;
+    border: none;
+    background: transparent;
+    color: #555;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.account-tabs button.active {
+    color: #08b69b;
+    font-weight: 600;
+}
+
+.account-tabs button.active::after {
+    position: absolute;
+    content: "";
+    left: 15px;
+    right: 15px;
+    bottom: 0;
+    height: 3px;
+    background: #08b69b;
+    border-radius: 3px 3px 0 0;
+}
+
+
+/* =====================================
+   PROFILE - REFERENCE DESIGN
+===================================== */
+
+.account-profile-form {
+    width: 100%;
+    max-width: 795px;
+    margin: 30px auto 50px;
+    padding: 0 10px;
+}
+
+/* Profile icon */
+
+.account-avatar {
+    width: 65px;
+    height: 65px;
+    margin: 0 auto 55px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #08b69b;
+    font-size: 55px;
+    background: transparent;
+}
+
+/* Single-column form */
+
+.account-fields {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+}
+
+/* Field labels */
+
+.account-fields > label {
+    display: block;
+    margin: 0 0 5px;
+    color: #888;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+/* Input fields */
+
+.account-fields > input {
+    width: 100%;
+    height: 37px;
+    margin: 0 0 38px;
+    padding: 5px 0;
+    border: none;
+    border-bottom: 2px solid #d0d0d0;
+    border-radius: 0;
+    outline: none;
+    background: transparent;
+    color: #444;
+    font-family: Arial, sans-serif;
+    font-size: 15px;
+}
+
+.account-fields > input:focus {
+    border-bottom-color: #08b69b;
+}
+
+.account-fields > input:read-only {
+    color: #999;
+}
+
+/* Date of birth */
+
+.account-fields > input[type="date"] {
+    color: #777;
+}
+
+/* Gender */
+
+.account-gender {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    margin: 0 0 35px;
+}
+
+.account-gender label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #444;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.account-gender input {
+    width: 23px;
+    height: 23px;
+    margin: 0;
+    accent-color: #08b69b;
+}
+
+/* PAN information */
+
+.account-note {
+    margin: -8px 0 25px;
+    padding: 0;
+    background: transparent;
+    color: #08b69b;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+/* TDS information */
+
+.account-fields > p:not(.account-note) {
+    margin: 0 0 42px;
+    color: #888;
+    font-size: 14px;
+}
+
+/* GST dropdown */
+
+.account-fields > select {
+    width: 100%;
+    height: 45px;
+    margin: 0 0 20px;
+    padding: 5px 0;
+    border: none;
+    border-bottom: 2px solid #d0d0d0;
+    border-radius: 0;
+    outline: none;
+    background: transparent;
+    color: #444;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.account-fields > select:focus {
+    border-bottom-color: #08b69b;
+}
+
+/* Save button */
+
+.account-save {
+    width: 400px;
+    max-width: 100%;
+    height: 60px;
+    margin: 0 auto;
+    display: block;
+    border: none;
+    border-radius: 4px;
+    background: #08b69b;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    transition: 0.2s;
+}
+
+.account-save:hover {
+    background: #079f88;
+}
+
+/* =====================================
+   PROFILE RESPONSIVE
+===================================== */
+
+@media (max-width: 768px) {
+    .account-profile-form {
+        max-width: 650px;
+        margin-top: 25px;
+    }
+
+    .account-avatar {
+        margin-bottom: 40px;
+    }
+
+    .account-fields > input {
+        margin-bottom: 30px;
+    }
+}
+
+@media (max-width: 480px) {
+    .account-profile-form {
+        padding: 0 8px;
+        margin-top: 20px;
+    }
+
+    .account-avatar {
+        width: 55px;
+        height: 55px;
+        font-size: 45px;
+        margin-bottom: 35px;
+    }
+
+    .account-fields > label {
+        font-size: 12px;
+    }
+
+    .account-fields > input {
+        height: 35px;
+        margin-bottom: 27px;
+        font-size: 14px;
+    }
+
+    .account-gender {
+        margin-bottom: 28px;
+    }
+
+    .account-note {
+        font-size: 13px;
+    }
+
+    .account-save {
+        width: 100%;
+        height: 52px;
+        font-size: 16px;
+    }
+}
+
+
+/* =====================================
+   ADDRESS SECTION
+===================================== */
+
+.account-address-section {
+    width: 100%;
+    max-width: 750px;
+    margin: 30px auto;
+}
+
+.account-address-section h2 {
+    margin: 0 0 12px;
+    color: #222;
+    font-size: 22px;
+    font-weight: 500;
+}
+
+.account-address-description {
+    color: #777;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.account-address-form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    margin-top: 45px;
+}
+
+.account-address-form input,
+.account-address-form select {
+    width: 100%;
+    height: 43px;
+    margin-bottom: 35px;
+    padding: 8px 5px;
+    border: none;
+    border-bottom: 1px solid #ccc;
+    border-radius: 0;
+    outline: none;
+    background: transparent;
+    color: #333;
+    font-size: 15px;
+}
+
+.account-address-form input:focus,
+.account-address-form select:focus {
+    border-bottom: 2px solid #08b69b;
+}
+
+.account-address-form input::placeholder {
+    color: #888;
+}
+
+.account-address-form select {
+    margin-bottom: 45px;
+    cursor: pointer;
+}
+
+.account-address-save {
+    width: 205px;
+    min-height: 48px;
+    border: none;
+    border-radius: 7px;
+    background: #a5e4d7;
+    color: #24584f;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.account-address-save:hover {
+    background: #08b69b;
+    color: #fff;
+}
+
+/* =====================================
+   MANAGE PASSWORD
+===================================== */
+
+.account-password-section {
+    width: 100%;
+    max-width: 500px;
+    margin: 45px 0 35px 75px;
+}
+
+.account-password-section h2 {
+    margin: 0 0 22px;
+    color: #111;
+    font-size: 20px;
+    font-weight: 400;
+}
+
+.account-password-section form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.account-password-section input {
+    width: 100%;
+    height: 52px;
+    padding: 0 15px;
+    border: 1px solid #c9c9c9;
+    border-radius: 9px;
+    outline: none;
+    background: #fff;
+    color: #333;
+    font-size: 15px;
+}
+
+.account-password-section input:focus {
+    border-color: #08b69b;
+}
+
+.account-password-section input::placeholder {
+    color: #858585;
+}
+
+.account-forgot-password {
+    display: flex;
+    justify-content: center;
+    margin: 3px 0 15px;
+}
+
+.account-forgot-password button {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #2458b8;
+    font-size: 14px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.account-password-save {
+    width: 100%;
+    height: 48px;
+    border: none;
+    border-radius: 12px;
+    background: #08b69b;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.account-password-save:hover {
+    background: #079f88;
+}
+
+/* =====================================
+   MY NOTIFICATIONS
+===================================== */
+
+.account-notifications-section {
+    width: 100%;
+    max-width: 420px;
+    margin: 35px 0 25px 15px;
+}
+
+.account-notifications-section h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    color: #333;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.notification-info {
+    width: 19px;
+    height: 19px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #999;
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: help;
+}
+
+.notification-card {
+    width: 100%;
+    padding: 10px 25px;
+    border: 1px solid #d6d6d6;
+    border-radius: 18px;
+    background: #fff;
+}
+
+.notification-row {
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #d4e0dc;
+    color: #333;
+    font-size: 16px;
+}
+
+.notification-row:last-child {
+    border-bottom: none;
+}
+
+/* Toggle switches */
+
+.notification-switch {
+    position: relative;
+    display: inline-block;
+    width: 35px;
+    height: 19px;
+    flex-shrink: 0;
+}
+
+.notification-switch input {
+    width: 0;
+    height: 0;
+    opacity: 0;
+}
+
+.notification-slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 30px;
+    background: #d0d9d7;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+.notification-slider::before {
+    position: absolute;
+    content: "";
+    width: 13px;
+    height: 13px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: white;
+    transition: 0.25s;
+}
+
+.notification-switch input:checked + .notification-slider {
+    background: #08b69b;
+}
+
+.notification-switch input:checked + .notification-slider::before {
+    transform: translateX(16px);
+}
+
+.notification-switch input:focus-visible + .notification-slider {
+    outline: 2px solid #087f70;
+    outline-offset: 3px;
+}
+
+/* =====================================
+   EARNINGS AND ACTIVITY
+===================================== */
+
+.account-coming-soon {
+    width: 100%;
+    min-height: 350px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    color: #777;
+}
+
+.account-coming-soon h2 {
+    margin-bottom: 12px;
+    color: #333;
+    font-size: 23px;
+}
+
+.account-coming-soon p {
+    font-size: 14px;
+}
+
+/* =====================================
+   TABLET RESPONSIVE
+===================================== */
+
+@media (max-width: 768px) {
+
+    .my-account-page {
+        padding: 15px 18px 30px;
+    }
+
+    .account-tabs {
+        min-height: 54px;
+    }
+
+    .account-tabs button {
+        padding: 0 15px;
+        font-size: 14px;
+    }
+
+    .account-profile-form,
+    .account-address-section {
+        max-width: 100%;
+    }
+
+    .account-password-section {
+        max-width: 500px;
+        margin: 40px auto;
+    }
+
+    .account-notifications-section {
+        max-width: 420px;
+        margin: 30px auto;
+    }
+}
+
+/* =====================================
+   MOBILE RESPONSIVE
+===================================== */
+
+@media (max-width: 480px) {
+
+    .my-account-page {
+        padding: 12px 12px 25px;
+    }
+
+    .account-tabs {
+        min-height: 48px;
+    }
+
+    .account-tabs button {
+        padding: 0 12px;
+        font-size: 13px;
+    }
+
+    .account-profile-form {
+        margin: 25px auto;
+    }
+
+    .account-avatar {
+        width: 65px;
+        height: 65px;
+        margin-bottom: 22px;
+    }
+
+    .account-fields {
+        grid-template-columns: 1fr;
+        row-gap: 5px;
+    }
+
+    .account-fields > label {
+        margin-top: 12px;
+    }
+
+    .account-fields > input,
+    .account-fields > select {
+        height: 42px;
+        font-size: 14px;
+    }
+
+    .account-gender {
+        min-height: 38px;
+    }
+
+    .account-note {
+        padding: 10px;
+        font-size: 12px;
+    }
+
+    .account-save {
+        width: 100%;
+        min-height: 47px;
+    }
+
+    .account-address-section {
+        margin: 20px auto;
+    }
+
+    .account-address-section h2 {
+        font-size: 20px;
+    }
+
+    .account-address-form {
+        margin-top: 30px;
+    }
+
+    .account-address-form input,
+    .account-address-form select {
+        margin-bottom: 27px;
+        font-size: 14px;
+    }
+
+    .account-address-save {
+        width: 100%;
+    }
+
+    .account-password-section {
+        width: 100%;
+        margin: 30px auto;
+    }
+
+    .account-password-section input {
+        height: 49px;
+        font-size: 14px;
+    }
+
+    .account-password-save {
+        height: 47px;
+    }
+
+    .account-notifications-section {
+        width: 100%;
+        margin: 25px auto;
+    }
+
+    .account-notifications-section h3 {
+        font-size: 16px;
+    }
+
+    .notification-card {
+        padding: 8px 18px;
+        border-radius: 15px;
+    }
+
+    .notification-row {
+        min-height: 46px;
+        font-size: 15px;
+    }
+
+    .account-coming-soon {
+        min-height: 250px;
+    }
+
+    .account-coming-soon h2 {
+        font-size: 20px;
+    }
+}

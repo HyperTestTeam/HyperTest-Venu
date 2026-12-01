@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "./Dashboard.css";
 import Converter from "../Converter/Converter";
+import MyAccount from "../MyAccount/MyAccount";
+import MyEarnings from "../MyEarnings/MyEarnings";
 
 const menuItems = [
     { icon: "⌂", name: "Home" },
@@ -113,7 +115,6 @@ export default function Dashboard() {
             {/* LEFT SIDEBAR COLUMN */}
             <div className={`z-sidebar-column ${isSidebarOpen ? "sidebar-open" : ""}`}>
 
-                {/* SIDEBAR BRAND - SAME AS HOMEPAGE */}
                 <div className="z-sidebar-brand">
                     <Link to="/" className="z-brand">
                         <span className="z-brand-icon">Z</span>
@@ -123,7 +124,6 @@ export default function Dashboard() {
                     </Link>
                 </div>
 
-                {/* SIDEBAR */}
                 <aside className="z-sidebar">
 
                     <div className="z-profile-card">
@@ -148,7 +148,6 @@ export default function Dashboard() {
                                 <span className="z-menu-icon">
                                     {item.icon}
                                 </span>
-
                                 <span>{item.name}</span>
                             </button>
                         ))}
@@ -181,7 +180,6 @@ export default function Dashboard() {
                 {/* TOP NAVIGATION BAR */}
                 <header className="z-topbar">
 
-                    {/* MOBILE BRAND AND HAMBURGER */}
                     <div className="z-mobile-header">
 
                         <Link to="/" className="z-mobile-brand">
@@ -215,15 +213,11 @@ export default function Dashboard() {
 
                     <div className="z-top-actions">
 
-                        <button
-                            type="button"
-                            className="z-addon-button"
-                        >
+                        <button type="button" className="z-addon-button">
                             <span className="z-addon-icon">◉</span>
                             Add Our Extension
                         </button>
 
-                        {/* EARNINGS */}
                         <button
                             type="button"
                             className="z-earnings-button"
@@ -232,30 +226,20 @@ export default function Dashboard() {
                             <span className="z-earnings-icon">₹</span>
                             <span>Earnings ₹0.00</span>
 
-                            <svg
-                                className="z-chevron"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                            >
+                            <svg className="z-chevron" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="m6 9 6 6 6-6" />
                             </svg>
                         </button>
 
-                        {/* NOTIFICATIONS */}
                         <button
                             type="button"
                             className="z-notification"
                             aria-label="Notifications"
                         >
-                            <svg
-                                viewBox="0 0 24 24"
-                                className="z-bell-icon"
-                                aria-hidden="true"
-                            >
+                            <svg viewBox="0 0 24 24" className="z-bell-icon" aria-hidden="true">
                                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" />
                                 <path d="M10 21h4" />
                             </svg>
-
                             <span className="z-notification-count">1</span>
                         </button>
 
@@ -265,17 +249,11 @@ export default function Dashboard() {
                             <button
                                 type="button"
                                 className="z-top-profile"
-                                onClick={() =>
-                                    setIsProfileOpen((prev) => !prev)
-                                }
+                                onClick={() => setIsProfileOpen((prev) => !prev)}
                                 aria-expanded={isProfileOpen}
                                 aria-haspopup="true"
                             >
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    className="z-profile-icon"
-                                    aria-hidden="true"
-                                >
+                                <svg viewBox="0 0 24 24" className="z-profile-icon" aria-hidden="true">
                                     <circle cx="12" cy="8" r="4" />
                                     <path d="M4 21a8 8 0 0 1 16 0" />
                                 </svg>
@@ -283,9 +261,7 @@ export default function Dashboard() {
                                 <span>Profile</span>
 
                                 <svg
-                                    className={`z-chevron ${
-                                        isProfileOpen ? "rotated" : ""
-                                    }`}
+                                    className={`z-chevron ${isProfileOpen ? "rotated" : ""}`}
                                     viewBox="0 0 24 24"
                                     aria-hidden="true"
                                 >
@@ -301,10 +277,7 @@ export default function Dashboard() {
                                         className="z-dropdown-item"
                                         onClick={() => openMenu("My Account")}
                                     >
-                                        <span className="z-dropdown-account-icon">
-                                            ●
-                                        </span>
-
+                                        <span className="z-dropdown-account-icon">●</span>
                                         <span>My Account</span>
                                     </button>
 
@@ -315,10 +288,7 @@ export default function Dashboard() {
                                         className="z-dropdown-item logout-item"
                                         onClick={handleLogout}
                                     >
-                                        <span className="z-dropdown-logout-icon">
-                                            ⇥
-                                        </span>
-
+                                        <span className="z-dropdown-logout-icon">⇥</span>
                                         <span>Logout</span>
                                     </button>
 
@@ -326,7 +296,6 @@ export default function Dashboard() {
                             )}
 
                         </div>
-
                     </div>
                 </header>
 
@@ -335,7 +304,6 @@ export default function Dashboard() {
 
                     {activeMenu === "Home" ? (
                         <>
-
                             {/* PROMOTIONAL BANNER */}
                             <section className="z-banner-section">
 
@@ -350,13 +318,8 @@ export default function Dashboard() {
 
                                 <div className={`z-banner ${banners[bannerIndex].style}`}>
                                     <div className="z-banner-content">
-
-                                        <span className="z-banner-tag">
-                                            ZAYLOPE OFFERS
-                                        </span>
-
+                                        <span className="z-banner-tag">ZAYLOPE OFFERS</span>
                                         <h1>{banners[bannerIndex].title}</h1>
-
                                         <p>{banners[bannerIndex].subtitle}</p>
 
                                         <button
@@ -365,7 +328,6 @@ export default function Dashboard() {
                                         >
                                             Explore Stores
                                         </button>
-
                                     </div>
 
                                     <div className="z-banner-art">
@@ -395,7 +357,6 @@ export default function Dashboard() {
                                         />
                                     ))}
                                 </div>
-
                             </section>
 
                             {/* TUTORIAL CARDS */}
@@ -412,7 +373,6 @@ export default function Dashboard() {
                                                 <span className="z-tutorial-symbol">▶</span>
                                                 <h3>{item.title}</h3>
                                             </div>
-
                                             <p>{item.subtitle}</p>
                                         </button>
                                     ))}
@@ -421,14 +381,9 @@ export default function Dashboard() {
 
                             {/* TRENDING STORES */}
                             <section className="z-section">
-
                                 <div className="z-section-heading">
                                     <h2>Trending Stores</h2>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => openMenu("Stores")}
-                                    >
+                                    <button type="button" onClick={() => openMenu("Stores")}>
                                         View All ›
                                     </button>
                                 </div>
@@ -436,22 +391,16 @@ export default function Dashboard() {
                                 <div className="z-store-grid">
                                     {stores.map((store) => (
                                         <div className="z-store-card" key={store.name}>
-
                                             <div className={`z-store-logo ${store.style}`}>
                                                 {store.logo}
                                             </div>
-
                                             <h4>{store.name}</h4>
                                             <p>Earn through offers</p>
 
                                             <div className="z-store-actions">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openMenu("Stores")}
-                                                >
+                                                <button type="button" onClick={() => openMenu("Stores")}>
                                                     Share
                                                 </button>
-
                                                 <button
                                                     type="button"
                                                     className="z-share-icon"
@@ -461,34 +410,21 @@ export default function Dashboard() {
                                                     ↗
                                                 </button>
                                             </div>
-
                                         </div>
                                     ))}
                                 </div>
-
                             </section>
 
                             {/* EARNING ALERTS */}
                             <section className="z-earning-alert">
-
                                 <div className="z-alert-icon">🔔</div>
-
                                 <div className="z-alert-content">
                                     <h2>Earning Alerts</h2>
-
-                                    <p>
-                                        Your latest earning updates and
-                                        shopping offers will appear here.
-                                    </p>
+                                    <p>Your latest earning updates and shopping offers will appear here.</p>
                                 </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() => openMenu("My Earnings")}
-                                >
+                                <button type="button" onClick={() => openMenu("My Earnings")}>
                                     View Updates
                                 </button>
-
                             </section>
 
                             {/* SALE CALENDAR */}
@@ -621,11 +557,18 @@ export default function Dashboard() {
                                     </div>
                                 </div>
                             </section>
-
                         </>
                     ) : activeMenu === "Converter" ? (
 
                         <Converter />
+
+                    ) : activeMenu === "My Account" ? (
+
+                        <MyAccount />
+
+                    ) : activeMenu === "My Earnings" ? (
+
+                        <MyEarnings />
 
                     ) : activeMenu === "Stores" ? (
 
@@ -641,18 +584,13 @@ export default function Dashboard() {
                                         <div className={`z-store-logo ${store.style}`}>
                                             {store.logo}
                                         </div>
-
                                         <h4>{store.name}</h4>
                                         <p>Earn through offers</p>
 
                                         <div className="z-store-actions">
-                                            <button
-                                                type="button"
-                                                onClick={() => openMenu("Home")}
-                                            >
+                                            <button type="button" onClick={() => openMenu("Home")}>
                                                 View
                                             </button>
-
                                             <button
                                                 type="button"
                                                 className="z-share-icon"
@@ -670,26 +608,21 @@ export default function Dashboard() {
                     ) : (
 
                         <section className="z-other-page">
-
                             <h2>{activeMenu}</h2>
-
                             <p>Welcome to ZAYLOPE {activeMenu}.</p>
 
                             <div className="z-other-placeholder">
                                 <span>📊</span>
                                 <h3>{activeMenu}</h3>
-
                                 <p>
-                                    This section is ready for its
-                                    functionality to be connected.
+                                    This section is ready for its functionality to be connected.
                                 </p>
                             </div>
-
                         </section>
 
                     )}
 
-                    {/* RESPONSIVE DASHBOARD FOOTER - UNCHANGED */}
+                    {/* RESPONSIVE DASHBOARD FOOTER */}
                     <footer className="z-dashboard-footer">
 
                         <div className="z-footer-top">
@@ -701,57 +634,29 @@ export default function Dashboard() {
 
                                 <p>Shop Smarter. Earn More.</p>
                                 <span className="z-footer-description">
-                                    Discover deals, share offers and make
-                                    your shopping more rewarding.
+                                    Discover deals, share offers and make your shopping more rewarding.
                                 </span>
                             </div>
 
                             <div className="z-footer-links">
                                 <h4>Quick Links</h4>
-
-                                <button type="button" onClick={() => openMenu("Home")}>
-                                    Home
-                                </button>
-
-                                <button type="button" onClick={() => openMenu("Converter")}>
-                                    Converter
-                                </button>
-
-                                <button type="button" onClick={() => openMenu("Stores")}>
-                                    Stores
-                                </button>
-
-                                <button type="button" onClick={() => openMenu("My Earnings")}>
-                                    My Earnings
-                                </button>
+                                <button type="button" onClick={() => openMenu("Home")}>Home</button>
+                                <button type="button" onClick={() => openMenu("Converter")}>Converter</button>
+                                <button type="button" onClick={() => openMenu("Stores")}>Stores</button>
+                                <button type="button" onClick={() => openMenu("My Earnings")}>My Earnings</button>
                             </div>
 
                             <div className="z-footer-links">
                                 <h4>My Account</h4>
-
-                                <button type="button" onClick={() => openMenu("My Account")}>
-                                    My Profile
-                                </button>
-
-                                <button type="button" onClick={() => openMenu("My Activity")}>
-                                    My Activity
-                                </button>
-
-                                <button type="button" onClick={() => openMenu("Settings")}>
-                                    Settings
-                                </button>
-
-                                <button type="button" onClick={handleLogout}>
-                                    Logout
-                                </button>
+                                <button type="button" onClick={() => openMenu("My Account")}>My Profile</button>
+                                <button type="button" onClick={() => openMenu("My Activity")}>My Activity</button>
+                                <button type="button" onClick={() => openMenu("Settings")}>Settings</button>
+                                <button type="button" onClick={handleLogout}>Logout</button>
                             </div>
 
                             <div className="z-footer-contact">
                                 <h4>Stay Connected</h4>
-                                <p>
-                                    Thank you for being part of the
-                                    ZayloPe community.
-                                </p>
+                                <p>Thank you for being part of the ZayloPe community.</p>
                                 <span>Shop smarter. Share more. Earn more.</span>
                             </div>
 
@@ -765,7 +670,6 @@ export default function Dashboard() {
                     </footer>
 
                 </main>
-
             </div>
         </div>
     );

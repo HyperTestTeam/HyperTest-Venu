@@ -1,4 +1,3 @@
-
 import axios from "axios";
 
 const API = axios.create({
@@ -7,5 +6,18 @@ const API = axios.create({
         "Content-Type": "application/json",
     },
 });
+
+API.interceptors.request.use(
+    (config) => {
+        const token = sessionStorage.getItem("zaylopeToken");
+
+        if (token) {
+            config.headers.Authorization = `Token ${token}`;
+        }
+
+        return config;
+    },
+    (error) => Promise.reject(error)
+);
 
 export default API;

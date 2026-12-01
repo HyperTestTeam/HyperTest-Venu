@@ -15,7 +15,7 @@ ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv(
         "ALLOWED_HOSTS",
-        "localhost,127.0.0.1,hypertest-venu.onrender.com,hypertest-sudheer-1.onrender.com"
+        "localhost,127.0.0.1,hypertest-venu.onrender.com"
     ).split(",")
 ]
 CSRF_TRUSTED_ORIGINS = [
@@ -48,8 +48,8 @@ INSTALLED_APPS = [
 
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -132,32 +132,19 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 
-# Email Configuration (Brevo REST API over HTTPS)
+# Email Configuration (Gmail SMTP)
 
-BREVO_API_KEY = os.getenv('BREVO_API_KEY')
-BREVO_SENDER_EMAIL = os.getenv('BREVO_SENDER_EMAIL')
-BREVO_SENDER_NAME = os.getenv('BREVO_SENDER_NAME', 'ZayloPe')
-BREVO_API_TIMEOUT = int(os.getenv('BREVO_API_TIMEOUT') or 15)
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL',EMAIL_HOST_USER)
 
 
 # CORS Configuration
-
-CORS_ALLOW_ALL_ORIGINS = False
-
-CORS_ALLOWED_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv(
-        "CORS_ALLOWED_ORIGINS",
-        "https://hyper-test-venu.vercel.app,http://localhost:5173,http://127.0.0.1:5173"
-    ).split(",")
-    if origin.strip()
-]
-
-CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https://hyper-test-venu(-[a-zA-Z0-9-]+)?\.vercel\.app$",
-]
-
-CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOW_ALL_ORIGINS = True
 
 
 # Django REST Framework Configuration
@@ -184,34 +171,9 @@ MEDIA_ROOT = BASE_DIR / 'media'
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET")
 
+# Email Configuration (Brevo REST API over HTTPS)
 
-# Logging Configuration
-
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'verbose': {
-            'format': '[{asctime}] {levelname} {name}: {message}',
-            'style': '{',
-        },
-    },
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'verbose',
-        },
-    },
-    'loggers': {
-        'applicants': {
-            'handlers': ['console'],
-            'level': 'INFO',
-            'propagate': False,
-        },
-        'django.request': {
-            'handlers': ['console'],
-            'level': 'WARNING',
-            'propagate': False,
-        },
-    },
-}
+BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL")
+BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "ZayloPe")
+BREVO_API_TIMEOUT = int(os.getenv("BREVO_API_TIMEOUT") or 15)

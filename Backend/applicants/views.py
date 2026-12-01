@@ -3,23 +3,42 @@ from datetime import timedelta
 import logging
 
 from django.utils import timezone
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
-from django.contrib.auth.models import User
 from rest_framework.authtoken.models import Token
+from rest_framework.permissions import IsAuthenticated
 
-from .models import Applicant, ApplicantOTP
-from .serializers import ApplicantSerializer
-from .otp_serializers import OTPRequestSerializer, OTPVerifySerializer
+from .models import (
+    Applicant,
+    ApplicantOTP,
+    ApplicantAddress,
+    ApplicantNotification,
+)
+
+from .serializers import (
+    ApplicantSerializer,
+    ApplicantProfileSerializer,
+    ApplicantAddressSerializer,
+    ApplicantNotificationSerializer,
+)
+
+from .otp_serializers import (
+    OTPRequestSerializer,
+    OTPVerifySerializer,
+)
+
 from .brevo_service import (
     BrevoAuthError,
     BrevoConfigurationError,
     BrevoDeliveryError,
     BrevoRateLimitError,
 )
+
 from .otp_service import (
     generate_otp,
     hash_otp,
@@ -31,6 +50,10 @@ from .otp_service import (
 logger = logging.getLogger(__name__)
 
 
+# =========================================================
+# OTP EMAIL DELIVERY HELPER
+# =========================================================
+
 def _deliver_otp_email_or_error(
     otp_record,
     subject,
@@ -39,7 +62,6 @@ def _deliver_otp_email_or_error(
     context_label,
     recipient_name=None,
 ):
-    """Deliver OTP via Brevo API; clean up otp_record and return an error Response on failure."""
     try:
         sent_count = send_otp_email(
             subject=subject,
@@ -55,7 +77,9 @@ def _deliver_otp_email_or_error(
                 context_label,
                 recipient_email,
             )
+
             otp_record.delete()
+
             return Response(
                 {"error": "Unable to send OTP email. Please try again."},
                 status=status.HTTP_502_BAD_GATEWAY,
@@ -65,14 +89,13 @@ def _deliver_otp_email_or_error(
 
     except BrevoRateLimitError as exc:
         logger.warning(
-            "%s OTP email rate-limited for %s (stage=%s, status=%s, code=%s)",
+            "%s OTP email rate-limited for %s",
             context_label.capitalize(),
             recipient_email,
-            exc.stage,
-            exc.http_status,
-            exc.error_code,
         )
+
         otp_record.delete()
+
         return Response(
             {
                 "error": "Email rate limit reached. Please try again later.",
@@ -84,14 +107,13 @@ def _deliver_otp_email_or_error(
 
     except (BrevoConfigurationError, BrevoAuthError) as exc:
         logger.exception(
-            "%s OTP email authentication/config failed for %s (stage=%s, status=%s, code=%s)",
+            "%s OTP email authentication/config failed for %s",
             context_label.capitalize(),
             recipient_email,
-            exc.stage,
-            exc.http_status,
-            exc.error_code,
         )
+
         otp_record.delete()
+
         return Response(
             {
                 "error": "Email service authentication failed. Please try again later.",
@@ -104,14 +126,13 @@ def _deliver_otp_email_or_error(
 
     except BrevoDeliveryError as exc:
         logger.exception(
-            "%s OTP email delivery failed for %s (stage=%s, status=%s, code=%s)",
+            "%s OTP email delivery failed for %s",
             context_label.capitalize(),
             recipient_email,
-            exc.stage,
-            exc.http_status,
-            exc.error_code,
         )
+
         otp_record.delete()
+
         return Response(
             {
                 "error": "Email delivery failed. Please try again later.",
@@ -129,7 +150,9 @@ def _deliver_otp_email_or_error(
             recipient_email,
             type(exc).__name__,
         )
+
         otp_record.delete()
+
         return Response(
             {"error": "Email delivery failed. Please try again later."},
             status=status.HTTP_502_BAD_GATEWAY,
@@ -141,32 +164,45 @@ def _deliver_otp_email_or_error(
 # =========================================================
 
 class ApplicantRegistrationView(generics.CreateAPIView):
+
     queryset = Applicant.objects.all()
     serializer_class = ApplicantSerializer
 
     def create(self, request, *args, **kwargs):
+
         email = (request.data.get("email") or "").strip().lower()
+
         if email:
-            existing_applicant = Applicant.objects.filter(email__iexact=email).first()
+
+            existing_applicant = Applicant.objects.filter(
+                email__iexact=email
+            ).first()
+
             if (
                 existing_applicant
                 and not existing_applicant.email_verified
                 and not existing_applicant.mobile_verified
                 and not existing_applicant.payments.exists()
             ):
+
                 serializer = self.get_serializer(
                     existing_applicant,
                     data=request.data,
                 )
+
                 serializer.is_valid(raise_exception=True)
                 serializer.save()
-                return Response(serializer.data, status=status.HTTP_200_OK)
+
+                return Response(
+                    serializer.data,
+                    status=status.HTTP_200_OK
+                )
 
         return super().create(request, *args, **kwargs)
 
 
 # =========================================================
-# OTP REQUEST
+# REGISTRATION OTP REQUEST
 # =========================================================
 
 class OTPRequestView(APIView):
@@ -205,8 +241,6 @@ class OTPRequestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # OTP REQUEST LIMIT: 5 PER HOUR
-
         one_hour_ago = timezone.now() - timedelta(hours=1)
 
         recent_requests = ApplicantOTP.objects.filter(
@@ -222,8 +256,6 @@ class OTPRequestView(APIView):
                 },
                 status=status.HTTP_429_TOO_MANY_REQUESTS
             )
-
-        # OTP COOLDOWN: 60 SECONDS
 
         latest_otp = ApplicantOTP.objects.filter(
             applicant=applicant,
@@ -245,8 +277,6 @@ class OTPRequestView(APIView):
                     status=status.HTTP_429_TOO_MANY_REQUESTS
                 )
 
-        # MOBILE OTP
-
         if verification_type == "mobile":
             return Response(
                 {
@@ -256,8 +286,6 @@ class OTPRequestView(APIView):
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE
             )
-
-        # EMAIL OTP GENERATION
 
         otp = generate_otp()
 
@@ -288,6 +316,7 @@ class OTPRequestView(APIView):
             context_label="registration",
             recipient_name=applicant.full_name,
         )
+
         if error_response is not None:
             return error_response
 
@@ -303,7 +332,7 @@ class OTPRequestView(APIView):
 
 
 # =========================================================
-# OTP VERIFICATION
+# REGISTRATION OTP VERIFICATION
 # =========================================================
 
 class OTPVerifyView(APIView):
@@ -371,18 +400,12 @@ class OTPVerifyView(APIView):
         if verification_type == "mobile":
 
             applicant.mobile_verified = True
-
-            applicant.save(
-                update_fields=["mobile_verified"]
-            )
+            applicant.save(update_fields=["mobile_verified"])
 
         elif verification_type == "email":
 
             applicant.email_verified = True
-
-            applicant.save(
-                update_fields=["email_verified"]
-            )
+            applicant.save(update_fields=["email_verified"])
 
         return Response(
             {
@@ -399,10 +422,6 @@ class OTPVerifyView(APIView):
 # =========================================================
 
 class OTPResendView(OTPRequestView):
-    """
-    Reuses OTP request validation, rate limiting,
-    cooldown restrictions, and email delivery.
-    """
     pass
 
 
@@ -434,7 +453,9 @@ class LoginOTPRequestView(APIView):
 
         if not applicant.email_verified:
             return Response(
-                {"error": "Please verify your email during registration first."},
+                {
+                    "error": "Please verify your email during registration first."
+                },
                 status=status.HTTP_403_FORBIDDEN
             )
 
@@ -458,6 +479,7 @@ class LoginOTPRequestView(APIView):
         ).order_by("-created_at").first()
 
         if latest_otp:
+
             cooldown_end = latest_otp.created_at + timedelta(seconds=60)
 
             if timezone.now() < cooldown_end:
@@ -491,6 +513,7 @@ class LoginOTPRequestView(APIView):
             context_label="login",
             recipient_name=applicant.full_name,
         )
+
         if error_response is not None:
             return error_response
 
@@ -584,3 +607,241 @@ class LoginOTPVerifyView(APIView):
             },
             status=status.HTTP_200_OK
         )
+
+
+# =========================================================
+# MY ACCOUNT - APPLICANT LOOKUP
+# =========================================================
+
+def get_authenticated_applicant(user):
+
+    try:
+        return Applicant.objects.get(email__iexact=user.email)
+
+    except Applicant.DoesNotExist:
+        return None
+
+
+# =========================================================
+# MY ACCOUNT - PROFILE
+# GET / PATCH
+# =========================================================
+
+class MyAccountProfileView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+
+        applicant = get_authenticated_applicant(request.user)
+
+        if not applicant:
+            return Response(
+                {"error": "Applicant account not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = ApplicantProfileSerializer(applicant)
+
+        return Response(serializer.data)
+
+    def patch(self, request):
+
+        applicant = get_authenticated_applicant(request.user)
+
+        if not applicant:
+            return Response(
+                {"error": "Applicant account not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = ApplicantProfileSerializer(
+            applicant,
+            data=request.data,
+            partial=True
+        )
+
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response({
+            "message": "Profile updated successfully.",
+            "profile": serializer.data
+        })
+
+
+# =========================================================
+# MY ACCOUNT - ADDRESS
+# GET / PUT / PATCH
+# =========================================================
+
+class MyAccountAddressView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+
+        applicant = get_authenticated_applicant(request.user)
+
+        if not applicant:
+            return Response(
+                {"error": "Applicant account not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        address, created = ApplicantAddress.objects.get_or_create(
+            applicant=applicant
+        )
+
+        serializer = ApplicantAddressSerializer(address)
+
+        return Response(serializer.data)
+
+    def put(self, request):
+        return self.save_address(request)
+
+    def patch(self, request):
+        return self.save_address(request, partial=True)
+
+    def save_address(self, request, partial=False):
+
+        applicant = get_authenticated_applicant(request.user)
+
+        if not applicant:
+            return Response(
+                {"error": "Applicant account not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        address, created = ApplicantAddress.objects.get_or_create(
+            applicant=applicant
+        )
+
+        serializer = ApplicantAddressSerializer(
+            address,
+            data=request.data,
+            partial=partial
+        )
+
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response({
+            "message": "Address saved successfully.",
+            "address": serializer.data
+        })
+
+
+# =========================================================
+# MY ACCOUNT - NOTIFICATIONS
+# GET / PATCH
+# =========================================================
+
+class MyAccountNotificationView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+
+        applicant = get_authenticated_applicant(request.user)
+
+        if not applicant:
+            return Response(
+                {"error": "Applicant account not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        preferences, created = ApplicantNotification.objects.get_or_create(
+            applicant=applicant
+        )
+
+        serializer = ApplicantNotificationSerializer(preferences)
+
+        return Response(serializer.data)
+
+    def patch(self, request):
+
+        applicant = get_authenticated_applicant(request.user)
+
+        if not applicant:
+            return Response(
+                {"error": "Applicant account not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        preferences, created = ApplicantNotification.objects.get_or_create(
+            applicant=applicant
+        )
+
+        serializer = ApplicantNotificationSerializer(
+            preferences,
+            data=request.data,
+            partial=True
+        )
+
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response({
+            "message": "Notification preferences updated.",
+            "notifications": serializer.data
+        })
+
+
+# =========================================================
+# MY ACCOUNT - CHANGE PASSWORD
+# POST
+# =========================================================
+
+class MyAccountChangePasswordView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+
+        current_password = request.data.get(
+            "current_password", ""
+        )
+
+        new_password = request.data.get(
+            "new_password", ""
+        )
+
+        if not new_password:
+            return Response(
+                {"error": "New password is required."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        user = request.user
+
+        # First-time password setup for OTP login users
+        if user.has_usable_password():
+
+            if not current_password:
+                return Response(
+                    {"error": "Current password is required."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if not user.check_password(current_password):
+                return Response(
+                    {"error": "Current password is incorrect."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        try:
+            validate_password(new_password, user=user)
+
+        except DjangoValidationError as exc:
+            return Response(
+                {"error": list(exc.messages)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        user.set_password(new_password)
+        user.save()
+
+        return Response({
+            "message": "Password set successfully."
+        })

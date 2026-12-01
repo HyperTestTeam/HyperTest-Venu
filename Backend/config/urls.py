@@ -1,3 +1,4 @@
+
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
@@ -22,6 +23,12 @@ urlpatterns = [
     path(
         'api/v1/payments/',
         include('payments.urls')
+    ),
+
+    # Registrations and Coupon Coins API
+    path(
+        'api/v1/registrations/',
+        include('registrations.urls')
     ),
 ]
 

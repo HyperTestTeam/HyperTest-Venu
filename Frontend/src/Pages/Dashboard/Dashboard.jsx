@@ -74,6 +74,7 @@ export default function Dashboard() {
     const [activeMenu, setActiveMenu] = useState("Home");
     const [bannerIndex, setBannerIndex] = useState(0);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
     const navigate = useNavigate();
 
@@ -97,19 +98,28 @@ export default function Dashboard() {
     const openMenu = (name) => {
         setActiveMenu(name);
         setIsProfileOpen(false);
+        setIsSidebarOpen(false);
         window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const toggleSidebar = () => {
+        setIsSidebarOpen((prev) => !prev);
+        setIsProfileOpen(false);
     };
 
     return (
         <div className="z-dashboard">
 
             {/* LEFT SIDEBAR COLUMN */}
-            <div className="z-sidebar-column">
+            <div className={`z-sidebar-column ${isSidebarOpen ? "sidebar-open" : ""}`}>
 
+                {/* SIDEBAR BRAND - SAME AS HOMEPAGE */}
                 <div className="z-sidebar-brand">
                     <Link to="/" className="z-brand">
                         <span className="z-brand-icon">Z</span>
-                        <span>Zaylo<span>Pe</span></span>
+                        <span className="z-brand-text">
+                            Zaylo<span>Pe</span>
+                        </span>
                     </Link>
                 </div>
 
@@ -155,11 +165,45 @@ export default function Dashboard() {
                 </aside>
             </div>
 
+            {/* MOBILE SIDEBAR OVERLAY */}
+            {isSidebarOpen && (
+                <button
+                    type="button"
+                    className="z-sidebar-overlay"
+                    onClick={() => setIsSidebarOpen(false)}
+                    aria-label="Close navigation menu"
+                />
+            )}
+
             {/* MAIN AREA */}
             <div className="z-main-area">
 
                 {/* TOP NAVIGATION BAR */}
                 <header className="z-topbar">
+
+                    {/* MOBILE BRAND AND HAMBURGER */}
+                    <div className="z-mobile-header">
+
+                        <Link to="/" className="z-mobile-brand">
+                            <span className="z-brand-icon">Z</span>
+                            <span className="z-brand-text">
+                                Zaylo<span>Pe</span>
+                            </span>
+                        </Link>
+
+                        <button
+                            type="button"
+                            className={`z-hamburger ${isSidebarOpen ? "active" : ""}`}
+                            onClick={toggleSidebar}
+                            aria-label={isSidebarOpen ? "Close menu" : "Open menu"}
+                            aria-expanded={isSidebarOpen}
+                        >
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </button>
+
+                    </div>
 
                     <div className="z-search">
                         <span>⌕</span>
@@ -645,9 +689,79 @@ export default function Dashboard() {
 
                     )}
 
-                    {/* FOOTER */}
+                    {/* RESPONSIVE DASHBOARD FOOTER - UNCHANGED */}
                     <footer className="z-dashboard-footer">
-                        © 2026 ZAYLOPE. All Rights Reserved.
+
+                        <div className="z-footer-top">
+
+                            <div className="z-footer-brand">
+                                <Link to="/" className="z-footer-logo">
+                                    Zaylo<span>Pe</span>
+                                </Link>
+
+                                <p>Shop Smarter. Earn More.</p>
+                                <span className="z-footer-description">
+                                    Discover deals, share offers and make
+                                    your shopping more rewarding.
+                                </span>
+                            </div>
+
+                            <div className="z-footer-links">
+                                <h4>Quick Links</h4>
+
+                                <button type="button" onClick={() => openMenu("Home")}>
+                                    Home
+                                </button>
+
+                                <button type="button" onClick={() => openMenu("Converter")}>
+                                    Converter
+                                </button>
+
+                                <button type="button" onClick={() => openMenu("Stores")}>
+                                    Stores
+                                </button>
+
+                                <button type="button" onClick={() => openMenu("My Earnings")}>
+                                    My Earnings
+                                </button>
+                            </div>
+
+                            <div className="z-footer-links">
+                                <h4>My Account</h4>
+
+                                <button type="button" onClick={() => openMenu("My Account")}>
+                                    My Profile
+                                </button>
+
+                                <button type="button" onClick={() => openMenu("My Activity")}>
+                                    My Activity
+                                </button>
+
+                                <button type="button" onClick={() => openMenu("Settings")}>
+                                    Settings
+                                </button>
+
+                                <button type="button" onClick={handleLogout}>
+                                    Logout
+                                </button>
+                            </div>
+
+                            <div className="z-footer-contact">
+                                <h4>Stay Connected</h4>
+                                <p>
+                                    Thank you for being part of the
+                                    ZayloPe community.
+                                </p>
+                                <span>Shop smarter. Share more. Earn more.</span>
+                            </div>
+
+                        </div>
+
+                        <div className="z-footer-bottom">
+                            <p>© 2026 ZAYLOPE. All Rights Reserved.</p>
+                            <p>Made for smarter shopping and better earnings.</p>
+                        </div>
+
                     </footer>
 
                 </main>

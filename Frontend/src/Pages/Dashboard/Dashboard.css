@@ -1312,22 +1312,211 @@
     gap: 25px;
 }
 
-/* =================================
-   FOOTER
-================================= */
+/* =======================
+         FOOTER
+========================== */
 
 .z-dashboard-footer {
-    padding: 22px 10px;
-    text-align: center;
-    font-size: 11px;
-    color: #929a95;
-    border-top: 1px solid #f0f0f0;
-    margin-top: 30px;
+    width: 100%;
+    min-width: 0;
+    margin-top: 55px;
+    padding: 38px 35px 18px;
+    background: #f7faf8;
+    border-top: 1px solid #e3ebe6;
+    box-sizing: border-box;
 }
 
-/* =================================
-   TABLET
-================================= */
+.z-footer-top {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr 1.4fr;
+    gap: 35px;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding-bottom: 30px;
+}
+
+.z-footer-brand,
+.z-footer-links,
+.z-footer-contact {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+/* BRAND */
+
+.z-footer-logo {
+    color: #263b32;
+    font-size: 27px;
+    font-weight: 800;
+    text-decoration: none;
+    letter-spacing: -1px;
+}
+
+.z-footer-logo span {
+    color: #548d7c;
+}
+
+.z-footer-brand > p {
+    margin: 8px 0;
+    color: #548d7c;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.z-footer-description {
+    max-width: 240px;
+    margin-top: 8px;
+    color: #718078;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+/* FOOTER HEADINGS */
+
+.z-footer-links h4,
+.z-footer-contact h4 {
+    margin: 5px 0 17px;
+    color: #263b32;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* FOOTER LINKS */
+
+.z-footer-links button {
+    padding: 0;
+    margin-bottom: 12px;
+    border: none;
+    background: transparent;
+    color: #68776f;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+    transition: color 0.2s ease;
+}
+
+.z-footer-links button:hover {
+    color: #548d7c;
+}
+
+/* CONTACT */
+
+.z-footer-contact p {
+    max-width: 240px;
+    margin: 0 0 12px;
+    color: #68776f;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.z-footer-contact span {
+    color: #548d7c;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* BOTTOM FOOTER */
+
+.z-footer-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding-top: 18px;
+    border-top: 1px solid #e3ebe6;
+}
+
+.z-footer-bottom p {
+    margin: 0;
+    color: #7b8981;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* =========================================
+   TABLET RESPONSIVE
+========================================= */
+
+@media (max-width: 1024px) {
+    .z-dashboard-footer {
+        padding: 32px 25px 18px;
+    }
+
+    .z-footer-top {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 30px;
+    }
+}
+
+/* =========================================
+   MOBILE RESPONSIVE
+========================================= */
+
+@media (max-width: 700px) {
+    .z-dashboard-footer {
+        margin-top: 35px;
+        padding: 28px 18px 18px;
+    }
+
+    .z-footer-top {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px 18px;
+    }
+
+    .z-footer-brand {
+        grid-column: 1 / -1;
+    }
+
+    .z-footer-logo {
+        font-size: 24px;
+    }
+
+    .z-footer-links h4,
+    .z-footer-contact h4 {
+        font-size: 14px;
+        margin-bottom: 13px;
+    }
+
+    .z-footer-links button {
+        font-size: 12px;
+        margin-bottom: 11px;
+    }
+
+    .z-footer-description,
+    .z-footer-contact p,
+    .z-footer-contact span {
+        font-size: 12px;
+    }
+
+    .z-footer-bottom {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 7px;
+    }
+
+    .z-footer-bottom p {
+        font-size: 11px;
+    }
+}
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 380px) {
+    .z-footer-top {
+        grid-template-columns: 1fr;
+    }
+
+    .z-footer-brand {
+        grid-column: auto;
+    }
+}
 
 @media (max-width: 1050px) {
     .z-sidebar-column {
@@ -1624,4 +1813,272 @@
     .z-banner-content {
         max-width: 100%;
     }
+}
+
+/* =========================================
+   HAMBURGER MENU
+========================================= */
+
+.z-hamburger {
+    display: none;
+    width: 42px;
+    height: 42px;
+    padding: 9px;
+    flex-shrink: 0;
+    border: 1px solid #e2ebe5;
+    border-radius: 8px;
+    background: #ffffff;
+    cursor: pointer;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    z-index: 1002;
+}
+
+.z-hamburger span {
+    display: block;
+    width: 21px;
+    height: 2px;
+    border-radius: 3px;
+    background: #263b32;
+    transition: 0.3s ease;
+}
+
+/* Animate hamburger into close icon */
+
+.z-hamburger.active span:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+}
+
+.z-hamburger.active span:nth-child(2) {
+    opacity: 0;
+}
+
+.z-hamburger.active span:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+}
+
+/* =========================================
+   SIDEBAR OVERLAY
+========================================= */
+
+.z-sidebar-overlay {
+    display: none;
+}
+
+/* =========================================
+   TABLET AND MOBILE
+========================================= */
+
+@media (max-width: 1024px) {
+
+    .z-hamburger {
+        display: flex;
+    }
+
+    .z-dashboard {
+        position: relative;
+        overflow-x: hidden;
+    }
+
+    .z-sidebar-column {
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 280px !important;
+        min-width: 280px !important;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 1001;
+        overflow-y: auto;
+        background: #ffffff;
+        box-shadow: 5px 0 20px rgba(0, 0, 0, 0.12);
+        transform: translateX(-110%);
+        transition: transform 0.3s ease;
+    }
+
+    .z-sidebar-column.sidebar-open {
+        transform: translateX(0);
+    }
+
+    .z-sidebar-overlay {
+        display: block;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: none;
+        background: rgba(0, 0, 0, 0.35);
+        z-index: 1000;
+        cursor: pointer;
+    }
+
+    .z-main-area {
+        width: 100%;
+        min-width: 0;
+        margin-left: 0 !important;
+    }
+
+    .z-topbar {
+        width: 100%;
+        min-width: 0;
+        gap: 12px;
+    }
+
+    .z-search {
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .z-top-actions {
+        flex-shrink: 0;
+    }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 700px) {
+
+    .z-topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 12px 15px;
+        gap: 10px;
+    }
+
+    .z-hamburger {
+        width: 40px;
+        height: 40px;
+    }
+
+    .z-search {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .z-top-actions {
+        width: 100%;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .z-sidebar-column {
+        width: 270px !important;
+        min-width: 270px !important;
+    }
+}
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 380px) {
+
+    .z-sidebar-column {
+        width: 250px !important;
+        min-width: 250px !important;
+    }
+
+    .z-topbar {
+        padding: 10px;
+    }
+
+    .z-top-actions {
+        gap: 7px;
+    }
+}
+/* =====================================
+   SIDEBAR MENU - VERTICAL LAYOUT
+===================================== */
+
+.z-side-menu {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    gap: 8px !important;
+}
+
+.z-menu-item {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    min-height: 52px;
+    padding: 12px 16px !important;
+    gap: 12px;
+    text-align: left !important;
+    white-space: normal !important;
+    box-sizing: border-box;
+}
+
+/* Keep icons aligned */
+.z-menu-icon {
+    flex: 0 0 25px;
+    text-align: center;
+}
+
+/* Logout full width */
+.z-logout {
+    display: flex !important;
+    width: 100% !important;
+    align-items: center;
+    justify-content: flex-start;
+    box-sizing: border-box;
+}
+/* HOMEPAGE-STYLE ZAYLOPE LOGO */
+
+.z-sidebar-brand {
+    width: 100%;
+    padding: 12px 16px;
+}
+
+.z-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.z-brand-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #16a34a;
+    color: #ffffff;
+    border-radius: 10px;
+    font-size: 25px;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.z-brand-text {
+    color: #20252b;
+    font-size: 23px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.z-brand-text span {
+    color: #16a34a;
+}
+
+/* MOBILE LOGO */
+.z-mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    text-decoration: none;
 }

@@ -1,33 +1,27 @@
-
 import "./OurPartners.css";
-
-const partners = [
-  { name: "M", className: "myntra" },
-  { name: "AJIO", className: "ajio" },
-  { name: "Zaylo", className: "zaylope" },
-  { name: "adidas", className: "adidas" },
-  { name: "Flipkart", className: "flipkart" },
-  { name: "1+ ONEPLUS", className: "oneplus" },
-];
+import { BrandMark } from "../PublicLayout/BrandLogo";
 
 export default function OurPartners() {
   return (
-    <section className="partners-section">
+    <section className="partners-section" aria-labelledby="partners-title">
       <div className="partners-container">
-        <h2>Our Partners</h2>
+        <header className="partners-heading">
+          <h2 id="partners-title">Our Partner</h2>
+          <p>Together, creating more opportunities.</p>
+        </header>
 
         <div className="partners-logos">
-          {partners.map((partner) => (
-            <div
-              className={`partner-logo ${partner.className}`}
-              key={partner.name}
-            >
-              {partner.name}
+          <article className="partner-logo">
+            <div className="partner-brand-lockup">
+              <BrandMark className="partner-logo-mark" />
+              <h3>Zaylo</h3>
             </div>
-          ))}
+            <p className="partner-label">Our E-commerce Partner</p>
+            <p className="partner-description">
+              Connecting shopping with affiliate earning opportunities.
+            </p>
+          </article>
         </div>
-
-        <p className="partners-more">500+ more</p>
       </div>
     </section>
   );

@@ -1,195 +1,94 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import "./Navbar.css";
+import './Navbar.css';
+import BrandLogo from '../PublicLayout/BrandLogo';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
 
-const NAV_ITEMS = [
-    { to: "/", label: "Home", end: true },
-    { to: "/about", label: "About Us", end: false },
-    { to: "/how-it-works", label: "How It Works", end: false },
-    { to: "/register", label: "Membership", end: false },
-];
+const navigation = [['/', 'Home'], ['/about', 'About Us'], ['/how-it-works', 'How It Works'], ['/membership', 'Membership']];
 
 export default function Navbar() {
-    const navigate = useNavigate();
-    const location = useLocation();
+  const [openLocation, setOpenLocation] = useState(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(width < 960px)').matches);
+  const navbar = useRef(null);
+  const toggle = useRef(null);
+  const panel = useRef(null);
+  const { key } = useLocation();
+  const open = openLocation === key;
+  const closeMenu = () => setOpenLocation(null);
 
-    const [openPath, setOpenPath] = useState(null);
-    const navbarRef = useRef(null);
-    const dotRef = useRef(null);
-    const itemRefs = useRef([]);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-    const menuOpen = openPath === location.pathname;
-
-    const closeMenu = () => {
-        setOpenPath(null);
+  useEffect(() => {
+    const mobile = window.matchMedia('(width < 960px)');
+    const onResize = () => {
+      setIsMobile(mobile.matches);
+      if (!mobile.matches) setOpenLocation(null);
     };
+    mobile.addEventListener('change', onResize);
+    return () => mobile.removeEventListener('change', onResize);
+  }, []);
 
-    const toggleMenu = () => {
-        setOpenPath((prev) =>
-            prev === location.pathname ? null : location.pathname
-        );
+  useEffect(() => {
+    if (!open) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    // Wait for the opening panel to become visible before moving keyboard focus.
+    let focusFrame;
+    const openingFrame = requestAnimationFrame(() => {
+      focusFrame = requestAnimationFrame(() => panel.current?.querySelector('a')?.focus());
+    });
+    const onOutside = event => {
+      if (!navbar.current?.contains(event.target)) setOpenLocation(null);
     };
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('focusin', onOutside);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      cancelAnimationFrame(openingFrame);
+      cancelAnimationFrame(focusFrame);
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('focusin', onOutside);
+    };
+  }, [open]);
 
-    const activeIndex = NAV_ITEMS.findIndex((item) =>
-        item.end
-            ? location.pathname === item.to
-            : location.pathname.startsWith(item.to)
-    );
-
-    const syncActiveDot = useCallback((index) => {
-        const dot = dotRef.current;
-        const target = itemRefs.current[index];
-        if (!dot || !target) {
-            if (dot) dot.style.opacity = "0";
-            return;
-        }
-
-        const centerX = target.offsetLeft + target.offsetWidth / 2;
-        dot.style.opacity = "1";
-        dot.style.transform = `translateX(${centerX}px)`;
-    }, []);
-
-    // Sync sliding active dot on mount, route change, and resize
-    useEffect(() => {
-        syncActiveDot(activeIndex);
-
-        const handleResize = () => {
-            if (window.innerWidth > 768) {
-                closeMenu();
-            }
-            syncActiveDot(activeIndex);
-        };
-
-        window.addEventListener("resize", handleResize);
-        return () => window.removeEventListener("resize", handleResize);
-    }, [activeIndex, syncActiveDot]);
-
-    // Close menu when clicking outside the navbar
-    useEffect(() => {
-        const handleOutsideClick = (event) => {
-            if (
-                navbarRef.current &&
-                !navbarRef.current.contains(event.target)
-            ) {
-                closeMenu();
-            }
-        };
-
-        document.addEventListener("mousedown", handleOutsideClick);
-        document.addEventListener("touchstart", handleOutsideClick);
-
-        return () => {
-            document.removeEventListener("mousedown", handleOutsideClick);
-            document.removeEventListener("touchstart", handleOutsideClick);
-        };
-    }, []);
-
-    // Close menu when pressing Escape
-    useEffect(() => {
-        const handleEscape = (event) => {
-            if (event.key === "Escape") {
-                closeMenu();
-            }
-        };
-
-        document.addEventListener("keydown", handleEscape);
-        return () => document.removeEventListener("keydown", handleEscape);
-    }, []);
-
-    return (
-        <header className="navbar-wrapper" ref={navbarRef}>
-            <nav className="navbar" aria-label="Main navigation">
-                {/* LOGO (static, no animation) */}
-                <Link to="/" className="brand" onClick={closeMenu}>
-                    <span className="brand-icon" aria-hidden="true">Z</span>
-                    <span>
-                        Zaylo<span className="brand-green">Pe</span>
-                    </span>
+  return (
+    <header ref={navbar} className={`navbar ${scrolled ? 'navbar-scrolled' : ''}`}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) { closeMenu(); toggle.current?.focus(); }
+      }}>
+      <nav aria-label="Primary navigation">
+        <div className="navbar-inner">
+          <BrandLogo onClick={closeMenu} />
+          <button ref={toggle} type="button" className="nav-toggle" onClick={() => setOpenLocation(open ? null : key)} aria-expanded={open} aria-controls="primary-navigation">
+            <span className="sr-only">{open ? 'Close navigation' : 'Open navigation'}</span><span /><span /><span />
+          </button>
+          <div className={`nav-panel ${open ? 'nav-open' : ''}`} id="primary-navigation" ref={panel}
+            aria-hidden={isMobile && !open}
+            inert={isMobile && !open}>
+            <div className="nav-panel-content">
+              <div className="nav-links">
+                {navigation.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={closeMenu}>{label}</NavLink>)}
+              </div>
+              <div className="nav-actions">
+                <Link className="register-nav-btn" to="/register" onClick={closeMenu}>
+                  Get Started
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10" /></svg>
                 </Link>
-
-                {/* HAMBURGER ICON */}
-                <button
-                    type="button"
-                    className={`menu-toggle ${menuOpen ? "active" : ""}`}
-                    onClick={toggleMenu}
-                    aria-label="Toggle navigation menu"
-                    aria-expanded={menuOpen}
-                    aria-controls="primary-navigation"
-                >
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </button>
-
-                {/* NAVIGATION LINKS (PillNav) */}
-                <div
-                    id="primary-navigation"
-                    className={`nav-links ${menuOpen ? "show-menu" : ""}`}
-                >
-                    <div className="nav-menu-group">
-                        <span
-                            ref={dotRef}
-                            className="pill-active-dot"
-                            aria-hidden="true"
-                        />
-
-                        {NAV_ITEMS.map((item, index) => (
-                            <NavLink
-                                key={item.to}
-                                to={item.to}
-                                end={item.end}
-                                ref={(el) => {
-                                    itemRefs.current[index] = el;
-                                }}
-                                className={({ isActive }) =>
-                                    isActive
-                                        ? "nav-link pill-nav-item active-nav-link"
-                                        : "nav-link pill-nav-item"
-                                }
-                                onClick={closeMenu}
-                            >
-                                <span className="pill-circle" aria-hidden="true" />
-                                <span className="pill-label-stack">
-                                    <span className="pill-label-default">
-                                        {item.label}
-                                    </span>
-                                    <span
-                                        className="pill-label-hover"
-                                        aria-hidden="true"
-                                    >
-                                        {item.label}
-                                    </span>
-                                </span>
-                            </NavLink>
-                        ))}
-                    </div>
-
-                    <div className="nav-actions">
-                        <button
-                            type="button"
-                            className="register-nav-btn"
-                            onClick={() => {
-                                closeMenu();
-                                navigate("/register");
-                            }}
-                        >
-                            <span>Get Started</span>
-                            <span className="btn-arrow" aria-hidden="true">↗</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            className="login-nav-btn"
-                            onClick={() => {
-                                closeMenu();
-                                navigate("/login");
-                            }}
-                        >
-                            Login
-                        </button>
-                    </div>
-                </div>
-            </nav>
-        </header>
-    );
+                <Link className="login-nav-btn" to="/login" onClick={closeMenu}>Login</Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+  );
 }
+
+
+
+

@@ -4,19 +4,20 @@ import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import "./Login.css";
 
-const API_BASE_URL = "http://127.0.0.1:8000/api/v1/applicants/";
+const API_BASE_URL =
+    "https://hypertest-venu.onrender.com/api/v1/applicants/";
 
 function Login() {
     const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
+    const [otp, setOtp] = useState("");
+    const [otpSent, setOtpSent] = useState(false);
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState("");
 
     const navigate = useNavigate();
 
-    // EMAIL AND PASSWORD LOGIN
-    const handleLogin = async (e) => {
+    // SEND LOGIN OTP
+    const handleSendOTP = async (e) => {
         e.preventDefault();
         setMessage("");
 
@@ -27,16 +28,11 @@ function Login() {
             return;
         }
 
-        if (!password) {
-            setMessage("Please enter your password.");
-            return;
-        }
-
         setLoading(true);
 
         try {
             const response = await fetch(
-                `${API_BASE_URL}login/`,
+                `${API_BASE_URL}login/otp/request/`,
                 {
                     method: "POST",
                     headers: {
@@ -44,7 +40,6 @@ function Login() {
                     },
                     body: JSON.stringify({
                         email: cleanEmail,
-                        password: password,
                     }),
                 }
             );
@@ -53,108 +48,76 @@ function Login() {
 
             if (!response.ok) {
                 throw new Error(
-                    data.detail ||
+                    data.error ||
                     data.message ||
-                    "Invalid email or password."
+                    "Unable to send OTP."
                 );
             }
 
-            if (!data.token) {
-                throw new Error(
-                    "Authentication token was not received."
-                );
-            }
-
-            const firstName =
-                data.user?.first_name ||
-                data.first_name ||
-                data.user?.name ||
-                data.name ||
-                cleanEmail.split("@")[0];
-
-            sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", cleanEmail);
-            sessionStorage.setItem("zaylopeUserName", firstName);
-
-            navigate("/dashboard", { replace: true });
+            setEmail(cleanEmail);
+            setOtpSent(true);
+            setMessage("OTP sent successfully to your email.");
 
         } catch (error) {
-            setMessage(
-                error.message || "Unable to login. Please try again."
-            );
+            setMessage(error.message);
         } finally {
             setLoading(false);
         }
     };
 
-    // GOOGLE LOGIN
-    const handleGoogleSuccess = async (response) => {
+    // VERIFY LOGIN OTP
+    const handleVerifyOTP = async (e) => {
+        e.preventDefault();
         setMessage("");
 
-        if (!response.credential) {
-            setMessage("Unable to receive Google account details.");
+        if (!otp.trim()) {
+            setMessage("Please enter the OTP.");
             return;
         }
 
         setLoading(true);
 
         try {
-            // Send Google's credential to Django for verification.
-            const googleResponse = await fetch(
-                `${API_BASE_URL}google-login/`,
+            const response = await fetch(
+                `${API_BASE_URL}login/otp/verify/`,
                 {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
-                        credential: response.credential,
+                        email: email.trim().toLowerCase(),
+                        otp: otp.trim(),
                     }),
                 }
             );
 
-            const data = await googleResponse.json();
+            const data = await response.json();
 
-            if (!googleResponse.ok) {
+            if (!response.ok) {
                 throw new Error(
-                    data.detail ||
+                    data.error ||
                     data.message ||
-                    "Google authentication failed."
+                    "OTP verification failed."
                 );
             }
 
             if (!data.token) {
-                throw new Error(
-                    "Authentication token was not received from the server."
-                );
-            }
-
-            const googleEmail =
-                data.user?.email ||
-                data.email;
-
-            if (!googleEmail) {
-                throw new Error("Google email was not received.");
+                throw new Error("Authentication token was not received.");
             }
 
             const firstName =
                 data.user?.first_name ||
-                data.first_name ||
-                data.user?.name ||
-                data.name ||
-                googleEmail.split("@")[0];
+                email.split("@")[0];
 
             sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", googleEmail);
+            sessionStorage.setItem("zaylopeEmail", email);
             sessionStorage.setItem("zaylopeUserName", firstName);
 
             navigate("/dashboard", { replace: true });
 
         } catch (error) {
-            setMessage(
-                error.message ||
-                "Google login failed. Please try again."
-            );
+            setMessage(error.message);
         } finally {
             setLoading(false);
         }
@@ -181,9 +144,7 @@ function Login() {
 
                 <p>Login to your account to continue</p>
 
-                {/* EMAIL AND PASSWORD LOGIN */}
-
-                <form onSubmit={handleLogin}>
+                <form onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}>
 
                     <label>Email Address</label>
 
@@ -194,54 +155,57 @@ function Login() {
                         placeholder="Enter your email address"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
+                        disabled={otpSent || loading}
                         required
                     />
 
-                    <label>Password</label>
+                    {otpSent && (
+                        <>
+                            <label>Enter OTP</label>
 
-                    <div className="login-password-wrapper">
-
-                        <input
-                            type={showPassword ? "text" : "password"}
-                            name="password"
-                            autoComplete="current-password"
-                            placeholder="Enter your password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            required
-                        />
-
-                        <button
-                            type="button"
-                            className="login-password-toggle"
-                            onClick={() =>
-                                setShowPassword((previous) => !previous)
-                            }
-                        >
-                            {showPassword ? "Hide" : "Show"}
-                        </button>
-
-                    </div>
-
-                    {/* FORGOT PASSWORD */}
-
-                    <div className="forgot-password-row">
-                        <Link to="/forgot-password">
-                            Forgot Password?
-                        </Link>
-                    </div>
+                            <input
+                                type="text"
+                                name="otp"
+                                placeholder="Enter the 6-digit OTP"
+                                value={otp}
+                                onChange={(e) =>
+                                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                                }
+                                inputMode="numeric"
+                                maxLength={6}
+                                autoComplete="one-time-code"
+                                required
+                            />
+                        </>
+                    )}
 
                     <button
                         type="submit"
                         className="continue-btn"
                         disabled={loading}
                     >
-                        {loading ? "Logging in..." : "Login"}
+                        {loading
+                            ? "Please wait..."
+                            : otpSent
+                                ? "Verify OTP"
+                                : "Send OTP"}
                     </button>
 
-                </form>
+                    {otpSent && (
+                        <button
+                            type="button"
+                            className="login-back-btn"
+                            onClick={() => {
+                                setOtpSent(false);
+                                setOtp("");
+                                setMessage("");
+                            }}
+                        >
+                            Change Email Address
+                        </button>
+                    )}
 
-                {/* OR DIVIDER */}
+                </form>
 
                 <div className="login-or-divider">
                     <span></span>
@@ -249,16 +213,15 @@ function Login() {
                     <span></span>
                 </div>
 
-                {/* GOOGLE LOGIN */}
-
                 <div className="google-login-wrapper">
-
                     <GoogleLogin
-                        onSuccess={handleGoogleSuccess}
-                        onError={() =>
+                        onSuccess={() =>
                             setMessage(
-                                "Google login was unsuccessful."
+                                "Google login is not connected to the backend yet. Please use Email OTP."
                             )
+                        }
+                        onError={() =>
+                            setMessage("Google login was unsuccessful.")
                         }
                         useOneTap={false}
                         auto_select={false}
@@ -267,10 +230,7 @@ function Login() {
                         theme="outline"
                         width="100%"
                     />
-
                 </div>
-
-                {/* MESSAGE */}
 
                 {message && (
                     <p
@@ -281,8 +241,6 @@ function Login() {
                         {message}
                     </p>
                 )}
-
-                {/* FOOTER */}
 
                 <div className="auth-footer">
                     By continuing, you agree to ZAYLOPE's
@@ -296,7 +254,6 @@ function Login() {
                 </p>
 
             </div>
-
         </div>
     );
 }

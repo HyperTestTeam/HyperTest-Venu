@@ -36,31 +36,90 @@
   width: 100%;
 }
 
+@keyframes howIconFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
 .zaylope-how-card {
+  position: relative;
+  overflow: hidden;
   background: #ffffff;
   color: #222222;
-  border-radius: 12px;
-  padding: 22px 8px;
+  border-radius: 14px;
+  padding: 24px 10px;
   text-align: center;
   min-height: 270px;
   min-width: 0;
-  transition: transform 0.3s ease;
+  border: 1px solid rgba(4, 78, 55, 0.08);
+  box-shadow: 0 8px 22px rgba(4, 78, 55, 0.08);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s ease,
+    border-color 0.32s ease;
+}
+
+.zaylope-how-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #008a5c 0%, #34d399 100%);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .zaylope-how-card:hover {
-  transform: translateY(-6px);
+  transform: translateY(-10px) scale(1.02);
+  border-color: rgba(0, 138, 92, 0.25);
+  box-shadow: 0 20px 40px rgba(4, 78, 55, 0.16);
+}
+
+.zaylope-how-card:hover::before {
+  transform: scaleX(1);
 }
 
 .zaylope-how-icon {
-  font-size: 36px;
+  display: inline-block;
+  font-size: 38px;
   margin-bottom: 18px;
+  animation: howIconFloat 3.4s ease-in-out infinite;
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.zaylope-how-card:nth-child(2) .zaylope-how-icon { animation-delay: 0.3s; }
+.zaylope-how-card:nth-child(3) .zaylope-how-icon { animation-delay: 0.6s; }
+.zaylope-how-card:nth-child(4) .zaylope-how-icon { animation-delay: 0.9s; }
+.zaylope-how-card:nth-child(5) .zaylope-how-icon { animation-delay: 1.2s; }
+
+.zaylope-how-card:hover .zaylope-how-icon {
+  animation: none;
+  transform: translateY(-4px) scale(1.2) rotate(-5deg);
 }
 
 .zaylope-how-number {
-  color: #548d7c;
-  font-size: 12px;
+  display: inline-block;
+  color: #008a5c;
+  background: #ecfdf5;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 1px;
+  transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+
+.zaylope-how-card:hover .zaylope-how-number {
+  background: #044e37;
+  color: #ffffff;
+  transform: scale(1.05);
 }
 
 .zaylope-how-card h3 {
@@ -87,15 +146,25 @@
 .zaylope-how-cta a {
   display: inline-block;
   background: #ffffff;
-  color: #548d7c;
-  padding: 13px 30px;
-  border-radius: 7px;
+  color: #044e37;
+  padding: 14px 32px;
+  border-radius: 10px;
   text-decoration: none;
   font-weight: 700;
+  box-shadow: 0 10px 24px rgba(4, 78, 55, 0.14);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .zaylope-how-cta a:hover {
-  background: #eaf4ef;
+  background: #ecfdf5;
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 14px 28px rgba(4, 78, 55, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zaylope-how-icon {
+    animation: none;
+  }
 }
 
 /* RESPONSIVE DESIGN */

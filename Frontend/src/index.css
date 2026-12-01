@@ -5,6 +5,265 @@
 }
 
 body {
-    font-family: Arial, sans-serif;
+    font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
     background-color: #ffffff;
+}
+
+/* =====================================
+   GLOBAL FUSE BUTTON ANIMATION
+   (Inspired by ReactBits Fuse Button)
+===================================== */
+
+@property --fuse-angle {
+    syntax: "<angle>";
+    initial-value: 0deg;
+    inherits: false;
+}
+
+@keyframes fuseRimBurn {
+    from {
+        --fuse-angle: 0deg;
+    }
+    to {
+        --fuse-angle: 360deg;
+    }
+}
+
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle),
+.hero-btn {
+    position: relative;
+    isolation: isolate;
+    transition:
+        transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.22s ease,
+        background-color 0.22s ease,
+        border-color 0.22s ease,
+        filter 0.22s ease;
+}
+
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled)::before,
+.hero-btn::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    padding: 2px;
+    background: conic-gradient(
+        from var(--fuse-angle),
+        transparent 0deg 250deg,
+        rgba(16, 185, 129, 0.55) 295deg,
+        #34d399 335deg,
+        #ecfdf5 360deg
+    );
+    -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    z-index: 2;
+}
+
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):hover::before,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):focus-visible::before,
+.hero-btn:hover::before,
+.hero-btn:focus-visible::before {
+    opacity: 1;
+    animation: fuseRimBurn 1.4s linear infinite;
+}
+
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):active,
+.hero-btn:active {
+    transform: translateY(0) scale(0.975);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):hover::before,
+    .hero-btn:hover::before {
+        animation: none;
+    }
+
+    .saas-reveal {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+}
+
+/* =====================================
+   SAAS PAGE & SCROLL REVEAL ANIMATIONS
+===================================== */
+
+@keyframes saasPageEnter {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.saas-page-enter {
+    animation: saasPageEnter 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.saas-reveal {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+        opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+}
+
+.saas-reveal.saas-reveal-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Staggered SaaS card & item choreography across all pages */
+@keyframes saasStaggerCard {
+    from {
+        opacity: 0;
+        transform: translateY(22px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.saas-reveal .zaylope-how-card,
+.saas-reveal .how-earn-card,
+.saas-reveal .partner-logo,
+.saas-reveal .success-card,
+.saas-reveal .categoryRow,
+.saas-reveal .about-feature-card,
+.saas-reveal .full-how-card,
+.saas-reveal .z-tutorial-card,
+.saas-reveal .z-store-card,
+.saas-reveal .z-flash-card {
+    opacity: 0;
+}
+
+.saas-reveal.saas-reveal-visible .zaylope-how-card,
+.saas-reveal.saas-reveal-visible .how-earn-card,
+.saas-reveal.saas-reveal-visible .partner-logo,
+.saas-reveal.saas-reveal-visible .success-card,
+.saas-reveal.saas-reveal-visible .categoryRow,
+.saas-reveal.saas-reveal-visible .about-feature-card,
+.saas-reveal.saas-reveal-visible .full-how-card,
+.saas-reveal.saas-reveal-visible .z-tutorial-card,
+.saas-reveal.saas-reveal-visible .z-store-card,
+.saas-reveal.saas-reveal-visible .z-flash-card {
+    animation: saasStaggerCard 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.saas-reveal.saas-reveal-visible .zaylope-how-card:nth-child(1),
+.saas-reveal.saas-reveal-visible .how-earn-card:nth-child(1),
+.saas-reveal.saas-reveal-visible .partner-logo:nth-child(1),
+.saas-reveal.saas-reveal-visible .success-card:nth-child(1),
+.saas-reveal.saas-reveal-visible .categoryRow:nth-child(1),
+.saas-reveal.saas-reveal-visible .about-feature-card:nth-child(1),
+.saas-reveal.saas-reveal-visible .full-how-card:nth-child(1),
+.saas-reveal.saas-reveal-visible .z-tutorial-card:nth-child(1),
+.saas-reveal.saas-reveal-visible .z-store-card:nth-child(1),
+.saas-reveal.saas-reveal-visible .z-flash-card:nth-child(1) { animation-delay: 0.06s; }
+
+.saas-reveal.saas-reveal-visible .zaylope-how-card:nth-child(2),
+.saas-reveal.saas-reveal-visible .how-earn-card:nth-child(2),
+.saas-reveal.saas-reveal-visible .partner-logo:nth-child(2),
+.saas-reveal.saas-reveal-visible .success-card:nth-child(2),
+.saas-reveal.saas-reveal-visible .categoryRow:nth-child(2),
+.saas-reveal.saas-reveal-visible .about-feature-card:nth-child(2),
+.saas-reveal.saas-reveal-visible .full-how-card:nth-child(2),
+.saas-reveal.saas-reveal-visible .z-tutorial-card:nth-child(2),
+.saas-reveal.saas-reveal-visible .z-store-card:nth-child(2),
+.saas-reveal.saas-reveal-visible .z-flash-card:nth-child(2) { animation-delay: 0.14s; }
+
+.saas-reveal.saas-reveal-visible .zaylope-how-card:nth-child(3),
+.saas-reveal.saas-reveal-visible .how-earn-card:nth-child(3),
+.saas-reveal.saas-reveal-visible .partner-logo:nth-child(3),
+.saas-reveal.saas-reveal-visible .success-card:nth-child(3),
+.saas-reveal.saas-reveal-visible .categoryRow:nth-child(3),
+.saas-reveal.saas-reveal-visible .about-feature-card:nth-child(3),
+.saas-reveal.saas-reveal-visible .full-how-card:nth-child(3),
+.saas-reveal.saas-reveal-visible .z-tutorial-card:nth-child(3),
+.saas-reveal.saas-reveal-visible .z-store-card:nth-child(3),
+.saas-reveal.saas-reveal-visible .z-flash-card:nth-child(3) { animation-delay: 0.22s; }
+
+.saas-reveal.saas-reveal-visible .zaylope-how-card:nth-child(4),
+.saas-reveal.saas-reveal-visible .how-earn-card:nth-child(4),
+.saas-reveal.saas-reveal-visible .partner-logo:nth-child(4),
+.saas-reveal.saas-reveal-visible .success-card:nth-child(4),
+.saas-reveal.saas-reveal-visible .categoryRow:nth-child(4),
+.saas-reveal.saas-reveal-visible .about-feature-card:nth-child(4),
+.saas-reveal.saas-reveal-visible .full-how-card:nth-child(4),
+.saas-reveal.saas-reveal-visible .z-store-card:nth-child(4) { animation-delay: 0.30s; }
+
+.saas-reveal.saas-reveal-visible .zaylope-how-card:nth-child(5),
+.saas-reveal.saas-reveal-visible .partner-logo:nth-child(5),
+.saas-reveal.saas-reveal-visible .success-card:nth-child(5),
+.saas-reveal.saas-reveal-visible .categoryRow:nth-child(5),
+.saas-reveal.saas-reveal-visible .z-store-card:nth-child(5) { animation-delay: 0.38s; }
+
+.saas-reveal.saas-reveal-visible .partner-logo:nth-child(6),
+.saas-reveal.saas-reveal-visible .z-store-card:nth-child(6) { animation-delay: 0.44s; }
+
+/* Interactive SaaS card hover physics */
+.zaylope-how-card,
+.how-earn-card,
+.partner-logo,
+.success-card,
+.earningsCard,
+.about-feature-card,
+.full-how-card,
+.privacy-card,
+.z-tutorial-card,
+.z-store-card,
+.z-flash-card {
+    transition:
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.28s ease,
+        border-color 0.28s ease;
+}
+
+.zaylope-how-card:hover,
+.how-earn-card:hover,
+.success-card:hover,
+.about-feature-card:hover,
+.full-how-card:hover,
+.z-tutorial-card:hover,
+.z-store-card:hover,
+.z-flash-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 18px 36px rgba(4, 78, 55, 0.1);
+}
+
+.partner-logo:hover {
+    transform: translateY(-4px) scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .saas-page-enter,
+    .saas-reveal .zaylope-how-card,
+    .saas-reveal .how-earn-card,
+    .saas-reveal .partner-logo,
+    .saas-reveal .success-card,
+    .saas-reveal .categoryRow,
+    .saas-reveal .about-feature-card,
+    .saas-reveal .full-how-card,
+    .saas-reveal .z-tutorial-card,
+    .saas-reveal .z-store-card,
+    .saas-reveal .z-flash-card {
+        opacity: 1 !important;
+        animation: none !important;
+    }
 }

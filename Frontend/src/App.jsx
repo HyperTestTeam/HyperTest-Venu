@@ -1,7 +1,8 @@
 
 import "./App.css";
 
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
 // Pages
@@ -26,16 +27,51 @@ import Footer from "./Components/Footer/Footer";
 // Google Client ID from Frontend/.env
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
+function SaaSReveal({ children }) {
+    const ref = useRef(null);
+
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+
+        if (!("IntersectionObserver" in window)) {
+            el.classList.add("saas-reveal-visible");
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add("saas-reveal-visible");
+                        observer.unobserve(entry.target);
+                    }
+                });
+            },
+            { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+        );
+
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <div ref={ref} className="saas-reveal">
+            {children}
+        </div>
+    );
+}
+
 function HomePage() {
     return (
         <>
             <Navbar />
             <Home />
-            <HowItWorks />
-            <EarningsCalculator />
-            <Howtoearn />
-            <OurPartners />
-            <SuccessStories />
+            <SaaSReveal><HowItWorks /></SaaSReveal>
+            <SaaSReveal><EarningsCalculator /></SaaSReveal>
+            <SaaSReveal><Howtoearn /></SaaSReveal>
+            <SaaSReveal><OurPartners /></SaaSReveal>
+            <SaaSReveal><SuccessStories /></SaaSReveal>
             <Footer />
         </>
     );
@@ -61,6 +97,74 @@ function RegisterRoute() {
     );
 }
 
+const GLOBAL_REVEAL_SELECTOR = [
+    ".about-intro",
+    ".about-features",
+    ".about-how",
+    ".about-mission",
+    ".about-cta",
+    ".full-how-steps",
+    ".full-how-features",
+    ".full-how-note",
+    ".full-how-cta",
+    ".privacy-intro-card",
+    ".privacy-card",
+    ".z-tutorial-section",
+    ".z-section",
+    ".z-earning-alert",
+    ".z-sale-section",
+].join(", ");
+
+function SaaSMotionShell({ children }) {
+    const location = useLocation();
+
+    useEffect(() => {
+        const targets = Array.from(
+            document.querySelectorAll(GLOBAL_REVEAL_SELECTOR)
+        );
+        if (targets.length === 0) return;
+
+        targets.forEach((el) => {
+            el.classList.add("saas-reveal");
+            const rect = el.getBoundingClientRect();
+            if (rect.top < window.innerHeight * 0.92) {
+                el.classList.add("saas-reveal-visible");
+            }
+        });
+
+        if (!("IntersectionObserver" in window)) {
+            targets.forEach((el) => el.classList.add("saas-reveal-visible"));
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add("saas-reveal-visible");
+                        observer.unobserve(entry.target);
+                    }
+                });
+            },
+            { threshold: 0.1, rootMargin: "0px 0px -32px 0px" }
+        );
+
+        targets.forEach((el) => {
+            if (!el.classList.contains("saas-reveal-visible")) {
+                observer.observe(el);
+            }
+        });
+
+        return () => observer.disconnect();
+    }, [location.pathname]);
+
+    return (
+        <div key={location.pathname} className="saas-page-enter">
+            {children}
+        </div>
+    );
+}
+
 export default function App() {
 
     if (!GOOGLE_CLIENT_ID) {
@@ -75,7 +179,8 @@ export default function App() {
     return (
         <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
             <BrowserRouter>
-                <Routes>
+                <SaaSMotionShell>
+                    <Routes>
 
                     {/* Home */}
                     <Route
@@ -123,7 +228,8 @@ export default function App() {
                         element={<PrivacyPolicy />}
                     />
 
-                </Routes>
+                    </Routes>
+                </SaaSMotionShell>
             </BrowserRouter>
         </GoogleOAuthProvider>
     );

@@ -1,21 +1,68 @@
-
-import { useState, useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import "./Navbar.css";
+
+const NAV_ITEMS = [
+    { to: "/", label: "Home", end: true },
+    { to: "/about", label: "About Us", end: false },
+    { to: "/how-it-works", label: "How It Works", end: false },
+    { to: "/register", label: "Membership", end: false },
+];
 
 export default function Navbar() {
     const navigate = useNavigate();
+    const location = useLocation();
 
-    const [menuOpen, setMenuOpen] = useState(false);
+    const [openPath, setOpenPath] = useState(null);
     const navbarRef = useRef(null);
+    const dotRef = useRef(null);
+    const itemRefs = useRef([]);
+
+    const menuOpen = openPath === location.pathname;
 
     const closeMenu = () => {
-        setMenuOpen(false);
+        setOpenPath(null);
     };
 
     const toggleMenu = () => {
-        setMenuOpen((previousState) => !previousState);
+        setOpenPath((prev) =>
+            prev === location.pathname ? null : location.pathname
+        );
     };
+
+    const activeIndex = NAV_ITEMS.findIndex((item) =>
+        item.end
+            ? location.pathname === item.to
+            : location.pathname.startsWith(item.to)
+    );
+
+    const syncActiveDot = useCallback((index) => {
+        const dot = dotRef.current;
+        const target = itemRefs.current[index];
+        if (!dot || !target) {
+            if (dot) dot.style.opacity = "0";
+            return;
+        }
+
+        const centerX = target.offsetLeft + target.offsetWidth / 2;
+        dot.style.opacity = "1";
+        dot.style.transform = `translateX(${centerX}px)`;
+    }, []);
+
+    // Sync sliding active dot on mount, route change, and resize
+    useEffect(() => {
+        syncActiveDot(activeIndex);
+
+        const handleResize = () => {
+            if (window.innerWidth > 768) {
+                closeMenu();
+            }
+            syncActiveDot(activeIndex);
+        };
+
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+    }, [activeIndex, syncActiveDot]);
 
     // Close menu when clicking outside the navbar
     useEffect(() => {
@@ -46,72 +93,103 @@ export default function Navbar() {
         };
 
         document.addEventListener("keydown", handleEscape);
-
-        return () => {
-            document.removeEventListener("keydown", handleEscape);
-        };
+        return () => document.removeEventListener("keydown", handleEscape);
     }, []);
 
     return (
-        <nav className="navbar" ref={navbarRef}>
-
-            {/* LOGO */}
-            <Link to="/" className="brand" onClick={closeMenu}>
-                <span className="brand-icon">Z</span>
-
-                <span>
-                    Zaylo<span className="brand-green">Pe</span>
-                </span>
-            </Link>
-
-            {/* HAMBURGER ICON */}
-            <button
-                type="button"
-                className={`menu-toggle ${menuOpen ? "active" : ""}`}
-                onClick={toggleMenu}
-                aria-label="Toggle navigation menu"
-                aria-expanded={menuOpen}
-            >
-                <span></span>
-                <span></span>
-                <span></span>
-            </button>
-
-            {/* NAVIGATION LINKS */}
-            <div className={`nav-links ${menuOpen ? "show-menu" : ""}`}>
-
-                <Link to="/about" onClick={closeMenu}>
-                    About Us
+        <header className="navbar-wrapper" ref={navbarRef}>
+            <nav className="navbar" aria-label="Main navigation">
+                {/* LOGO (static, no animation) */}
+                <Link to="/" className="brand" onClick={closeMenu}>
+                    <span className="brand-icon" aria-hidden="true">Z</span>
+                    <span>
+                        Zaylo<span className="brand-green">Pe</span>
+                    </span>
                 </Link>
 
-                <Link to="/how-it-works" onClick={closeMenu}>
-                    How It Works?
-                </Link>
-
+                {/* HAMBURGER ICON */}
                 <button
                     type="button"
-                    className="register-nav-btn"
-                    onClick={() => {
-                        closeMenu();
-                        navigate("/register");
-                    }}
+                    className={`menu-toggle ${menuOpen ? "active" : ""}`}
+                    onClick={toggleMenu}
+                    aria-label="Toggle navigation menu"
+                    aria-expanded={menuOpen}
+                    aria-controls="primary-navigation"
                 >
-                    Register
+                    <span></span>
+                    <span></span>
+                    <span></span>
                 </button>
 
-                <button
-                    type="button"
-                    className="login-nav-btn"
-                    onClick={() => {
-                        closeMenu();
-                        navigate("/login");
-                    }}
+                {/* NAVIGATION LINKS (PillNav) */}
+                <div
+                    id="primary-navigation"
+                    className={`nav-links ${menuOpen ? "show-menu" : ""}`}
                 >
-                    Login / Sign In
-                </button>
+                    <div className="nav-menu-group">
+                        <span
+                            ref={dotRef}
+                            className="pill-active-dot"
+                            aria-hidden="true"
+                        />
 
-            </div>
+                        {NAV_ITEMS.map((item, index) => (
+                            <NavLink
+                                key={item.to}
+                                to={item.to}
+                                end={item.end}
+                                ref={(el) => {
+                                    itemRefs.current[index] = el;
+                                }}
+                                className={({ isActive }) =>
+                                    isActive
+                                        ? "nav-link pill-nav-item active-nav-link"
+                                        : "nav-link pill-nav-item"
+                                }
+                                onClick={closeMenu}
+                            >
+                                <span className="pill-circle" aria-hidden="true" />
+                                <span className="pill-label-stack">
+                                    <span className="pill-label-default">
+                                        {item.label}
+                                    </span>
+                                    <span
+                                        className="pill-label-hover"
+                                        aria-hidden="true"
+                                    >
+                                        {item.label}
+                                    </span>
+                                </span>
+                            </NavLink>
+                        ))}
+                    </div>
 
-        </nav>
+                    <div className="nav-actions">
+                        <button
+                            type="button"
+                            className="register-nav-btn"
+                            onClick={() => {
+                                closeMenu();
+                                navigate("/register");
+                            }}
+                        >
+                            <span>Get Started</span>
+                            <span className="btn-arrow" aria-hidden="true">↗</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className="login-nav-btn"
+                            onClick={() => {
+                                closeMenu();
+                                navigate("/login");
+                            }}
+                        >
+                            Login
+                        </button>
+                    </div>
+                </div>
+            </nav>
+        </header>
     );
 }

@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import Navbar from "../../Components/Navbar/Navbar";
+import Footer from "../../Components/Footer/Footer";
 import "./PrivacyPolicy.css";
 
 const SECTIONS = [
@@ -54,9 +56,12 @@ const SECTIONS = [
 
 export default function PrivacyPolicy() {
     return (
-        <main className="privacy-page">
+        <div className="privacy-page">
+            <Navbar />
+
             <section className="privacy-hero">
                 <div className="privacy-hero-inner">
+                    <span className="privacy-tag">LEGAL &amp; DATA PROTECTION</span>
                     <h1>
                         Privacy <span>Policy</span>
                     </h1>
@@ -68,7 +73,7 @@ export default function PrivacyPolicy() {
                 </div>
             </section>
 
-            <div className="privacy-content">
+            <main className="privacy-content">
                 <div className="privacy-container">
                     <div className="privacy-intro-card">
                         <p>
@@ -102,7 +107,9 @@ export default function PrivacyPolicy() {
                         </Link>
                     </div>
                 </div>
-            </div>
-        </main>
+            </main>
+
+            <Footer />
+        </div>
     );
 }

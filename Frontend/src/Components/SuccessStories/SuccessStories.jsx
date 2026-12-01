@@ -81,13 +81,8 @@ export default function SuccessStories() {
 
                   <img
                     src={story.image}
-                    alt=""
-                    aria-hidden="true"
+                    alt={story.name}
                     className="success-avatar"
-                    width="84"
-                    height="84"
-                    loading="lazy"
-                    decoding="async"
                   />
 
                   <div className="success-user-info">

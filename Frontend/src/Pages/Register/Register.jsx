@@ -1,6 +1,7 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import SlideCommit from "../../Components/SlideCommit/SlideCommit";
 import "./Register.css";
 import API from "../../Services/api";
 
@@ -388,13 +389,49 @@ export default function Register() {
 
     return (
         <div className="register-page">
-            <div className="register-container">
+            <div className="register-shell">
+                {/* LEFT MEMBERSHIP SHOWCASE PANEL */}
+                <aside className="register-showcase">
+                    <div>
+                        <span className="register-badge-pill">ZayloPe Membership</span>
+                        <h2 className="register-showcase-title">
+                            Start earning with <span>ZayloPe</span> today.
+                        </h2>
+                        <p className="register-showcase-copy">
+                            Unlock your partner account in 3 quick steps and start
+                            monetizing every recommendation.
+                        </p>
 
-                <h1>Applicant Registration</h1>
+                        <div className="register-fee-box">
+                            <span>One-Time Membership</span>
+                            <strong>₹{registrationAmount}/-</strong>
+                        </div>
+                    </div>
 
-                <p className="register-description">
-                    Complete all three sections to finish your ZayloPe registration.
-                </p>
+                    <ul className="register-perks-list">
+                        <li>
+                            <span className="perk-check" aria-hidden="true">✓</span>
+                            <span>Instant Mobile or Email OTP verification</span>
+                        </li>
+                        <li>
+                            <span className="perk-check" aria-hidden="true">✓</span>
+                            <span>Access 100+ top brand affiliate deals</span>
+                        </li>
+                        <li>
+                            <span className="perk-check" aria-hidden="true">✓</span>
+                            <span>Secure Razorpay UPI &amp; Card checkout</span>
+                        </li>
+                    </ul>
+                </aside>
+
+                {/* RIGHT FORM PANEL */}
+                <div className="register-container">
+
+                    <h1>Applicant Registration</h1>
+
+                    <p className="register-description">
+                        Complete all three sections to finish your ZayloPe registration.
+                    </p>
 
                 <div className="register-progress">
                     {steps.map((step, index) => {
@@ -582,14 +619,14 @@ export default function Register() {
                                     ))}
                                 </div>
 
-                                <button
-                                    type="button"
-                                    className="payment-submit-button"
-                                    onClick={handleProceedPayment}
-                                    disabled={loading}
-                                >
-                                    {loading ? "Processing Payment..." : "Proceed to Payment"}
-                                </button>
+                                <SlideCommit
+                                    label={`Slide to Pay ₹${registrationAmount}`}
+                                    loadingLabel="Processing Payment..."
+                                    doneLabel="Paid! Redirecting..."
+                                    loading={loading}
+                                    done={success === "Payment successful! Registration completed."}
+                                    onCommit={handleProceedPayment}
+                                />
                             </div>
                         </>
                     )}
@@ -621,6 +658,14 @@ export default function Register() {
                     </div>
 
                 </form>
+
+                    <p className="register-login-switch">
+                        <span>Already have an account?</span>{" "}
+                        <Link to="/login" className="register-login-link">
+                            Login Now <span className="switch-arrow" aria-hidden="true">→</span>
+                        </Link>
+                    </p>
+                </div>
             </div>
         </div>
     );

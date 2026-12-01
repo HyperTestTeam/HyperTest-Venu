@@ -1,11 +1,12 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import API from "../../Services/api";
+import { GoogleLogin } from "@react-oauth/google";
+import DepthText from "../../Components/DepthText/DepthText";
 import "./Login.css";
 
-const OTP_REQUEST_TIMEOUT_MS = 15000;
-const OTP_VERIFY_TIMEOUT_MS = 15000;
+const API_BASE_URL =
+    "https://hypertest-venu.onrender.com/api/v1/applicants/";
 
 function Login() {
     const [email, setEmail] = useState("");
@@ -13,32 +14,12 @@ function Login() {
     const [otpSent, setOtpSent] = useState(false);
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState("");
-    const [retryBlockedUntil, setRetryBlockedUntil] = useState(0);
 
     const navigate = useNavigate();
-    const sendingOtpRef = useRef(false);
-    const verifyingOtpRef = useRef(false);
-
-    useEffect(() => {
-        if (!retryBlockedUntil) {
-            return undefined;
-        }
-
-        const timeout = window.setTimeout(
-            () => setRetryBlockedUntil(0),
-            Math.max(0, retryBlockedUntil - Date.now())
-        );
-
-        return () => window.clearTimeout(timeout);
-    }, [retryBlockedUntil]);
 
     // SEND LOGIN OTP
     const handleSendOTP = async (e) => {
         e.preventDefault();
-        if (sendingOtpRef.current || retryBlockedUntil > Date.now()) {
-            return;
-        }
-
         setMessage("");
 
         const cleanEmail = email.trim().toLowerCase();
@@ -48,69 +29,39 @@ function Login() {
             return;
         }
 
-        sendingOtpRef.current = true;
         setLoading(true);
 
         try {
-            await API.post("/applicants/login/otp/request/", {
-                email: cleanEmail,
-            }, {
-                timeout: OTP_REQUEST_TIMEOUT_MS,
-            });
+            const response = await fetch(
+                `${API_BASE_URL}login/otp/request/`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        email: cleanEmail,
+                    }),
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error ||
+                    data.message ||
+                    "Unable to send OTP."
+                );
+            }
 
             setEmail(cleanEmail);
             setOtpSent(true);
             setMessage("OTP sent successfully to your email.");
 
         } catch (error) {
-            if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
-                setMessage(
-                    "The OTP request timed out. Check your connection before requesting another code."
-                );
-            } else if (error.code === "API_BASE_URL_MISSING") {
-                setMessage(error.message);
-            } else if (error.response) {
-                const serverMessage =
-                    error.response.data?.error ||
-                    error.response.data?.message;
-
-                setMessage(
-                    serverMessage ||
-                    "Unable to send OTP. Please try again."
-                );
-
-                if (error.response.status === 429) {
-                    const retryAfter =
-                        error.response.headers?.["retry-after"];
-                    let retryDelayMs = Number(retryAfter) * 1000;
-
-                    if (!Number.isFinite(retryDelayMs) || retryDelayMs <= 0) {
-                        const retryAt = Date.parse(retryAfter);
-                        retryDelayMs = Number.isFinite(retryAt)
-                            ? retryAt - Date.now()
-                            : 0;
-                    }
-
-                    if (!Number.isFinite(retryDelayMs) || retryDelayMs <= 0) {
-                        const waitMatch = serverMessage?.match(
-                            /\bwait\s+(\d+)\s+seconds?\b/i
-                        );
-                        retryDelayMs = waitMatch
-                            ? Number(waitMatch[1]) * 1000
-                            : 0;
-                    }
-
-                    if (retryDelayMs > 0) {
-                        setRetryBlockedUntil(Date.now() + retryDelayMs);
-                    }
-                }
-            } else {
-                setMessage(
-                    "Unable to connect to the server. Please check your connection and try again."
-                );
-            }
+            setMessage(error.message);
         } finally {
-            sendingOtpRef.current = false;
             setLoading(false);
         }
     };
@@ -118,91 +69,124 @@ function Login() {
     // VERIFY LOGIN OTP
     const handleVerifyOTP = async (e) => {
         e.preventDefault();
-        if (verifyingOtpRef.current) {
-            return;
-        }
         setMessage("");
 
-        if (!/^\d{6}$/.test(otp)) {
-            setMessage("Enter the six-digit numeric OTP sent to your email.");
+        if (!otp.trim()) {
+            setMessage("Please enter the OTP.");
             return;
         }
 
-        verifyingOtpRef.current = true;
         setLoading(true);
 
         try {
-            const { data } = await API.post("/applicants/login/otp/verify/", {
-                email: email.trim().toLowerCase(),
-                otp,
-            }, {
-                timeout: OTP_VERIFY_TIMEOUT_MS,
-            });
+            const response = await fetch(
+                `${API_BASE_URL}login/otp/verify/`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        email: email.trim().toLowerCase(),
+                        otp: otp.trim(),
+                    }),
+                }
+            );
 
-            if (!data?.token) {
-                setMessage("The login response did not include an authentication token. Please try again.");
-                return;
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error ||
+                    data.message ||
+                    "OTP verification failed."
+                );
             }
 
-            const firstName = data.user?.first_name?.trim() || "";
-            const loginEmail = (
-                data.user?.email ||
-                data.email ||
-                email
-            ).trim().toLowerCase();
+            if (!data.token) {
+                throw new Error("Authentication token was not received.");
+            }
+
+            const firstName =
+                data.user?.first_name ||
+                email.split("@")[0];
 
             sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", loginEmail);
+            sessionStorage.setItem("zaylopeEmail", email);
             sessionStorage.setItem("zaylopeUserName", firstName);
 
-            navigate("/affiliate/dashboard", { replace: true });
+            navigate("/dashboard", { replace: true });
 
         } catch (error) {
-            if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
-                setMessage("OTP verification timed out. Check your connection and try again.");
-            } else if (error.code === "API_BASE_URL_MISSING") {
-                setMessage(error.message);
-            } else if (error.response) {
-                setMessage(
-                    error.response.data?.error ||
-                    error.response.data?.message ||
-                    `OTP verification failed (HTTP ${error.response.status}).`
-                );
-            } else {
-                setMessage("Unable to reach the server. Check your connection and try again.");
-            }
+            setMessage(error.message);
         } finally {
-            verifyingOtpRef.current = false;
             setLoading(false);
         }
     };
 
     return (
         <div className="zaylope-auth-page">
+            <div className="zaylope-auth-shell">
+                {/* LEFT SHOWCASE PANEL */}
+                <aside className="auth-showcase-panel">
+                    <div className="auth-showcase-top">
+                        <Link to="/" className="zaylope-auth-logo">
+                            <span className="auth-logo-icon" aria-hidden="true">Z</span>
+                            <DepthText prefix="Zaylo" accent="Pe" className="depth-text-light" />
+                        </Link>
 
-            <Link to="/" className="zaylope-auth-logo">
-                ZAYLOPE
-            </Link>
+                        <span className="auth-badge-pill">Partner Rewards Platform</span>
 
-            <div className="zaylope-auth-card">
+                        <h1 className="auth-showcase-title">
+                            Turn every share into <span>instant rewards.</span>
+                        </h1>
 
-                <button
-                    type="button"
-                    className="login-back-btn"
-                    onClick={() => navigate("/")}
-                >
-                    ← Back to Home
-                </button>
+                        <p className="auth-showcase-copy">
+                            Access your dashboard, track live conversions, and withdraw
+                            commissions from 100+ leading brands.
+                        </p>
+                    </div>
 
-                <h2>Welcome to ZAYLOPE</h2>
+                    <div className="auth-showcase-perks">
+                        <div className="auth-perk-card">
+                            <span className="auth-perk-dot" aria-hidden="true" />
+                            <div>
+                                <strong>Passwordless Email OTP</strong>
+                                <span>Fast, secure 6-digit verification</span>
+                            </div>
+                        </div>
 
-                <p>Login to your account to continue</p>
+                        <div className="auth-perk-card">
+                            <span className="auth-perk-dot" aria-hidden="true" />
+                            <div>
+                                <strong>Real-Time Tracking</strong>
+                                <span>Monitor clicks &amp; earnings live</span>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+
+                {/* RIGHT FORM PANEL */}
+                <div className="zaylope-auth-card">
+
+                    <button
+                        type="button"
+                        className="login-back-btn"
+                        onClick={() => navigate("/")}
+                    >
+                        <span className="back-arrow" aria-hidden="true">←</span> Back to Home
+                    </button>
+
+                    <h2>Welcome back</h2>
+
+                    <p className="auth-subtitle">Sign in to your ZayloPe account to continue</p>
 
                 <form onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}>
 
-                    <label>Email Address</label>
+                    <label htmlFor="login-email">Email Address</label>
 
                     <input
+                        id="login-email"
                         type="email"
                         name="email"
                         autoComplete="email"
@@ -215,27 +199,21 @@ function Login() {
 
                     {otpSent && (
                         <>
-                            <label>Enter OTP</label>
+                            <label htmlFor="login-otp">Enter OTP</label>
 
                             <input
+                                id="login-otp"
+                                className="otp-input"
                                 type="text"
                                 name="otp"
                                 placeholder="Enter the 6-digit OTP"
                                 value={otp}
-                                onChange={(e) => {
-                                    e.currentTarget.setCustomValidity("");
-                                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
-                                }}
-                                onInvalid={(e) =>
-                                    e.currentTarget.setCustomValidity(
-                                        "Enter the six-digit numeric OTP sent to your email."
-                                    )
+                                onChange={(e) =>
+                                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
                                 }
                                 inputMode="numeric"
-                                pattern="[0-9]{6}"
                                 maxLength={6}
                                 autoComplete="one-time-code"
-                                disabled={loading}
                                 required
                             />
                         </>
@@ -244,10 +222,10 @@ function Login() {
                     <button
                         type="submit"
                         className="continue-btn"
-                        disabled={loading || retryBlockedUntil > 0}
+                        disabled={loading}
                     >
                         {loading
-                            ? otpSent ? "Please wait..." : "Sending OTP..."
+                            ? "Please wait..."
                             : otpSent
                                 ? "Verify OTP"
                                 : "Send OTP"}
@@ -269,6 +247,32 @@ function Login() {
 
                 </form>
 
+                <div className="login-or-divider">
+                    <span></span>
+                    <p>OR</p>
+                    <span></span>
+                </div>
+
+                <div className="google-login-wrapper">
+                    <GoogleLogin
+                        onSuccess={() =>
+                            setMessage(
+                                "Google login is not connected to the backend yet. Please use Email OTP."
+                            )
+                        }
+                        onError={() =>
+                            setMessage("Google login was unsuccessful.")
+                        }
+                        useOneTap={false}
+                        auto_select={false}
+                        text="continue_with"
+                        shape="pill"
+                        size="large"
+                        theme="outline"
+                        width="100%"
+                    />
+                </div>
+
                 {message && (
                     <p
                         className="login-message"
@@ -282,14 +286,18 @@ function Login() {
                 <div className="auth-footer">
                     By continuing, you agree to ZAYLOPE's
                     <br />
-                    Terms of Service and{" "}
+                    <a href="#terms">Terms of Service</a> and{" "}
                     <Link to="/privacy-policy">Privacy Policy</Link>.
                 </div>
 
-                <p>
-                    New to ZAYLOPE? <Link to="/register">Register</Link>
-                </p>
+                    <p className="auth-switch">
+                        <span>Want to start earning?</span>{" "}
+                        <Link to="/register" className="auth-switch-link">
+                            Register Now <span className="switch-arrow" aria-hidden="true">→</span>
+                        </Link>
+                    </p>
 
+                </div>
             </div>
         </div>
     );

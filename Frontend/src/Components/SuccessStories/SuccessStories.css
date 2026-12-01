@@ -4,8 +4,8 @@
   max-width: 1600px;
   margin: 25px auto;
   padding: 110px 0 100px;
-  background: var(--zp-warm, #f5f8f2);
-  font-family: var(--zp-font-body, Inter, Arial, sans-serif);
+  background: #00b99a;
+  font-family: Arial, sans-serif;
   overflow: hidden;
 }
 
@@ -132,7 +132,7 @@
   border: none;
   border-radius: 50%;
   background: #ffffff;
-  color: var(--zp-emerald, #008f63);
+  color: #00b99a;
   font-size: 35px;
   font-weight: bold;
   cursor: pointer;
@@ -145,7 +145,7 @@
 }
 
 .success-arrow:hover {
-  background: var(--zp-mint, #dceedd);
+  background: #e5fff8;
   transform: translateY(-50%) scale(1.08);
 }
 

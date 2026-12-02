@@ -10,7 +10,7 @@ import SectionHeader from '../components/AffiliateSectionHeader';
 import AffiliateLinksPage from '../affiliate-links/AffiliateLinksPage';
 import SocialDraftPage from '../affiliate-links/SocialDraftPage';
 import DashboardHomePage from '../dashboard-home/DashboardHomePage';
-import EarningsHistoryPage from '../MyEarnings/MyEarnings';
+import EarningsHistoryPage from '../earnings/EarningsHistoryPage';
 import NotificationsPage from '../notifications/NotificationsPage';
 import ProductCatalogPage from '../product-catalog/ProductCatalogPage';
 import ProfileSummaryPage from '../profile/ProfileSummaryPage';

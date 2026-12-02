@@ -1,7 +1,9 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
 import SlideCommit from "../../Components/SlideCommit/SlideCommit";
+import rewardsBoxImg from "../../assets/zaylope-rewards-box.jpg";
 import "./Register.css";
 import API from "../../Services/api";
 
@@ -408,6 +410,15 @@ export default function Register() {
                         </div>
                     </div>
 
+                    {/* ZAYLOPE REWARDS BOX IMAGE */}
+                    <div className="zaylope-festival-box">
+                        <img
+                            src={rewardsBoxImg}
+                            alt="ZayloPe Partner Rewards Box"
+                            className="festival-box-image"
+                        />
+                    </div>
+
                     <ul className="register-perks-list">
                         <li>
                             <span className="perk-check" aria-hidden="true">✓</span>
@@ -510,9 +521,14 @@ export default function Register() {
                                         onClick={() => handleVerificationSelection("mobile")}
                                         disabled={loading || (!!applicantId && verificationType !== "mobile")}
                                     >
-                                        {loading && verificationType === "mobile"
-                                            ? "Sending..."
-                                            : "Mobile OTP"}
+                                        {loading && verificationType === "mobile" ? (
+                                            <span className="z-btn-loading">
+                                                <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                                                Sending...
+                                            </span>
+                                        ) : (
+                                            "Mobile OTP"
+                                        )}
                                     </button>
 
                                     <button
@@ -521,9 +537,14 @@ export default function Register() {
                                         onClick={() => handleVerificationSelection("email")}
                                         disabled={loading || (!!applicantId && verificationType !== "email")}
                                     >
-                                        {loading && verificationType === "email"
-                                            ? "Sending..."
-                                            : "Email OTP"}
+                                        {loading && verificationType === "email" ? (
+                                            <span className="z-btn-loading">
+                                                <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                                                Sending...
+                                            </span>
+                                        ) : (
+                                            "Email OTP"
+                                        )}
                                     </button>
                                 </div>
                             </div>
@@ -564,7 +585,14 @@ export default function Register() {
                                         onClick={handleVerifyOTP}
                                         disabled={loading || otp.length !== 6}
                                     >
-                                        {loading ? "Verifying..." : "Verify OTP"}
+                                        {loading ? (
+                                            <span className="z-btn-loading">
+                                                <span className="z-inline-spinner" aria-hidden="true" />
+                                                Verifying...
+                                            </span>
+                                        ) : (
+                                            "Verify OTP"
+                                        )}
                                     </button>
                                 </>
                             ) : (
@@ -658,6 +686,34 @@ export default function Register() {
                     </div>
 
                 </form>
+
+                    <div className="register-or-divider">
+                        <span></span>
+                        <p>OR</p>
+                        <span></span>
+                    </div>
+
+                    <div className="register-google-wrapper">
+                        <GoogleLogin
+                            onSuccess={() => {
+                                setSuccess("");
+                                setError(
+                                    "Google registration is not connected to the backend yet. Please complete the form above."
+                                );
+                            }}
+                            onError={() => {
+                                setSuccess("");
+                                setError("Google sign-in was unsuccessful.");
+                            }}
+                            useOneTap={false}
+                            auto_select={false}
+                            text="continue_with"
+                            shape="pill"
+                            size="large"
+                            theme="outline"
+                            width="100%"
+                        />
+                    </div>
 
                     <p className="register-login-switch">
                         <span>Already have an account?</span>{" "}

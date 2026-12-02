@@ -73,7 +73,14 @@ function MyEarnings() {
                     onClick={fetchCouponCoins}
                     disabled={loading}
                 >
-                    {loading ? "Refreshing..." : "Refresh"}
+                    {loading ? (
+                        <span className="z-btn-loading">
+                            <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                            Refreshing...
+                        </span>
+                    ) : (
+                        "Refresh"
+                    )}
                 </button>
             </div>
 
@@ -97,9 +104,14 @@ function MyEarnings() {
                         <p>Coupon Coin Balance</p>
 
                         <h3>
-                            {loading
-                                ? "Loading..."
-                                : formatAmount(wallet.balance)}
+                            {loading ? (
+                                <span
+                                    className="z-earnings-skeleton-value"
+                                    aria-label="Loading balance"
+                                />
+                            ) : (
+                                formatAmount(wallet.balance)
+                            )}
                         </h3>
 
                         <span>Available for shopping in ZayloPe Store</span>
@@ -113,24 +125,57 @@ function MyEarnings() {
                 <h3>Earnings Overview</h3>
 
                 <div className="z-earnings-overview">
-                    <div>
-                        <span>Total Earnings</span>
-                        <strong>₹0.00</strong>
+                    <div className="z-overview-card">
+                        <div className="z-overview-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M3 17l6-6 4 4 8-8" />
+                                <path d="M17 7h4v4" />
+                            </svg>
+                        </div>
+                        <div className="z-overview-meta">
+                            <span>Total Earnings</span>
+                            <strong>₹0.00</strong>
+                        </div>
                     </div>
 
-                    <div>
-                        <span>Available Balance</span>
-                        <strong>₹0.00</strong>
+                    <div className="z-overview-card">
+                        <div className="z-overview-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <rect x="2" y="6" width="20" height="12" rx="2" />
+                                <circle cx="12" cy="12" r="2.5" />
+                            </svg>
+                        </div>
+                        <div className="z-overview-meta">
+                            <span>Available Balance</span>
+                            <strong>₹0.00</strong>
+                        </div>
                     </div>
 
-                    <div>
-                        <span>Pending Earnings</span>
-                        <strong>₹0.00</strong>
+                    <div className="z-overview-card">
+                        <div className="z-overview-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="M12 7v5l3 2" />
+                            </svg>
+                        </div>
+                        <div className="z-overview-meta">
+                            <span>Pending Earnings</span>
+                            <strong>₹0.00</strong>
+                        </div>
                     </div>
 
-                    <div>
-                        <span>Withdrawn</span>
-                        <strong>₹0.00</strong>
+                    <div className="z-overview-card">
+                        <div className="z-overview-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M12 19V5" />
+                                <path d="M6 11l6-6 6 6" />
+                                <path d="M4 21h16" />
+                            </svg>
+                        </div>
+                        <div className="z-overview-meta">
+                            <span>Withdrawn</span>
+                            <strong>₹0.00</strong>
+                        </div>
                     </div>
                 </div>
 
@@ -152,8 +197,16 @@ function MyEarnings() {
                 </div>
 
                 {loading ? (
-                    <div className="z-earnings-message">
-                        Loading transaction history...
+                    <div className="z-earnings-loading" role="status" aria-live="polite">
+                        <div className="z-earnings-loader-row">
+                            <span className="z-earnings-spinner" aria-hidden="true" />
+                            <span>Loading transaction history...</span>
+                        </div>
+                        <div className="z-earnings-skeleton-list" aria-hidden="true">
+                            <div className="z-earnings-skeleton-row" />
+                            <div className="z-earnings-skeleton-row" />
+                            <div className="z-earnings-skeleton-row" />
+                        </div>
                     </div>
                 ) : error ? (
                     <div className="z-earnings-error">

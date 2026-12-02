@@ -88,6 +88,9 @@ const GLOBAL_REVEAL_SELECTOR = [
 
 function SaaSMotionShell({ children }) {
     const location = useLocation();
+    const shellKey = location.pathname === "/dashboard" || location.pathname.startsWith("/dashboard/")
+        ? "/dashboard"
+        : location.pathname;
 
     useEffect(() => {
         const targets = Array.from(
@@ -130,7 +133,7 @@ function SaaSMotionShell({ children }) {
     }, [location.pathname]);
 
     return (
-        <div key={location.pathname} className="saas-page-enter">
+        <div key={shellKey} className="saas-page-enter">
             {children}
         </div>
     );

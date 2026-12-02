@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import AffiliateHeader from '../navigation/AffiliateHeader';
 import AffiliateSidebar from '../navigation/AffiliateSidebar';
 import AffiliateFooter from '../navigation/AffiliateFooter';
@@ -15,6 +15,7 @@ import { clearAuthSession, getAuthToken } from '../DashboardCompat';
 
 export default function AffiliateDashboardLayout() {
   const navigate = useNavigate(); const location = useLocation();
+  const navigationType = useNavigationType();
   const [auth] = useState(() => {
     if (!environment.demoDashboardEnabled || !getAuthToken(sessionStorage)) return null;
     return {
@@ -25,7 +26,59 @@ export default function AffiliateDashboardLayout() {
   const [hasToken] = useState(() => Boolean(getAuthToken(sessionStorage)));
   const [menu, setMenu] = useState(false); const [panel, setPanel] = useState(''); const [search, setSearch] = useState('');
   const [notifications, setNotifications] = useState([]); const [toast, setToast] = useState('');
-  const [onboard, setOnboard] = useState(null); const header = useRef(null); const sidebar = useRef(null); const main = useRef(null); const panelButton = useRef(null);
+  const [onboard, setOnboard] = useState(null); const header = useRef(null); const sidebar = useRef(null); const main = useRef(null); const dashboardScroll = useRef(null); const panelButton = useRef(null);
+  const scrollPositions = useRef(new Map());
+  const previousRoute = useRef(null);
+  const capturedRoute = useRef(null);
+  const captureScrollPosition = event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[href]');
+    if (!link || (link.target && link.target !== '_self')) return;
+    const destination = new URL(link.href, window.location.href);
+    if (destination.origin !== window.location.origin || destination.pathname === location.pathname) return;
+    const container = dashboardScroll.current;
+    scrollPositions.current.set(location.key, window.matchMedia('(max-width: 600px)').matches ? container?.scrollTop ?? 0 : window.scrollY);
+    capturedRoute.current = location.key;
+  };
+  useLayoutEffect(() => {
+    const container = dashboardScroll.current;
+    const positions = scrollPositions.current;
+    const usesContainer = window.matchMedia('(max-width: 600px)').matches;
+    const scrollOwner = usesContainer ? container : window;
+    const previous = previousRoute.current;
+    let restorationObserver;
+    const restorationEvents = new AbortController();
+    if (previous && previous.pathname !== location.pathname && !location.hash) {
+      const saved = navigationType === 'POP' ? positions.get(location.key) : null;
+      scrollOwner?.scrollTo({ top: saved ?? 0, left: 0, behavior: 'instant' });
+      if (saved > 0 && 'ResizeObserver' in window) {
+        const currentPosition = () => usesContainer ? container?.scrollTop ?? 0 : window.scrollY;
+        const stopRestoring = () => {
+          restorationObserver?.disconnect();
+          restorationEvents.abort();
+        };
+        if (currentPosition() < saved) {
+          restorationObserver = new ResizeObserver(() => {
+            scrollOwner?.scrollTo({ top: saved, left: 0, behavior: 'instant' });
+            if (currentPosition() >= saved) stopRestoring();
+          });
+          if (main.current) restorationObserver.observe(main.current);
+          for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+            window.addEventListener(type, stopRestoring, { signal: restorationEvents.signal, passive: true });
+          }
+        }
+      }
+    }
+    previousRoute.current = { key: location.key, pathname: location.pathname };
+    capturedRoute.current = null;
+    return () => {
+      restorationObserver?.disconnect();
+      restorationEvents.abort();
+      if (capturedRoute.current !== location.key) {
+        positions.set(location.key, usesContainer ? container?.scrollTop ?? 0 : window.scrollY);
+      }
+    };
+  }, [location.key, location.pathname, location.hash, navigationType]);
   const error = hasToken && !environment.demoDashboardEnabled
     ? 'Dashboard access is unavailable until the backend provides authenticated profile and membership APIs.'
     : '';
@@ -49,7 +102,7 @@ export default function AffiliateDashboardLayout() {
     navigate(ROUTES.login,{replace:true});
   };
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
-  const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus());};
+  const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};
   if (!auth) return <div className="af-gate"><BrandLogo/><h1>{error ? 'Dashboard unavailable' : 'Opening your affiliate space…'}</h1><p role="status">{error || 'Checking your sign-in…'}</p><Link to={ROUTES.login}>Back to login</Link></div>;
   const name = auth.name || 'Member'; const email = auth.email; const unread = notifications.filter(n => !n.read).length;
   const nav = <AffiliateSidebar name={name} onNavigate={go}/>;
@@ -71,13 +124,13 @@ export default function AffiliateDashboardLayout() {
     },
   };
   return (
-    <div className="af-app">
+    <div className="af-app" onClickCapture={captureScrollPosition}>
       <a className="af-skip" href="#affiliate-main">Skip to content</a>
       <AffiliateHeader
         headerRef={header}
         {...{ name, email, membershipStatus: null, menu, setMenu, search, setSearch, panel, setPanel, navigate, go, togglePanel, unread, notifications, setNotifications, logout }}
       />
-      <div className="af-dashboard-scroll">
+      <div className="af-dashboard-scroll" ref={dashboardScroll}>
         <div className="af-dashboard-body">
           <aside
             className="af-sidebar"
@@ -108,12 +161,6 @@ export default function AffiliateDashboardLayout() {
           )}
           <main id="affiliate-main" className="af-main" tabIndex={-1} ref={main}>
             <div className="af-page-content">
-              {environment.mockCatalogEnabled && (
-                <p className="af-demo-note" role="status">
-                  <span className="af-status-dot" aria-hidden="true" />
-                  Sample catalog content enabled. Account, membership and earnings data remain live.
-                </p>
-              )}
               <Outlet key={location.pathname} context={outletContext} />
             </div>
           </main>

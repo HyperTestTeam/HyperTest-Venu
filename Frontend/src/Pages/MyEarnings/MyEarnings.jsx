@@ -325,14 +325,7 @@ function MyEarnings() {
             <section className="z-earnings-section">
                 <h3>Earnings Overview</h3>
 
-                <div className="z-earnings-overview">
-
-                    <div>
-                        <span>Total Earnings</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.total_earnings
-                            )}
+               <div className="z-earnings-overview">
                     <div className="z-overview-card">
                         <div className="z-overview-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -342,18 +335,12 @@ function MyEarnings() {
                         </div>
                         <div className="z-overview-meta">
                             <span>Total Earnings</span>
-                             <strong>
+                            <strong>
                             ₹{formatAmount(earnings.total_earnings)}
                         </strong>
                         </div>
                     </div>
 
-                    <div>
-                        <span>Available Balance</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.available_balance
-                            )}
                     <div className="z-overview-card">
                         <div className="z-overview-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -364,17 +351,12 @@ function MyEarnings() {
                         <div className="z-overview-meta">
                             <span>Available Balance</span>
                             <strong>
-                            ₹{formatAmount(earnings.available_balance)}
-                        </strong>
+                            ₹{formatAmount(
+                                earnings.available_balance
+                            )}</strong>
                         </div>
                     </div>
 
-                    <div>
-                        <span>Pending Withdrawal</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.pending_withdrawal
-                            )}
                     <div className="z-overview-card">
                         <div className="z-overview-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -384,18 +366,11 @@ function MyEarnings() {
                         </div>
                         <div className="z-overview-meta">
                             <span>Pending Earnings</span>
-                            <strong>
-                            ₹{formatAmount(earnings.pending_withdrawal)}
-                        </strong>
+                           <strong>
+                            ₹{formatAmount(earnings.pending_withdrawal)}</strong>
                         </div>
                     </div>
 
-                    <div>
-                        <span>Withdrawn</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.withdrawn_balance
-                            )}
                     <div className="z-overview-card">
                         <div className="z-overview-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -411,6 +386,7 @@ function MyEarnings() {
                         </strong>
                         </div>
                     </div>
+            
 
                 </div>
 

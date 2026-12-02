@@ -11,6 +11,7 @@ import Navbar from "./Components/Navbar/Navbar";
 import Home from "./Pages/Home/Home";
 import HomeSections from "./Pages/Home/HomeSections";
 import About from "./Pages/About/About";
+import Dashboard from "./Pages/Dashboard/Dashboard";
 import MembershipPage from "./Pages/Membership/MembershipPage";
 import Login from "./Pages/Login/Login";
 import AffiliateDashboardLayout from "./Pages/Dashboard/layouts/AffiliateDashboardLayout";

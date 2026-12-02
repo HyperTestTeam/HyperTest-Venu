@@ -10,8 +10,7 @@ import SectionHeader from '../components/AffiliateSectionHeader';
 import AffiliateLinksPage from '../affiliate-links/AffiliateLinksPage';
 import SocialDraftPage from '../affiliate-links/SocialDraftPage';
 import DashboardHomePage from '../dashboard-home/DashboardHomePage';
-import EarningsHistoryPage from '../../MyEarnings/MyEarnings';
-//import EarningsHistoryPage from '../earnings/EarningsHistoryPage';
+import EarningsHistoryPage from '../MyEarnings/MyEarnings';
 import NotificationsPage from '../notifications/NotificationsPage';
 import ProductCatalogPage from '../product-catalog/ProductCatalogPage';
 import ProfileSummaryPage from '../profile/ProfileSummaryPage';
@@ -21,9 +20,7 @@ import SupportPage from '../support/SupportPage';
 import TutorialsPage from '../tutorials/TutorialsPage';
 import { campaigns, campaignStatus, money } from '../mocks/productCatalogMockData';
 import { demoLink, loadCatalog, validateStoreUrl } from '../services/productCatalogService';
-import { affiliatePath } from '../DashboardCompat';
-
-const liveServicePages = new Set(['account', 'earnings', 'support']);
+import { affiliatePath, environment } from '../DashboardCompat';
 
 function Section({ title, to, children, className = '' }) {
   return (
@@ -37,13 +34,16 @@ function Section({ title, to, children, className = '' }) {
 export default function AffiliateDashboardPage() {
   const context = useOutletContext();
   const { copyText, notify, notifications, setNotifications, name, membership, demoMode = false } = context;
+  const mockCatalogEnabled = Boolean(context.mockContentEnabled ?? environment.mockCatalogEnabled);
+  const catalogMode = demoMode || mockCatalogEnabled;
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const routeSegment = location.pathname.split('/')[2] || '';
   const page = routeSegment === 'dashboard' ? '' : routeSegment;
   const [catalog, setCatalog] = useState([]);
-  const [loading, setLoading] = useState(demoMode);
+  const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [sharing, setSharing] = useState(null);
   const [preview, setPreview] = useState(null);
   const [lesson, setLesson] = useState(null);
@@ -56,26 +56,28 @@ export default function AffiliateDashboardPage() {
   const [campaignFilter, setCampaignFilter] = useState('All');
 
   useEffect(() => {
-    if (!demoMode) return undefined;
     let active = true;
-    loadCatalog({ demoMode })
+    setLoading(Boolean(catalogMode));
+    loadCatalog({ demoMode, mockMode: mockCatalogEnabled })
       .then(data => {
         if (active) {
           setCatalog(data);
           setLoading(false);
+          setCatalogUnavailable(!catalogMode && data.length === 0);
         }
       })
       .catch(() => {
         if (active) {
           setLoadError('The catalog could not be loaded. Please refresh to retry.');
           setLoading(false);
+          setCatalogUnavailable(!catalogMode);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [demoMode]);
+  }, [demoMode, catalogMode, mockCatalogEnabled]);
 
   const selectedProduct = catalog.find(product => product.id === params.get('product'));
   const share = async product => {
@@ -103,11 +105,15 @@ export default function AffiliateDashboardPage() {
   );
   const productSection = (title, products, to = 'store', className = '') => (
     <Section title={title} to={to} className={className}>
-      <ProductCarousel
-        title={title}
-        products={products}
-        renderCard={product => card(product, to === 'most-shared')}
-      />
+      {products.length ? (
+        <ProductCarousel
+          title={title}
+          products={products}
+          renderCard={product => card(product, to === 'most-shared')}
+        />
+      ) : !catalogMode ? (
+        <p className="af-empty" role="status">This catalogue service is not connected yet.</p>
+      ) : null}
     </Section>
   );
   const category = params.get('category') || 'All';
@@ -153,19 +159,14 @@ export default function AffiliateDashboardPage() {
   };
 
   let content;
-  if (!demoMode && (!page || !liveServicePages.has(page))) {
-    content = (
-      <section className="af-empty" role="status">
-        <h1>This Dashboard section is unavailable.</h1>
-        <p>It needs a connected service. Sample content is only available in the development preview.</p>
-      </section>
-    );
-  } else if (!page) {
+  if (!page) {
     content = (
       <DashboardHomePage
         catalog={catalog}
         modalBlocked={context.modalBlocked}
         productSection={productSection}
+        mockContentEnabled={catalogMode}
+        catalogUnavailable={catalogUnavailable}
       />
     );
   } else if (['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate'].includes(page)) {

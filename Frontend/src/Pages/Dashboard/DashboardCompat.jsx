@@ -1,8 +1,5 @@
 import { Link } from 'react-router-dom';
 import API from '../../Services/api';
-const vercelEnvironment = import.meta.env.VITE_VERCEL_ENV;
-const localDevelopment = import.meta.env.DEV && !vercelEnvironment;
-const previewDeployment = vercelEnvironment === 'preview';
 export const ROUTES={home:'/',about:'/about',howItWorks:'/how-it-works',membership:'/membership',register:'/register',login:'/login',privacyPolicy:'/privacy-policy'};
 export const affiliatePath=(segment='')=>{
   const isPreview=import.meta.env.DEV&&typeof window!=='undefined'&&window.location.pathname.startsWith('/dashboard-preview');
@@ -12,9 +9,8 @@ export const affiliatePath=(segment='')=>{
 export const environment={
   demoDashboardEnabled:true,
   footerEarningsDisclaimerApproved:false,
-  // Mock catalogue is opt-in and allowed only for local development or Vercel Preview.
-  mockCatalogEnabled: import.meta.env.VITE_ENABLE_MOCK_CATALOG === 'true'
-    && (localDevelopment || previewDeployment),
+  // Sample catalog content is opt-in for any deployment.
+  mockCatalogEnabled: import.meta.env.VITE_ENABLE_MOCK_CATALOG === 'true',
   zayloStoreDomains: import.meta.env.VITE_ZAYLO_STORE_DOMAINS || '',
 };
 export const getAuthToken=session=>session.getItem('zaylopeToken');

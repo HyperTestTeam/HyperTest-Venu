@@ -82,6 +82,44 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:d
     transform: translateY(0) scale(0.975);
 }
 
+/* =====================================
+   SHARED INLINE LOADING SPINNER
+===================================== */
+
+@keyframes zInlineSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.z-btn-loading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.z-inline-spinner {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    animation: zInlineSpin 0.7s linear infinite;
+}
+
+.z-inline-spinner-dark {
+    border-color: rgba(0, 138, 92, 0.25);
+    border-top-color: #008a5c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .z-inline-spinner {
+        animation: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):hover::before,
     .hero-btn:hover::before {

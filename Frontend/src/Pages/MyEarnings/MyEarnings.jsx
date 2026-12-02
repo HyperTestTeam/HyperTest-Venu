@@ -273,7 +273,9 @@ function MyEarnings() {
                         </div>
                         <div className="z-overview-meta">
                             <span>Total Earnings</span>
-                            <strong>₹0.00</strong>
+                             <strong>
+                            ₹{formatAmount(earnings.total_earnings)}
+                        </strong>
                         </div>
                     </div>
 
@@ -286,7 +288,9 @@ function MyEarnings() {
                         </div>
                         <div className="z-overview-meta">
                             <span>Available Balance</span>
-                            <strong>₹0.00</strong>
+                            <strong>
+                            ₹{formatAmount(earnings.available_balance)}
+                        </strong>
                         </div>
                     </div>
 
@@ -299,7 +303,9 @@ function MyEarnings() {
                         </div>
                         <div className="z-overview-meta">
                             <span>Pending Earnings</span>
-                            <strong>₹0.00</strong>
+                            <strong>
+                            ₹{formatAmount(earnings.pending_withdrawal)}
+                        </strong>
                         </div>
                     </div>
 
@@ -313,7 +319,9 @@ function MyEarnings() {
                         </div>
                         <div className="z-overview-meta">
                             <span>Withdrawn</span>
-                            <strong>₹0.00</strong>
+                             <strong>
+                            ₹{formatAmount(earnings.withdrawn_balance)}
+                        </strong>
                         </div>
                     </div>
                 </div>

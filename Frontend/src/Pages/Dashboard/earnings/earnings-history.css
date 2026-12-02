@@ -1,0 +1,86 @@
+.af-sample-label {
+  display: block;
+  margin-top: 6px;
+  color: #64736c;
+  font-size: 12px;
+}
+
+.af-coupon-coins {
+  margin-top: 18px;
+}
+
+.af-coupon-coins-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.af-coupon-coins-heading h2 {
+  margin: 0;
+  color: #14282a;
+  font-size: 20px;
+}
+
+.af-coupon-coins-heading p {
+  margin: 6px 0;
+  color: #64736c;
+}
+
+.af-coupon-coins-heading button {
+  flex: 0 0 auto;
+  padding: 8px 13px;
+  border: 1px solid var(--af-green, #007c59);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--af-green, #007c59);
+  cursor: pointer;
+}
+
+.af-coupon-coins-heading button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.af-coupon-balance {
+  margin: 14px 0 20px;
+  color: var(--af-green, #007c59);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.af-coupon-coins h3 {
+  margin: 12px 0;
+  color: #14282a;
+  font-size: 16px;
+}
+
+.af-coupon-error {
+  color: #a43131;
+}
+
+.af-coin-description {
+  display: block;
+  margin-top: 4px;
+  color: #64736c;
+}
+
+.af-coin-credit {
+  color: #16704d;
+  font-weight: 700;
+}
+
+.af-coin-debit {
+  color: #a43131;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .af-coupon-coins-heading h2 {
+    font-size: 18px;
+  }
+
+  .af-coupon-balance {
+    font-size: 22px;
+  }
+}

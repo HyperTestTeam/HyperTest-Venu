@@ -1,0 +1,51 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
+/* Values supplied by the reference public layout, kept local to this page. */
+.how-page {
+  --zp-forest: #083d31;
+  --zp-emerald: #008f63;
+  --zp-lime: #d4f578;
+  --zp-warm: #f5f8f2;
+  --zp-ink: #142820;
+  --zp-border: #dce7df;
+  --zp-surface: #fff;
+  --zp-mint: #dceedd;
+  --zp-accent-text: #006644;
+  --zp-text-secondary: #273e33;
+  --zp-muted: #385346;
+  --zp-on-dark-muted: #dbeef0;
+  --zp-control-border: #8aa99a;
+  --zp-control-radius: 9px;
+  --zp-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --zp-font-heading: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --zp-space-gutter: clamp(18px, 3.4vw, 48px);
+  --zp-ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+.how-page .public-container { margin-inline: auto; }
+
+/* Button styles used by the reference How page, originally supplied by Home.css. */
+.how-page .zp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 12px 22px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: 600 14px/1.5 'Inter', Arial, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform .25s var(--zp-ease), box-shadow .25s;
+}
+.how-page .zp-button svg { width: 18px; height: 18px; transition: transform .25s; }
+.how-page .zp-primary { color: white; background: var(--zp-forest); box-shadow: 0 5px 12px #083d3112; }
+.how-page .zp-secondary { color: var(--zp-forest); background: transparent; border-color: #b9cdbf; }
+.how-page .zp-lime { background: var(--zp-lime); color: var(--zp-forest); }
+.how-page .zp-button:hover svg { transform: translateX(3px); }
+.how-page .zp-button:active { transform: scale(.97); }
+.how-page :is(a, button):focus-visible { outline: 3px solid var(--zp-accent-text); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .how-page .zp-button svg { transition: none; }
+}

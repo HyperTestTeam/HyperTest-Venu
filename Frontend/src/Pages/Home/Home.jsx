@@ -1,14 +1,38 @@
 
+import { useRef } from "react";
 import "./Home.css";
 import heroArt from "../../assets/zaylope-hero-art.png";
 import { useNavigate } from "react-router-dom";
 
 const Home = () => {
     const navigate = useNavigate();
+    const heroRef = useRef(null);
+
+    const handleHeroPointerMove = (e) => {
+        const el = heroRef.current;
+        if (!el || window.innerWidth <= 600) return;
+        const rect = el.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width - 0.5) * 16;
+        const y = ((e.clientY - rect.top) / rect.height - 0.5) * 12;
+        el.style.setProperty("--hero-px", `${x.toFixed(1)}px`);
+        el.style.setProperty("--hero-py", `${y.toFixed(1)}px`);
+    };
+
+    const handleHeroPointerLeave = () => {
+        const el = heroRef.current;
+        if (!el) return;
+        el.style.setProperty("--hero-px", "0px");
+        el.style.setProperty("--hero-py", "0px");
+    };
 
     return (
         <div className="home">
-            <section className="hero">
+            <section
+                className="hero"
+                ref={heroRef}
+                onPointerMove={handleHeroPointerMove}
+                onPointerLeave={handleHeroPointerLeave}
+            >
 
                 {/* HERO BACKGROUND IMAGE */}
                 <img

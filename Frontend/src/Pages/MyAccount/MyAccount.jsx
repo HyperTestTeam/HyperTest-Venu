@@ -213,10 +213,17 @@ export default function MyAccount() {
     // PROFILE INPUT HANDLER
     const handleChange = (e) => {
         const { name, value } = e.target;
+        let sanitizedValue = value;
+
+        if (name === "name" || name === "panName") {
+            sanitizedValue = value.replace(/[^a-zA-Z\s.]/g, "");
+        } else if (name === "phone") {
+            sanitizedValue = value.replace(/\D/g, "").slice(0, 10);
+        }
 
         setProfile((prev) => ({
             ...prev,
-            [name]: value
+            [name]: sanitizedValue
         }));
     };
 
@@ -271,23 +278,89 @@ export default function MyAccount() {
         setMessage("");
         setError("");
 
+        const cleanName = profile.name.trim();
+        const cleanPhone = profile.phone.trim();
+        const cleanWhatsapp = profile.whatsapp.trim();
+        const cleanPanName = profile.panName.trim();
+        const cleanPan = profile.pan.trim().toUpperCase();
+
+        if (!/^[a-zA-Z\s.]{2,}$/.test(cleanName)) {
+            setError("Please enter a valid full name (at least 2 letters).");
+            setSaving(false);
+            return;
+        }
+
+        if (cleanPhone && !/^\d{10}$/.test(cleanPhone)) {
+            setError("Please enter a valid 10-digit phone number.");
+            setSaving(false);
+            return;
+        }
+
+        if (profile.dob) {
+            const dobDate = new Date(profile.dob);
+            const today = new Date();
+            if (Number.isNaN(dobDate.getTime()) || dobDate > today) {
+                setError("Date of birth cannot be in the future.");
+                setSaving(false);
+                return;
+            }
+            const ageDiff = today.getFullYear() - dobDate.getFullYear();
+            const monthDiff = today.getMonth() - dobDate.getMonth();
+            const exactAge =
+                monthDiff < 0 || (monthDiff === 0 && today.getDate() < dobDate.getDate())
+                    ? ageDiff - 1
+                    : ageDiff;
+            if (exactAge < 18) {
+                setError("You must be at least 18 years old.");
+                setSaving(false);
+                return;
+            }
+        }
+
+        if (!["Male", "Female"].includes(profile.gender)) {
+            setError("Please select a valid gender.");
+            setSaving(false);
+            return;
+        }
+
+        if (
+            cleanWhatsapp &&
+            !/^https:\/\/(wa\.me\/\d{10,15}|(api|chat)\.whatsapp\.com\/.+)$/.test(cleanWhatsapp)
+        ) {
+            setError("Enter a valid WhatsApp link (e.g. https://wa.me/91XXXXXXXXXX).");
+            setSaving(false);
+            return;
+        }
+
+        if (!/^[a-zA-Z\s.]{2,}$/.test(cleanPanName)) {
+            setError("Please enter a valid Name as per PAN.");
+            setSaving(false);
+            return;
+        }
+
         const panPattern = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
-        if (profile.pan && !panPattern.test(profile.pan)) {
+        if (!panPattern.test(cleanPan)) {
             setError("Enter a valid 10-character PAN number (ABCDE1234F).");
+            setSaving(false);
+            return;
+        }
+
+        if (!["Yes", "No"].includes(profile.gst)) {
+            setError("Please select whether GST is applicable.");
             setSaving(false);
             return;
         }
 
         try {
             const payload = {
-                full_name: profile.name.trim(),
-                mobile_number: profile.phone.trim(),
+                full_name: cleanName,
+                mobile_number: cleanPhone,
                 date_of_birth: profile.dob || null,
                 gender: profile.gender,
-                whatsapp_link: profile.whatsapp.trim(),
-                pan_name: profile.panName.trim(),
-                pan_number: profile.pan.trim().toUpperCase(),
+                whatsapp_link: cleanWhatsapp,
+                pan_name: cleanPanName,
+                pan_number: cleanPan,
                 gst_applicable: profile.gst === "Yes"
             };
 
@@ -447,28 +520,61 @@ export default function MyAccount() {
     return (
         <div className="my-account-page">
 
-            {/* ACCOUNT TABS */}
-            <div className="account-tabs">
-                {tabs.map((tab) => (
-                    <button
-                        key={tab}
-                        type="button"
-                        className={activeTab === tab ? "active" : ""}
-                        onClick={() => {
-                            setActiveTab(tab);
-                            setMessage("");
-                            setError("");
-                        }}
-                    >
-                        {tab}
-                    </button>
-                ))}
+            {/* ACCOUNT STEP TABS */}
+            <div className="account-tabs" role="tablist" aria-label="Account setup steps">
+                {tabs.map((tab, index) => {
+                    const activeIndex = tabs.indexOf(activeTab);
+                    const isActive = activeTab === tab;
+                    const isCompleted = index < activeIndex;
+
+                    return (
+                        <button
+                            key={tab}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            className={[
+                                isActive ? "active" : "",
+                                isCompleted ? "completed-step" : "",
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
+                            onClick={() => {
+                                setActiveTab(tab);
+                                setMessage("");
+                                setError("");
+                            }}
+                        >
+                            <span className="account-step-num" aria-hidden="true">
+                                {isCompleted ? "✓" : index + 1}
+                            </span>
+                            <span className="account-step-label">{tab}</span>
+                        </button>
+                    );
+                })}
             </div>
 
-            {/* LOADING */}
+            {/* LOADING ANIMATION */}
             {loading && (
-                <div className="account-loading">
-                    Loading account details...
+                <div className="account-loading" role="status" aria-live="polite">
+                    <div className="account-loader-header">
+                        <div className="account-spinner" aria-hidden="true">
+                            <span />
+                        </div>
+                        <div>
+                            <strong>Loading account details</strong>
+                            <p>Fetching your ZayloPe profile securely...</p>
+                        </div>
+                    </div>
+
+                    <div className="account-skeleton-card" aria-hidden="true">
+                        <div className="skeleton-avatar" />
+                        <div className="skeleton-line skeleton-short" />
+                        <div className="skeleton-line" />
+                        <div className="skeleton-line skeleton-short" />
+                        <div className="skeleton-line" />
+                        <div className="skeleton-line skeleton-btn" />
+                    </div>
                 </div>
             )}
 

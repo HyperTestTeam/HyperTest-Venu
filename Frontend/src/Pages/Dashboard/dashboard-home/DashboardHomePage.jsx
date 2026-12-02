@@ -1,0 +1,34 @@
+import CampaignCalendar from '../promotions/components/CampaignCalendar';
+import DealAlert from '../promotions/components/DealAlert';
+import PromotionCarousel from '../promotions/components/PromotionCarousel';
+import TutorialCarousel from '../tutorials/components/TutorialCarousel';
+
+export default function DashboardHomePage({ catalog, modalBlocked, productSection }) {
+  return (
+    <>
+      <PromotionCarousel suspended={modalBlocked} />
+      <TutorialCarousel />
+      {productSection('Trending Zaylo products', catalog)}
+      <DealAlert />
+      <CampaignCalendar />
+      {productSection('Top-selling flash deals', catalog.slice(1, 5), 'flash-deals', 'af-flash')}
+      {productSection('Most shared deals', catalog.slice(0, 4), 'most-shared')}
+      {productSection(
+        'Today’s top deals',
+        [catalog[2], catalog[0], catalog[4]].filter(Boolean),
+        'top-deals',
+      )}
+      {[...new Set(catalog.map(product => product.category))].map(category => (
+        <div key={category}>
+          {productSection(
+            `${category} discoveries`,
+            catalog.filter(product => product.category === category),
+            `store?category=${category}`,
+          )}
+        </div>
+      ))}
+      {productSection('Sample best sellers', catalog.slice(2), 'store')}
+      {productSection('Picked for your next share', [...catalog].reverse(), 'smart-affiliate')}
+    </>
+  );
+}

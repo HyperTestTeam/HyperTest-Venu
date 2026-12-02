@@ -1,0 +1,197 @@
+.af-account-settings {
+  margin-top: 20px;
+}
+
+.af-account-settings > h2 {
+  margin-top: 0;
+  color: #14282a;
+}
+
+.af-account-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--af-border, #e3e9e5);
+}
+
+.af-account-tabs button {
+  flex: 0 0 auto;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #64736c;
+  cursor: pointer;
+  font: inherit;
+}
+
+.af-account-tabs button.active {
+  border-bottom-color: var(--af-green, #007c59);
+  color: var(--af-green, #007c59);
+  font-weight: 700;
+}
+
+.af-account-form-wrap {
+  width: min(100%, 740px);
+  margin: 20px auto;
+}
+
+.af-account-form-wrap h3 {
+  margin: 0 0 12px;
+  color: #14282a;
+}
+
+.af-account-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px 16px;
+}
+
+.af-account-form > label,
+.af-account-form .af-account-field {
+  display: grid;
+  gap: 7px;
+  color: #52635b;
+  font-size: 14px;
+}
+
+.af-account-form > input,
+.af-account-form > select,
+.af-account-form .af-account-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--af-border, #e3e9e5);
+  border-radius: 7px;
+  background: #fff;
+  color: #14282a;
+  font: inherit;
+}
+
+.af-account-form input:focus,
+.af-account-form select:focus {
+  border-color: var(--af-green, #007c59);
+  outline: 2px solid color-mix(in srgb, var(--af-green, #007c59) 20%, transparent);
+}
+
+.af-account-form input:read-only {
+  background: #f5f7f6;
+  color: #64736c;
+}
+
+.af-account-label {
+  color: #52635b;
+  font-size: 14px;
+}
+
+.af-account-choice {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 18px;
+}
+
+.af-account-choice label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #52635b;
+}
+
+.af-account-choice input,
+.af-notification-options input {
+  accent-color: var(--af-green, #007c59);
+}
+
+.af-account-note {
+  grid-column: 1 / -1;
+  margin: 8px 0;
+  color: #64736c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.af-account-save {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 42px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.af-account-save:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.af-password-form-wrap {
+  max-width: 520px;
+  margin-left: max(0px, calc((100% - 740px) / 2));
+}
+
+.af-account-link-button {
+  justify-self: start;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: var(--af-green, #007c59);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.af-notification-options {
+  max-width: 480px;
+  margin: 16px 0;
+  border: 1px solid var(--af-border, #e3e9e5);
+  border-radius: 9px;
+}
+
+.af-notification-options label {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--af-border, #e3e9e5);
+  color: #34443d;
+}
+
+.af-notification-options label:last-child {
+  border-bottom: 0;
+}
+
+.af-account-success {
+  color: var(--af-green, #007c59);
+  font-weight: 600;
+}
+
+.af-account-error {
+  color: #a43131;
+}
+
+@media (max-width: 600px) {
+  .af-account-tabs button {
+    padding: 10px 11px;
+    font-size: 13px;
+  }
+
+  .af-account-form {
+    grid-template-columns: 1fr;
+  }
+
+  .af-account-form > label,
+  .af-account-form .af-account-field,
+  .af-account-note,
+  .af-account-save {
+    grid-column: 1;
+  }
+
+  .af-password-form-wrap {
+    margin-left: auto;
+  }
+}

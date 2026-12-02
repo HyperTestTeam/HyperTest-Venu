@@ -671,6 +671,13 @@ export default function Dashboard() {
 
                 </main>
             </div>
+
+            <nav className="z-mobile-bottom-nav" aria-label="Dashboard quick navigation">
+                <button type="button" className={activeMenu === "Home" ? "active" : ""} onClick={() => openMenu("Home")}><span>⌂</span><small>Home</small></button>
+                <button type="button" className={activeMenu === "Converter" ? "active" : ""} onClick={() => openMenu("Converter")}><span>↗</span><small>Create Link</small></button>
+                <button type="button" className={activeMenu === "Stores" ? "active" : ""} onClick={() => openMenu("Stores")}><span>▣</span><small>Stores</small></button>
+                <button type="button" className={activeMenu === "My Account" ? "active" : ""} onClick={() => openMenu("My Account")}><span>◉</span><small>Profile</small></button>
+            </nav>
         </div>
     );
 }

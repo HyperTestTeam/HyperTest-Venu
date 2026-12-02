@@ -1,0 +1,130 @@
+.af-links-tool-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--af-border, #e3e9e5);
+}
+
+.af-links-tool-tabs button {
+  flex: 0 0 auto;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #64736c;
+  cursor: pointer;
+  font: inherit;
+}
+
+.af-links-tool-tabs button.active {
+  border-bottom-color: var(--af-green, #007c59);
+  color: var(--af-green, #007c59);
+  font-weight: 700;
+}
+
+.af-links-tool-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--af-green, #007c59);
+}
+
+.af-links-tool-heading h2 {
+  margin: 0;
+  color: #14282a;
+  font-size: 20px;
+}
+
+.af-links-tool-description {
+  color: #64736c;
+}
+
+.af-link-workbench > label,
+.af-link-workbench form > label {
+  display: block;
+  margin: 14px 0 7px;
+  color: #34443d;
+  font-weight: 600;
+}
+
+.af-link-workbench textarea,
+.af-links-extra-fields input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--af-border, #e3e9e5);
+  border-radius: 8px;
+  color: #14282a;
+  font: inherit;
+}
+
+.af-link-workbench textarea {
+  display: block;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.af-link-workbench textarea:focus,
+.af-links-extra-fields input:focus {
+  border-color: var(--af-green, #007c59);
+  outline: 2px solid color-mix(in srgb, var(--af-green, #007c59) 20%, transparent);
+}
+
+.af-links-extra-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.af-links-extra-fields label {
+  display: grid;
+  gap: 7px;
+  color: #34443d;
+  font-weight: 600;
+}
+
+.af-links-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.af-links-actions button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid var(--af-border, #e3e9e5);
+  border-radius: 7px;
+  background: #fff;
+  color: #34443d;
+  cursor: pointer;
+  font: inherit;
+}
+
+.af-links-actions button.af-primary {
+  border-color: var(--af-green, #007c59);
+  background: var(--af-green, #007c59);
+  color: #fff;
+}
+
+.af-links-message {
+  color: var(--af-green, #007c59);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .af-links-tool-tabs button {
+    padding: 10px 11px;
+    font-size: 13px;
+  }
+
+  .af-links-extra-fields {
+    grid-template-columns: 1fr;
+  }
+}

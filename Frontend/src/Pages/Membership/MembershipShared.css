@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
+.membership-page {
+  --zp-forest: #083d31;
+  --zp-emerald: #008f63;
+  --zp-lime: #d4f578;
+  --zp-warm: #f5f8f2;
+  --zp-ink: #142820;
+  --zp-border: #dce7df;
+  --zp-surface: #fff;
+  --zp-mint: #dceedd;
+  --zp-accent-text: #006644;
+  --zp-text-secondary: #273e33;
+  --zp-muted: #385346;
+  --zp-on-dark-muted: #dbeef0;
+  --zp-control-border: #8aa99a;
+  --zp-control-radius: 9px;
+  --zp-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --zp-font-heading: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --zp-container: 1240px;
+  --zp-space-gutter: clamp(18px, 3.4vw, 48px);
+  --zp-ease: cubic-bezier(.2, .8, .2, 1);
+  --about-body-size: 16px;
+  --about-body-leading: 1.65;
+}
+
+.membership-page .public-container {
+  width: min(var(--zp-container), calc(100% - var(--zp-space-gutter) * 2));
+  margin-inline: auto;
+}
+
+.membership-page .zp-button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 12px 22px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: 600 14px/1.5 'Inter', Arial, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform .25s var(--zp-ease), box-shadow .25s;
+}
+.membership-page .zp-button svg { width: 18px; height: 18px; transition: transform .25s; }
+.membership-page .zp-primary { color: white; background: var(--zp-forest); box-shadow: 0 5px 12px #083d3112; }
+.membership-page .zp-secondary { color: var(--zp-forest); background: transparent; border-color: #b9cdbf; }
+.membership-page .zp-lime { background: var(--zp-lime); color: var(--zp-forest); }
+.membership-page .zp-button:hover svg { transform: translateX(3px); }
+.membership-page .zp-button:active { transform: scale(.97); }
+
+/* FAQ rules used by the reference FaqAccordion, scoped to Membership. */
+.membership-page .clarity-list { display: grid; gap: 12px; min-width: 0; }
+.membership-page .clarity-item { min-width: 0; border: 1px solid var(--zp-border); border-radius: 16px; background: var(--zp-surface); }
+.membership-page .clarity-item.is-open { background: var(--zp-warm); border-color: var(--zp-control-border); box-shadow: 0 5px 16px -16px #083d3155; }
+.membership-page .clarity-item h3 { font-size: 16px; }
+.membership-page .clarity-item h3 button { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; min-height: 68px; padding: 16px 20px; border: 0; border-radius: 15px; background: transparent; color: var(--zp-forest); text-align: left; font: 600 16px/1.5 var(--zp-font-body); cursor: pointer; }
+.membership-page .clarity-indicator { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border: 1px solid var(--zp-border); border-radius: 50%; background: var(--zp-warm); color: var(--zp-accent-text); font: 400 23px/1 var(--zp-font-body); }
+.membership-page .clarity-item.is-open .clarity-indicator { background: var(--zp-forest); border-color: var(--zp-forest); color: white; }
+.membership-page .clarity-panel { display: grid; grid-template-rows: 0fr; visibility: hidden; }
+.membership-page .clarity-item.is-open .clarity-panel { grid-template-rows: 1fr; visibility: visible; }
+.membership-page .clarity-panel-inner { min-height: 0; overflow: hidden; }
+.membership-page .clarity-answer { padding: 0 20px 18px; }
+.membership-page .clarity-answer > p { max-width: 720px; font-size: var(--about-body-size); line-height: var(--about-body-leading); }
+.membership-page .clarity-item h3 button:focus-visible { outline: 3px solid var(--zp-accent-text); outline-offset: 4px; }
+@media (max-width: 600px) {
+  .membership-page .clarity-item h3 button { padding: 16px; font-size: 15px; gap: 12px; }
+  .membership-page .clarity-answer { padding: 0 16px 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .membership-page .clarity-panel { transition: grid-template-rows 300ms var(--zp-ease), visibility 0s linear 300ms; }
+  .membership-page .clarity-item.is-open .clarity-panel { transition: grid-template-rows 300ms var(--zp-ease), visibility 0s; }
+  .membership-page .clarity-item { transition: background-color 250ms var(--zp-ease), border-color 250ms var(--zp-ease); }
+}
+@media (hover: hover) and (pointer: fine) { .membership-page .clarity-item h3 button:hover { color: var(--zp-accent-text); } }
+@media (prefers-reduced-motion: reduce) { .membership-page *, .membership-page *::before, .membership-page *::after { animation: none !important; transition: none !important; } }

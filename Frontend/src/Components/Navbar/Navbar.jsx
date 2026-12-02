@@ -6,7 +6,7 @@ const NAV_ITEMS = [
     { to: "/", label: "Home", end: true },
     { to: "/about", label: "About Us", end: false },
     { to: "/how-it-works", label: "How It Works", end: false },
-    { to: "/register", label: "Membership", end: false },
+    { to: "/membership", label: "Membership", end: true },
 ];
 
 export default function Navbar() {

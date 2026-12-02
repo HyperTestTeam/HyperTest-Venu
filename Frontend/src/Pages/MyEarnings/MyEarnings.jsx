@@ -9,33 +9,87 @@ function MyEarnings() {
         transactions: [],
     });
 
+    const [earnings, setEarnings] = useState({
+        total_earnings: 0,
+        available_balance: 0,
+        pending_withdrawal: 0,
+        withdrawn_balance: 0,
+    });
+
+    const [withdrawals, setWithdrawals] = useState([]);
+
+    const [amount, setAmount] = useState("");
+    const [paymentMethod, setPaymentMethod] = useState("BANK");
+    const [upiId, setUpiId] = useState("");
+
     const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [withdrawalMessage, setWithdrawalMessage] = useState("");
+    const [withdrawalError, setWithdrawalError] = useState("");
 
     useEffect(() => {
-        fetchCouponCoins();
+        fetchAllData();
     }, []);
 
-    const fetchCouponCoins = async () => {
+    // Fetch Coupon Coins, earnings and withdrawal history
+    const fetchAllData = async () => {
+        setLoading(true);
+        setError("");
+
         try {
-            setLoading(true);
-            setError("");
+            const results = await Promise.allSettled([
+                API.get("registrations/coupon-coins/"),
+                API.get("registrations/earnings/"),
+                API.get("registrations/withdrawals/"),
+            ]);
 
-            const response = await API.get(
-                "registrations/coupon-coins/"
-            );
+            // Coupon Coin Wallet
+            if (results[0].status === "fulfilled") {
+                const data = results[0].value.data;
 
-            setWallet({
-                balance: response.data.balance ?? 0,
-                transactions: response.data.transactions ?? [],
-            });
+                setWallet({
+                    balance: data.balance ?? 0,
+                    transactions: data.transactions ?? [],
+                });
+            } else {
+                setError(
+                    results[0].reason?.response?.data?.message ||
+                    "Unable to load Coupon Coin details."
+                );
+            }
+
+            // Affiliate Earnings Wallet
+            if (results[1].status === "fulfilled") {
+                const data = results[1].value.data;
+
+                setEarnings({
+                    total_earnings: data.total_earnings ?? 0,
+                    available_balance: data.available_balance ?? 0,
+                    pending_withdrawal: data.pending_withdrawal ?? 0,
+                    withdrawn_balance: data.withdrawn_balance ?? 0,
+                });
+            } else {
+                console.error(
+                    "Earnings API error:",
+                    results[1].reason
+                );
+            }
+
+            // Withdrawal History
+            if (results[2].status === "fulfilled") {
+                const data = results[2].value.data;
+
+                setWithdrawals(data.withdrawals ?? []);
+            } else {
+                console.error(
+                    "Withdrawal API error:",
+                    results[2].reason
+                );
+            }
         } catch (err) {
-            console.error("Coupon Coin API error:", err);
-
-            setError(
-                err.response?.data?.message ||
-                "Unable to load Coupon Coin details. Please try again."
-            );
+            console.error("My Earnings API error:", err);
+            setError("Unable to load account details. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -53,13 +107,96 @@ function MyEarnings() {
         });
     };
 
-    const formatAmount = (amount) => {
-        return Number(amount || 0).toLocaleString("en-IN");
+    const formatAmount = (value) => {
+        return Number(value || 0).toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+    };
+
+    // Submit withdrawal request
+    const handleWithdrawal = async (e) => {
+        e.preventDefault();
+
+        setWithdrawalMessage("");
+        setWithdrawalError("");
+
+        const withdrawalAmount = Number(amount);
+
+        if (!amount || !Number.isFinite(withdrawalAmount) || withdrawalAmount <= 0) {
+            setWithdrawalError("Please enter a valid withdrawal amount.");
+            return;
+        }
+
+        if (withdrawalAmount > Number(earnings.available_balance)) {
+            setWithdrawalError("Insufficient available balance.");
+            return;
+        }
+
+        if (paymentMethod === "UPI" && !upiId.trim()) {
+            setWithdrawalError("Please enter your UPI ID.");
+            return;
+        }
+
+        try {
+            setSubmitting(true);
+
+            const response = await API.post(
+                "registrations/withdrawals/",
+                {
+                    amount: withdrawalAmount.toFixed(2),
+                    payment_method: paymentMethod,
+                    upi_id: paymentMethod === "UPI" ? upiId.trim() : "",
+                }
+            );
+
+            setWithdrawalMessage(
+                response.data.message ||
+                "Your withdrawal request has been submitted successfully."
+            );
+
+            setAmount("");
+            setUpiId("");
+
+            await fetchAllData();
+        } catch (err) {
+            console.error("Withdrawal request error:", err);
+
+            const data = err.response?.data;
+
+            setWithdrawalError(
+                data?.message ||
+                data?.error ||
+                (typeof data === "object"
+                    ? Object.values(data || {}).flat().join(" ")
+                    : "") ||
+                "Unable to submit withdrawal request. Please try again."
+            );
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const getStatusClass = (status) => {
+        switch (status) {
+            case "SUCCESS":
+                return "z-withdrawal-success";
+            case "FAILED":
+            case "REJECTED":
+                return "z-withdrawal-failed";
+            case "PENDING":
+            case "APPROVED":
+            case "PROCESSING":
+                return "z-withdrawal-pending";
+            default:
+                return "";
+        }
     };
 
     return (
         <div className="z-my-earnings">
 
+            {/* Heading */}
             <div className="z-earnings-heading">
                 <div>
                     <h2>My Earnings</h2>
@@ -70,7 +207,7 @@ function MyEarnings() {
 
                 <button
                     className="z-earnings-refresh"
-                    onClick={fetchCouponCoins}
+                    onClick={fetchAllData}
                     disabled={loading}
                 >
                     {loading ? (
@@ -92,7 +229,11 @@ function MyEarnings() {
 
                     <div>
                         <p>Affiliate Earnings</p>
-                        <h3>₹0.00</h3>
+                        <h3>
+                            {loading
+                                ? "Loading..."
+                                : `₹${formatAmount(earnings.total_earnings)}`}
+                        </h3>
                         <span>Cash earnings</span>
                     </div>
                 </div>
@@ -102,7 +243,6 @@ function MyEarnings() {
 
                     <div>
                         <p>Coupon Coin Balance</p>
-
                         <h3>
                             {loading ? (
                                 <span
@@ -113,14 +253,13 @@ function MyEarnings() {
                                 formatAmount(wallet.balance)
                             )}
                         </h3>
-
                         <span>Available for shopping in ZayloPe Store</span>
                     </div>
                 </div>
 
             </div>
 
-            {/* Affiliate Earnings Overview */}
+            {/* Earnings Overview */}
             <section className="z-earnings-section">
                 <h3>Earnings Overview</h3>
 
@@ -180,8 +319,105 @@ function MyEarnings() {
                 </div>
 
                 <p className="z-earnings-note">
-                    Affiliate earnings and withdrawal tracking will be
-                    connected when that feature is implemented.
+                    Your available balance can be used to submit a withdrawal request.
+                </p>
+            </section>
+
+            {/* Withdrawal Form */}
+            <section className="z-earnings-section">
+                <h3>Withdraw Earnings</h3>
+
+                <p>
+                    Available balance: <strong>
+                        ₹{formatAmount(earnings.available_balance)}
+                    </strong>
+                </p>
+
+                <form
+                    className="z-withdrawal-form"
+                    onSubmit={handleWithdrawal}
+                >
+                    <div>
+                        <label htmlFor="withdrawalAmount">
+                            Withdrawal Amount (₹)
+                        </label>
+
+                        <input
+                            id="withdrawalAmount"
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            max={earnings.available_balance}
+                            placeholder="Enter amount"
+                            value={amount}
+                            onChange={(e) => setAmount(e.target.value)}
+                            disabled={submitting}
+                            required
+                        />
+                    </div>
+
+                    <div>
+                        <label htmlFor="paymentMethod">
+                            Withdrawal Method
+                        </label>
+
+                        <select
+                            id="paymentMethod"
+                            value={paymentMethod}
+                            onChange={(e) => setPaymentMethod(e.target.value)}
+                            disabled={submitting}
+                        >
+                            <option value="BANK">Bank Account</option>
+                            <option value="UPI">UPI</option>
+                        </select>
+                    </div>
+
+                    {paymentMethod === "UPI" && (
+                        <div>
+                            <label htmlFor="upiId">UPI ID</label>
+
+                            <input
+                                id="upiId"
+                                type="text"
+                                placeholder="example@upi"
+                                value={upiId}
+                                onChange={(e) => setUpiId(e.target.value)}
+                                disabled={submitting}
+                                required
+                            />
+                        </div>
+                    )}
+
+                    {withdrawalError && (
+                        <div className="z-earnings-error">
+                            {withdrawalError}
+                        </div>
+                    )}
+
+                    {withdrawalMessage && (
+                        <div className="z-earnings-message">
+                            {withdrawalMessage}
+                        </div>
+                    )}
+
+                    <button
+                        type="submit"
+                        className="z-earnings-refresh"
+                        disabled={
+                            submitting ||
+                            loading ||
+                            Number(earnings.available_balance) <= 0
+                        }
+                    >
+                        {submitting
+                            ? "Submitting..."
+                            : "Request Withdrawal"}
+                    </button>
+                </form>
+
+                <p className="z-earnings-note">
+                    Withdrawal requests are submitted for processing. This feature
+                    does not transfer money automatically.
                 </p>
             </section>
 
@@ -248,9 +484,7 @@ function MyEarnings() {
                                                 </div>
                                             </td>
 
-                                            <td>
-                                                {formatDate(item.created_at)}
-                                            </td>
+                                            <td>{formatDate(item.created_at)}</td>
 
                                             <td>
                                                 <span
@@ -271,6 +505,70 @@ function MyEarnings() {
                                         </tr>
                                     );
                                 })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </section>
+
+            {/* Withdrawal History */}
+            <section className="z-earnings-section">
+                <div className="z-coin-history-heading">
+                    <div>
+                        <h3>Withdrawal History</h3>
+                        <p>
+                            Track your withdrawal requests and their status.
+                        </p>
+                    </div>
+                </div>
+
+                {loading ? (
+                    <div className="z-earnings-message">
+                        Loading withdrawal history...
+                    </div>
+                ) : withdrawals.length === 0 ? (
+                    <div className="z-earnings-message">
+                        No withdrawal requests found.
+                    </div>
+                ) : (
+                    <div className="z-coin-table-wrapper">
+                        <table className="z-coin-table">
+                            <thead>
+                                <tr>
+                                    <th>Request ID</th>
+                                    <th>Date</th>
+                                    <th>Method</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {withdrawals.map((item) => (
+                                    <tr key={item.id}>
+                                        <td>#{item.id}</td>
+
+                                        <td>{formatDate(item.created_at)}</td>
+
+                                        <td>
+                                            {item.payment_method === "BANK"
+                                                ? "Bank Account"
+                                                : "UPI"}
+                                        </td>
+
+                                        <td>
+                                            ₹{formatAmount(item.amount)}
+                                        </td>
+
+                                        <td>
+                                            <span
+                                                className={getStatusClass(item.status)}
+                                            >
+                                                {item.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
                             </tbody>
                         </table>
                     </div>

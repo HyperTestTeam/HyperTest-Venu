@@ -577,3 +577,126 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* =====================================
+   WITHDRAWAL FORM
+===================================== */
+
+.z-withdrawal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin-top: 20px;
+    max-width: 550px;
+}
+
+.z-withdrawal-form > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.z-withdrawal-form label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #34443f;
+}
+
+.z-withdrawal-form input,
+.z-withdrawal-form select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #d8e2dd;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #263b33;
+    font-size: 14px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.z-withdrawal-form input:focus,
+.z-withdrawal-form select:focus {
+    border-color: #548d7c;
+    box-shadow: 0 0 0 3px rgba(84, 141, 124, 0.12);
+}
+
+.z-withdrawal-form input:disabled,
+.z-withdrawal-form select:disabled {
+    background: #f3f6f4;
+    cursor: not-allowed;
+}
+
+.z-withdrawal-form button {
+    width: fit-content;
+    min-width: 180px;
+    margin-top: 4px;
+}
+
+/* =====================================
+   WITHDRAWAL HISTORY
+===================================== */
+
+.z-withdrawal-pending,
+.z-withdrawal-success,
+.z-withdrawal-failed {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.z-withdrawal-pending {
+    color: #a66a00;
+    background: #fff4d6;
+}
+
+.z-withdrawal-success {
+    color: #16834b;
+    background: #e4f6eb;
+}
+
+.z-withdrawal-failed {
+    color: #c0392b;
+    background: #fde9e7;
+}
+
+/* =====================================
+   WITHDRAWAL RESPONSIVENESS
+===================================== */
+
+@media (max-width: 768px) {
+    .z-withdrawal-form {
+        max-width: 100%;
+    }
+
+    .z-withdrawal-form button {
+        width: 100%;
+    }
+
+    .z-coin-table-wrapper {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .z-coin-table {
+        min-width: 650px;
+    }
+}
+
+@media (max-width: 480px) {
+    .z-withdrawal-form input,
+    .z-withdrawal-form select {
+        padding: 11px 12px;
+        font-size: 13px;
+    }
+
+    .z-withdrawal-pending,
+    .z-withdrawal-success,
+    .z-withdrawal-failed {
+        padding: 5px 9px;
+        font-size: 11px;
+    }
+}

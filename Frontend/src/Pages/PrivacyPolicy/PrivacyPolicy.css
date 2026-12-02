@@ -4,6 +4,8 @@
 }
 
 .privacy-page {
+    display: flex;
+    flex-direction: column;
     width: 100%;
     min-height: 100vh;
     background: #f7faf8;
@@ -58,7 +60,12 @@
 }
 
 .privacy-content {
+    flex: 1;
     padding: 48px 8% 72px;
+}
+
+.privacy-page > .zaylope-footer {
+    margin-top: auto;
 }
 
 .privacy-container {

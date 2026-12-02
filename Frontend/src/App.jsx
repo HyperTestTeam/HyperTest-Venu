@@ -1,77 +1,38 @@
 
 import "./App.css";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { GoogleOAuthProvider } from "@react-oauth/google";
+import ScrollToTop from "./Components/ScrollToTop";
 
 // Pages
 import Navbar from "./Components/Navbar/Navbar";
 import Home from "./Pages/Home/Home";
+import HomeSections from "./Pages/Home/HomeSections";
 import About from "./Pages/About/About";
+import MembershipPage from "./Pages/Membership/MembershipPage";
 import Login from "./Pages/Login/Login";
-import Dashboard from "./Pages/Dashboard/Dashboard";
+import AffiliateDashboardLayout from "./Pages/Dashboard/layouts/AffiliateDashboardLayout";
+import AffiliateDashboardPage from "./Pages/Dashboard/pages/AffiliateDashboardPage";
+import DashboardPreviewLayout from "./Pages/Dashboard/layouts/DashboardPreviewLayout";
 import Register from "./Pages/Register/Register";
 import PrivacyPolicy from "./Pages/PrivacyPolicy/PrivacyPolicy";
 
 // Home components
-import HowItWorks from "./Pages/Home/Howitworks/Howitworks";
 import HowItWorksPage from "./Pages/Howitworkspage/Howitworkspage";
 
-import EarningsCalculator from "./Components/EarningsCalculator/EarningsCalculator";
-import Howtoearn from "./Components/Howtoearn/Howtoearn";
-import OurPartners from "./Components/OurPartners/OurPartners";
-import SuccessStories from "./Components/SuccessStories/SuccessStories";
 import Footer from "./Components/Footer/Footer";
 
 // Google Client ID from Frontend/.env
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-
-function SaaSReveal({ children }) {
-    const ref = useRef(null);
-
-    useEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-
-        if (!("IntersectionObserver" in window)) {
-            el.classList.add("saas-reveal-visible");
-            return;
-        }
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add("saas-reveal-visible");
-                        observer.unobserve(entry.target);
-                    }
-                });
-            },
-            { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
-        );
-
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, []);
-
-    return (
-        <div ref={ref} className="saas-reveal">
-            {children}
-        </div>
-    );
-}
 
 function HomePage() {
     return (
         <>
             <Navbar />
             <Home />
-            <SaaSReveal><HowItWorks /></SaaSReveal>
-            <SaaSReveal><EarningsCalculator /></SaaSReveal>
-            <SaaSReveal><Howtoearn /></SaaSReveal>
-            <SaaSReveal><OurPartners /></SaaSReveal>
-            <SaaSReveal><SuccessStories /></SaaSReveal>
+            <HomeSections />
             <Footer />
         </>
     );
@@ -87,12 +48,21 @@ function HowItWorksRoute() {
     );
 }
 
+function MembershipRoute() {
+    return (
+        <>
+            <Navbar />
+            <MembershipPage />
+            <Footer />
+        </>
+    );
+}
+
 function RegisterRoute() {
     return (
         <>
             <Navbar />
             <Register />
-            <Footer />
         </>
     );
 }
@@ -166,8 +136,11 @@ function SaaSMotionShell({ children }) {
 }
 
 export default function App() {
+    const isDashboardPreview =
+        import.meta.env.DEV &&
+        window.location.pathname.startsWith("/dashboard-preview");
 
-    if (!GOOGLE_CLIENT_ID) {
+    if (!GOOGLE_CLIENT_ID && !isDashboardPreview) {
         return (
             <div style={{ padding: "30px", textAlign: "center" }}>
                 Google Client ID is missing.
@@ -176,11 +149,20 @@ export default function App() {
         );
     }
 
-    return (
-        <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-            <BrowserRouter>
+    const routes = (
+        <BrowserRouter>
+            <ScrollToTop />
                 <SaaSMotionShell>
                     <Routes>
+
+                    {import.meta.env.DEV && (
+                        <Route
+                            path="/dashboard-preview/*"
+                            element={<DashboardPreviewLayout />}
+                        >
+                            <Route path="*" element={<AffiliateDashboardPage />} />
+                        </Route>
+                    )}
 
                     {/* Home */}
                     <Route
@@ -202,9 +184,11 @@ export default function App() {
 
                     {/* Dashboard */}
                     <Route
-                        path="/dashboard"
-                        element={<Dashboard />}
-                    />
+                        path="/dashboard/*"
+                        element={<AffiliateDashboardLayout />}
+                    >
+                        <Route path="*" element={<AffiliateDashboardPage />} />
+                    </Route>
 
                     {/* How It Works */}
                     <Route
@@ -213,6 +197,10 @@ export default function App() {
                     />
 
                     {/* Registration */}
+                    <Route
+                        path="/membership"
+                        element={<MembershipRoute />}
+                    />
                     <Route
                         path="/register"
                         element={<RegisterRoute />}
@@ -230,7 +218,10 @@ export default function App() {
 
                     </Routes>
                 </SaaSMotionShell>
-            </BrowserRouter>
-        </GoogleOAuthProvider>
+        </BrowserRouter>
     );
+
+    return GOOGLE_CLIENT_ID
+        ? <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{routes}</GoogleOAuthProvider>
+        : routes;
 }

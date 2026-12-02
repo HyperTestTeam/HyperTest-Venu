@@ -201,7 +201,7 @@ function MyEarnings() {
                 <div>
                     <h2>My Earnings</h2>
                     <p>
-                        Track your affiliate earnings and Coupon Coins.
+                        Track your affiliate earnings and Coupon Coins here.
                     </p>
                 </div>
 

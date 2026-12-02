@@ -3,14 +3,20 @@ import DealAlert from '../promotions/components/DealAlert';
 import PromotionCarousel from '../promotions/components/PromotionCarousel';
 import TutorialCarousel from '../tutorials/components/TutorialCarousel';
 
-export default function DashboardHomePage({ catalog, modalBlocked, productSection }) {
+export default function DashboardHomePage({ catalog, modalBlocked, mockContentEnabled = false, catalogUnavailable = false, productSection }) {
   return (
     <>
-      <PromotionCarousel suspended={modalBlocked} />
-      <TutorialCarousel />
+      {mockContentEnabled && <PromotionCarousel suspended={modalBlocked} />}
+      {mockContentEnabled && <TutorialCarousel />}
+      {!mockContentEnabled && catalogUnavailable && (
+        <section className="af-empty" role="status">
+          <h1>Your dashboard is ready</h1>
+          <p>Product discovery is unavailable because no catalog service is connected yet. Your account and dashboard navigation remain available.</p>
+        </section>
+      )}
       {productSection('Trending Zaylo products', catalog)}
-      <DealAlert />
-      <CampaignCalendar />
+      {mockContentEnabled && <DealAlert />}
+      {mockContentEnabled && <CampaignCalendar />}
       {productSection('Top-selling flash deals', catalog.slice(1, 5), 'flash-deals', 'af-flash')}
       {productSection('Most shared deals', catalog.slice(0, 4), 'most-shared')}
       {productSection(

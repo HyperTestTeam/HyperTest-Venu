@@ -61,6 +61,7 @@ export default function AffiliateDashboardLayout() {
     setNotifications,
     copyText,
     notify: setToast,
+    mockContentEnabled: environment.mockCatalogEnabled,
     logout,
     modalBlocked: onboard !== null || menu || Boolean(panel),
     replayIntroduction: () => {
@@ -107,6 +108,12 @@ export default function AffiliateDashboardLayout() {
           )}
           <main id="affiliate-main" className="af-main" tabIndex={-1} ref={main}>
             <div className="af-page-content">
+              {environment.mockCatalogEnabled && (
+                <p className="af-demo-note" role="status">
+                  <span className="af-status-dot" aria-hidden="true" />
+                  Development sample content enabled. Account, membership and earnings data remain live.
+                </p>
+              )}
               <Outlet key={location.pathname} context={outletContext} />
             </div>
           </main>

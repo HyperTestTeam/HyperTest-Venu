@@ -4,9 +4,15 @@ export const ROUTES={home:'/',about:'/about',howItWorks:'/how-it-works',membersh
 export const affiliatePath=(segment='')=>{
   const isPreview=import.meta.env.DEV&&typeof window!=='undefined'&&window.location.pathname.startsWith('/dashboard-preview');
   const base=isPreview?'/dashboard-preview':'/dashboard';
-  return segment?`${base}/${segment}`:base;
+  return segment && segment !== 'dashboard' ? `${base}/${segment}` : base;
 };
-export const environment={demoDashboardEnabled:true,footerEarningsDisclaimerApproved:false};
+export const environment={
+  demoDashboardEnabled:true,
+  footerEarningsDisclaimerApproved:false,
+  // Mock catalogue is opt-in for local development and cannot be enabled in production builds.
+  mockCatalogEnabled: import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCK_CATALOG === 'true',
+  zayloStoreDomains: import.meta.env.VITE_ZAYLO_STORE_DOMAINS || '',
+};
 export const getAuthToken=session=>session.getItem('zaylopeToken');
 export const clearAuthSession=session=>{session.removeItem('zaylopeToken');session.removeItem('zaylopeUserName');session.removeItem('zaylopeEmail');};
 export const createInFlightRequest=()=> (key,fn)=>fn();

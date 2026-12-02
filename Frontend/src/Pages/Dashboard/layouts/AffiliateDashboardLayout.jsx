@@ -111,7 +111,7 @@ export default function AffiliateDashboardLayout() {
               {environment.mockCatalogEnabled && (
                 <p className="af-demo-note" role="status">
                   <span className="af-status-dot" aria-hidden="true" />
-                  Development sample content enabled. Account, membership and earnings data remain live.
+                  Sample catalog content enabled. Account, membership and earnings data remain live.
                 </p>
               )}
               <Outlet key={location.pathname} context={outletContext} />

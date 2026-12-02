@@ -1,5 +1,11 @@
 # React + Vite
 
+## Dashboard sample catalog
+
+Set `VITE_ENABLE_MOCK_CATALOG=true` in the frontend environment to show the dashboard's sample products and related home content. The flag works the same in local development and on the approved Vercel demonstration deployment. Add it to that Vercel project's environment variables and redeploy so Vite includes the value in the built frontend.
+
+When the variable is missing or has any value other than `true`, sample catalog content is disabled. This flag only controls catalog content; authentication, profile, membership, and earnings continue to use the live Django backend on Render. Sample product links are demonstration links and do not create tracked affiliate transactions. Do not use this flag to enable mock financial data.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

@@ -1,10 +1,14 @@
+
 from django.contrib import admin
-from .models import Registration
+from .models import (
+    Registration,
+    AffiliateEarningsWallet,
+    Withdrawal,
+)
 
 
 @admin.register(Registration)
 class RegistrationAdmin(admin.ModelAdmin):
-
     list_display = (
         'id',
         'applicant',
@@ -18,4 +22,50 @@ class RegistrationAdmin(admin.ModelAdmin):
     search_fields = (
         'registration_id',
         'applicant__full_name',
+    )
+
+
+@admin.register(AffiliateEarningsWallet)
+class AffiliateEarningsWalletAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'applicant',
+        'total_earnings',
+        'available_balance',
+        'pending_withdrawal',
+        'withdrawn_balance',
+    )
+
+    search_fields = (
+        'applicant__full_name',
+        'applicant__email',
+    )
+
+
+@admin.register(Withdrawal)
+class WithdrawalAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'wallet',
+        'amount',
+        'payment_method',
+        'status',
+        'created_at',
+    )
+
+    list_filter = (
+        'status',
+        'payment_method',
+        'created_at',
+    )
+
+    search_fields = (
+        'wallet__applicant__full_name',
+        'wallet__applicant__email',
+        'payout_reference',
+    )
+
+    readonly_fields = (
+        'created_at',
+        'updated_at',
     )

@@ -122,7 +122,6 @@ class PaymentCreateView(APIView):
                 ]
             )
 
-            # Update registration payment status
             Registration.objects.update_or_create(
                 applicant=applicant,
                 defaults={
@@ -209,9 +208,21 @@ class PaymentVerifyView(APIView):
             id=payment_record_id
         )
 
+        # ==========================================
+        # CHECK ALREADY VERIFIED PAYMENT
+        # ==========================================
+
         if payment.status == "SUCCESSFUL":
 
             if payment.gateway_transaction_reference == razorpay_payment_id:
+
+                membership = Membership.objects.filter(
+                    applicant=payment.applicant
+                ).first()
+
+                if membership and membership.status == "ACTIVE" and not membership.membership_id:
+                    membership.save()
+
                 wallet = CouponCoinWallet.objects.filter(
                     applicant=payment.applicant
                 ).first()
@@ -220,8 +231,18 @@ class PaymentVerifyView(APIView):
                     "message": "Payment already verified successfully.",
                     "verified": True,
                     "payment_status": payment.status,
+                    "membership_status": (
+                        membership.status if membership else ""
+                    ),
+                    "membership_id": (
+                        membership.membership_id if membership else ""
+                    ),
                     "coupon_coins": wallet.balance if wallet else 0
                 })
+
+        # ==========================================
+        # VERIFY ORDER ID
+        # ==========================================
 
         if payment.gateway_transaction_reference != razorpay_order_id:
 
@@ -234,12 +255,14 @@ class PaymentVerifyView(APIView):
 
             client = get_razorpay_client()
 
+            # Verify Razorpay signature.
             client.utility.verify_payment_signature({
                 "razorpay_order_id": razorpay_order_id,
                 "razorpay_payment_id": razorpay_payment_id,
                 "razorpay_signature": razorpay_signature
             })
 
+            # Fetch payment details from Razorpay.
             razorpay_payment = client.payment.fetch(
                 razorpay_payment_id
             )
@@ -247,20 +270,26 @@ class PaymentVerifyView(APIView):
             if razorpay_payment.get("order_id") != razorpay_order_id:
 
                 return Response(
-                    {"error": "Payment does not belong to this Razorpay order."},
+                    {
+                        "error": "Payment does not belong to this Razorpay order."
+                    },
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+            # Verify amount and currency.
             if (
                 razorpay_payment.get("amount") != REGISTRATION_AMOUNT * 100
                 or razorpay_payment.get("currency") != REGISTRATION_CURRENCY
             ):
 
                 return Response(
-                    {"error": "Payment amount or currency does not match."},
+                    {
+                        "error": "Payment amount or currency does not match."
+                    },
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+            # Capture authorized payment.
             if razorpay_payment.get("status") == "authorized":
 
                 razorpay_payment = client.payment.capture(
@@ -269,6 +298,7 @@ class PaymentVerifyView(APIView):
                     {"currency": REGISTRATION_CURRENCY}
                 )
 
+            # Confirm captured status.
             if razorpay_payment.get("status") != "captured":
 
                 return Response(
@@ -289,8 +319,15 @@ class PaymentVerifyView(APIView):
                     id=payment.id
                 )
 
-                # Protect against repeated verification
+                # Check again after obtaining database lock.
                 if locked_payment.status == "SUCCESSFUL":
+
+                    membership = Membership.objects.filter(
+                        applicant=locked_payment.applicant
+                    ).first()
+
+                    if membership and membership.status == "ACTIVE" and not membership.membership_id:
+                        membership.save()
 
                     wallet = CouponCoinWallet.objects.filter(
                         applicant=locked_payment.applicant
@@ -300,8 +337,18 @@ class PaymentVerifyView(APIView):
                         "message": "Payment already verified successfully.",
                         "verified": True,
                         "payment_status": locked_payment.status,
+                        "membership_status": (
+                            membership.status if membership else ""
+                        ),
+                        "membership_id": (
+                            membership.membership_id if membership else ""
+                        ),
                         "coupon_coins": wallet.balance if wallet else 0
                     })
+
+                # ==========================================
+                # UPDATE PAYMENT
+                # ==========================================
 
                 locked_payment.gateway_transaction_reference = razorpay_payment_id
                 locked_payment.status = "SUCCESSFUL"
@@ -318,7 +365,10 @@ class PaymentVerifyView(APIView):
                     ]
                 )
 
-                # Create or update registration
+                # ==========================================
+                # CREATE OR UPDATE REGISTRATION
+                # ==========================================
+
                 registration, _ = Registration.objects.get_or_create(
                     applicant=locked_payment.applicant
                 )
@@ -326,7 +376,10 @@ class PaymentVerifyView(APIView):
                 registration.status = "REGISTERED"
                 registration.save()
 
-                # Activate membership only once
+                # ==========================================
+                # CREATE OR ACTIVATE MEMBERSHIP
+                # ==========================================
+
                 membership, membership_created = Membership.objects.get_or_create(
                     applicant=locked_payment.applicant,
                     defaults={
@@ -335,16 +388,32 @@ class PaymentVerifyView(APIView):
                     }
                 )
 
-                if not membership_created and membership.status != "ACTIVE":
-                    membership.status = "ACTIVE"
-                    membership.save(update_fields=["status", "updated_at"])
+                if not membership_created:
 
-                # Create or retrieve wallet
+                    membership.payment = locked_payment
+                    membership.status = "ACTIVE"
+                    membership.save()
+
+                # Ensure every active membership has an ID.
+                if membership.status == "ACTIVE" and not membership.membership_id:
+
+                    membership.save()
+
+                # Refresh membership after ID generation.
+                membership.refresh_from_db()
+
+                # ==========================================
+                # CREATE OR RETRIEVE COUPON COIN WALLET
+                # ==========================================
+
                 wallet, _ = CouponCoinWallet.objects.get_or_create(
                     applicant=locked_payment.applicant
                 )
 
-                # Credit initial coins only once per applicant
+                # ==========================================
+                # CREDIT INITIAL COUPON COINS ONLY ONCE
+                # ==========================================
+
                 existing_credit = CouponCoinTransaction.objects.filter(
                     wallet=wallet,
                     transaction_type="CREDIT"
@@ -370,20 +439,39 @@ class PaymentVerifyView(APIView):
                     )
 
                 else:
+
                     wallet.refresh_from_db()
 
+            # ==========================================
+            # SUCCESS RESPONSE
+            # ==========================================
+
             return Response({
-                "message": "Payment verified and membership activated successfully.",
+
+                "message": (
+                    "Payment verified and membership activated successfully."
+                ),
+
                 "verified": True,
+
                 "payment_id": locked_payment.id,
+
                 "razorpay_payment_id": razorpay_payment_id,
+
                 "payment_status": locked_payment.status,
+
                 "membership_status": membership.status,
+
+                "membership_id": membership.membership_id,
+
                 "coupon_coins_credited": (
                     INITIAL_COUPON_COINS if not existing_credit else 0
                 ),
+
                 "coupon_coin_balance": wallet.balance,
+
                 "registration_id": registration.registration_id
+
             })
 
         except Exception as e:

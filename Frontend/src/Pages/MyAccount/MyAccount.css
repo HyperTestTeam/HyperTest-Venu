@@ -951,4 +951,71 @@
         min-height: 48px;
         font-size: 15px;
     }
+
+    .account-coming-soon {
+        min-height: 250px;
+    }
+
+    .account-coming-soon h2 {
+        font-size: 20px;
+    }
+}
+
+/* ==========================================
+   MEMBERSHIP ID
+
+.account-membership-id {
+    margin: 18px 0 24px;
+    width: 100%;
+}
+
+.membership-label {
+    display: block;
+    color: #68736f;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+.membership-value {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.membership-value strong {
+    color: #287653;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.membership-copy-btn {
+    border: 1px solid #287653;
+    background: #ffffff;
+    color: #287653;
+    padding: 6px 14px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.membership-copy-btn:hover {
+    background: #287653;
+    color: #ffffff;
+}
+
+.membership-copy-btn:focus-visible {
+    outline: 2px solid #287653;
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    .membership-value strong {
+        font-size: 14px;
+    }
+}
 }

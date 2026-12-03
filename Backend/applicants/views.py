@@ -48,7 +48,10 @@ from .otp_service import (
     send_otp_email,
 )
 
-from registrations.models import AffiliateEarningsWallet
+from registrations.models import (
+    AffiliateEarningsWallet,
+    Membership,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +160,7 @@ def _deliver_otp_email_or_error(
         otp_record.delete()
 
         return Response(
-            {"error": "Email delivery failed. Please try again later."},
+            {"error": "Email delivery failed. Please try again."},
             status=status.HTTP_502_BAD_GATEWAY,
         )
 
@@ -173,8 +176,6 @@ class ApplicantRegistrationView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
 
-        # Create applicant and wallet together.
-        # A new wallet starts with the model's ₹0.00 defaults.
         with transaction.atomic():
 
             applicant = serializer.save()
@@ -665,7 +666,32 @@ class MyAccountProfileView(APIView):
 
         serializer = ApplicantProfileSerializer(applicant)
 
-        return Response(serializer.data)
+        # Retrieve the applicant's membership.
+        membership = Membership.objects.filter(
+            applicant=applicant
+        ).first()
+
+        membership_id = ""
+
+        if membership and membership.status == "ACTIVE":
+
+            # Repair an active membership with a missing ID.
+            if not membership.membership_id:
+                membership.save()
+                membership.refresh_from_db()
+
+            membership_id = membership.membership_id or ""
+
+        # Explicitly include membership_id in the API response.
+        profile_data = dict(serializer.data)
+        profile_data["membership_id"] = membership_id
+
+        logger.info(
+            "MY ACCOUNT PROFILE API DATA: %s",
+            profile_data
+        )
+
+        return Response(profile_data)
 
     def patch(self, request):
 
@@ -686,9 +712,28 @@ class MyAccountProfileView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
 
+        # Include membership ID in the updated profile response too.
+        membership = Membership.objects.filter(
+            applicant=applicant,
+            status="ACTIVE"
+        ).first()
+
+        membership_id = ""
+
+        if membership:
+
+            if not membership.membership_id:
+                membership.save()
+                membership.refresh_from_db()
+
+            membership_id = membership.membership_id or ""
+
+        profile_data = dict(serializer.data)
+        profile_data["membership_id"] = membership_id
+
         return Response({
             "message": "Profile updated successfully.",
-            "profile": serializer.data
+            "profile": profile_data
         })
 
 
@@ -837,7 +882,7 @@ class MyAccountChangePasswordView(APIView):
 
         user = request.user
 
-        # First-time password setup for OTP login users
+        # First-time password setup for OTP login users.
         if user.has_usable_password():
 
             if not current_password:

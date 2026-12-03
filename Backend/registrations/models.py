@@ -1,13 +1,17 @@
 
 from decimal import Decimal
 
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.core.validators import MinValueValidator
 
 from applicants.models import Applicant
 from payments.models import Payment
 
+
+# ==========================================
+# REGISTRATION
+# ==========================================
 
 class Registration(models.Model):
 
@@ -59,7 +63,9 @@ class Registration(models.Model):
 
                 last_registration = (
                     Registration.objects
-                    .filter(registration_id__startswith=f'REG-{year}-')
+                    .filter(
+                        registration_id__startswith=f'REG-{year}-'
+                    )
                     .order_by('-registration_id')
                     .first()
                 )
@@ -82,7 +88,10 @@ class Registration(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return self.registration_id or f"Registration - {self.applicant.full_name}"
+        return (
+            self.registration_id
+            or f"Registration - {self.applicant.full_name}"
+        )
 
 
 # ==========================================
@@ -108,18 +117,59 @@ class Membership(models.Model):
         related_name='membership'
     )
 
+    membership_id = models.CharField(
+        max_length=30,
+        unique=True,
+        null=True,
+        blank=True,
+        editable=False
+    )
+
     status = models.CharField(
         max_length=20,
         choices=MEMBERSHIP_STATUS,
         default='ACTIVE'
     )
 
-    activated_at = models.DateTimeField(default=timezone.now)
+    activated_at = models.DateTimeField(
+        default=timezone.now
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def save(self, *args, **kwargs):
+
+        # Generate Membership ID only for active memberships.
+        if self.status == 'ACTIVE' and not self.membership_id:
+
+            with transaction.atomic():
+
+                # Save first to obtain the database primary key.
+                super().save(*args, **kwargs)
+
+                # Generate permanent unique Membership ID.
+                self.membership_id = (
+                    f"ZP-MEM-{self.pk:06d}"
+                )
+
+                # Save generated Membership ID.
+                super().save(
+                    update_fields=[
+                        'membership_id',
+                        'updated_at'
+                    ]
+                )
+
+            return
+
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"{self.applicant.full_name} - {self.status}"
+        return (
+            f"{self.membership_id or 'Pending ID'} - "
+            f"{self.applicant.full_name}"
+        )
 
 
 # ==========================================
@@ -140,7 +190,10 @@ class CouponCoinWallet(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.applicant.full_name} - {self.balance} Coins"
+        return (
+            f"{self.applicant.full_name} - "
+            f"{self.balance} Coins"
+        )
 
 
 # ==========================================
@@ -176,7 +229,11 @@ class CouponCoinTransaction(models.Model):
         blank=True
     )
 
-    description = models.CharField(max_length=255, blank=True)
+    description = models.CharField(
+        max_length=255,
+        blank=True
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -185,7 +242,8 @@ class CouponCoinTransaction(models.Model):
     def __str__(self):
         return (
             f"{self.wallet.applicant.full_name} - "
-            f"{self.transaction_type} - {self.amount} Coins"
+            f"{self.transaction_type} - "
+            f"{self.amount} Coins"
         )
 
 
@@ -200,9 +258,6 @@ class AffiliateEarningsWallet(models.Model):
         on_delete=models.CASCADE,
         related_name='affiliate_earnings_wallet'
     )
-
-    # Every new user starts with zero earnings.
-    # Actual affiliate commissions are credited separately.
 
     total_earnings = models.DecimalField(
         max_digits=12,
@@ -232,7 +287,10 @@ class AffiliateEarningsWallet(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.applicant.full_name} - ₹{self.available_balance}"
+        return (
+            f"{self.applicant.full_name} - "
+            f"₹{self.available_balance}"
+        )
 
 
 # ==========================================
@@ -264,7 +322,9 @@ class Withdrawal(models.Model):
     amount = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        validators=[MinValueValidator(Decimal('0.01'))]
+        validators=[
+            MinValueValidator(Decimal('0.01'))
+        ]
     )
 
     payment_method = models.CharField(
@@ -290,13 +350,23 @@ class Withdrawal(models.Model):
         default=''
     )
 
-    failure_reason = models.TextField(blank=True, default='')
+    failure_reason = models.TextField(
+        blank=True,
+        default=''
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    reviewed_at = models.DateTimeField(null=True, blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    completed_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
 
     class Meta:
         ordering = ['-created_at']

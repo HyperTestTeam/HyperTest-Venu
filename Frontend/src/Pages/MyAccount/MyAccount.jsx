@@ -1,64 +1,18 @@
-
-import { useState, useEffect, useRef } from "react";
-import { Camera, X } from "lucide-react";
+import { useState, useEffect } from "react";
 import API from "../../Services/api";
-import UserAvatar from "../../Components/UserAvatar/UserAvatar";
-import {
-    getSavedAvatar,
-    resizeImageFile,
-    setSavedAvatar,
-    setSavedGender
-} from "../../Components/UserAvatar/avatarStorage";
 import "./MyAccount.css";
 
-export default function MyAccount({ demoMode = false }) {
+export default function MyAccount() {
     const [activeTab, setActiveTab] = useState("Profile");
 
-    const [loading, setLoading] = useState(false);
-    const [syncing, setSyncing] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
-    const avatarInputRef = useRef(null);
-    const [hasCustomAvatar, setHasCustomAvatar] = useState(() => Boolean(getSavedAvatar()));
-
-    const handleAvatarUpload = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-            const dataUrl = await resizeImageFile(file);
-            setSavedAvatar(dataUrl);
-            setHasCustomAvatar(true);
-            setMessage("Profile picture updated.");
-            setError("");
-        } catch (err) {
-            setError(err.message || "Could not update profile picture.");
-        } finally {
-            e.target.value = "";
-        }
-    };
-
-    const handleAvatarRemove = () => {
-        setSavedAvatar("");
-        setHasCustomAvatar(false);
-        setMessage("Reverted to default profile picture.");
-        setError("");
-    };
-
-    const cachedAccount = (() => {
-        try {
-            const raw = sessionStorage.getItem("zaylopeAccountCache");
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            const currentEmail = sessionStorage.getItem("zaylopeEmail") || "";
-            return !currentEmail || parsed.email === currentEmail ? parsed : null;
-        } catch {
-            return null;
-        }
-    })();
 
     // PROFILE STATE
-    const [profile, setProfile] = useState(() => cachedAccount?.profile || {
+    const [profile, setProfile] = useState({
+        membershipId: "",
         name: sessionStorage.getItem("zaylopeUserName") || "",
         email: sessionStorage.getItem("zaylopeEmail") || "",
         phone: "",
@@ -71,7 +25,7 @@ export default function MyAccount({ demoMode = false }) {
     });
 
     // ADDRESS STATE
-    const [address, setAddress] = useState(() => cachedAccount?.address || {
+    const [address, setAddress] = useState({
         house: "",
         area: "",
         landmark: "",
@@ -89,7 +43,7 @@ export default function MyAccount({ demoMode = false }) {
     });
 
     // NOTIFICATION STATE
-    const [notifications, setNotifications] = useState(() => cachedAccount?.notifications || {
+    const [notifications, setNotifications] = useState({
         email: true,
         sms: false,
         whatsapp: false
@@ -147,11 +101,7 @@ export default function MyAccount({ demoMode = false }) {
 
     // API ERROR HANDLER
     const getErrorMessage = (err) => {
-        if (err?.code === "ECONNABORTED") {
-            return "Request timed out. The server is taking longer than expected — please try again.";
-        }
-
-        if (err?.response?.status === 401) {
+        if (err.response?.status === 401) {
             return "Your session has expired. Please log in again.";
         }
 
@@ -177,45 +127,43 @@ export default function MyAccount({ demoMode = false }) {
             }
         }
 
-        return "Something went wrong. Please try again.";
+        return "Something went wrong. Please try again..";
     };
-
-    const [reloadKey, setReloadKey] = useState(0);
 
     // LOAD ACCOUNT INFORMATION
     useEffect(() => {
         let isMounted = true;
 
-        if (demoMode || !sessionStorage.getItem("zaylopeToken")) {
-            setSyncing(false);
-            return () => {
-                isMounted = false;
-            };
-        }
-
-        const loadAccountData = async (attempt = 0) => {
-            setSyncing(true);
+        const loadAccountData = async () => {
+            setLoading(true);
             setError("");
 
             try {
-                const saveToCache = (updates) => {
-                    try {
-                        const existing = JSON.parse(sessionStorage.getItem("zaylopeAccountCache") || "{}");
-                        sessionStorage.setItem("zaylopeAccountCache", JSON.stringify({
-                            email: updates.profile?.email || existing.email || sessionStorage.getItem("zaylopeEmail") || "",
-                            profile: updates.profile || existing.profile || profile,
-                            address: updates.address || existing.address || address,
-                            notifications: updates.notifications || existing.notifications || notifications
-                        }));
-                    } catch {
-                        // ignore storage quota errors
-                    }
-                };
+                const results = await Promise.allSettled([
+                    API.get("applicants/my-account/"),
+                    API.get("applicants/address/"),
+                    API.get("applicants/notifications/")
+                ]);
 
-                const profileReq = API.get("applicants/my-account/").then((res) => {
-                    if (!isMounted) return;
-                    const data = res.data;
-                    const nextProfile = {
+                if (!isMounted) return;
+
+                // PROFILE DATA
+                if (results[0].status === "fulfilled") {
+                    const data = results[0].value.data;
+
+                    // TEMPORARY DEBUG LOG
+                    console.log(
+                        "MY ACCOUNT API RESPONSE:",
+                        JSON.stringify(data, null, 2)
+                    );
+
+                    console.log(
+                        "MEMBERSHIP ID RECEIVED:",
+                        data.membership_id
+                    );
+
+                    setProfile({
+                        membershipId: data.membership_id || "",
                         name: data.full_name || "",
                         email: data.email || "",
                         phone: data.mobile_number || "",
@@ -225,16 +173,21 @@ export default function MyAccount({ demoMode = false }) {
                         panName: data.pan_name || "",
                         pan: data.pan_number || "",
                         gst: data.gst_applicable ? "Yes" : "No"
-                    };
-                    setProfile(nextProfile);
-                    setSavedGender(nextProfile.gender);
-                    saveToCache({ profile: nextProfile });
-                });
+                    });
+                } else {
+                    console.error(
+                        "MY ACCOUNT API ERROR:",
+                        results[0].reason
+                    );
 
-                const addressReq = API.get("applicants/address/").then((res) => {
-                    if (!isMounted) return;
-                    const data = res.data;
-                    const nextAddress = {
+                    setError(getErrorMessage(results[0].reason));
+                }
+
+                // ADDRESS DATA
+                if (results[1].status === "fulfilled") {
+                    const data = results[1].value.data;
+
+                    setAddress({
                         house: data.house || "",
                         area: data.area || "",
                         landmark: data.landmark || "",
@@ -242,46 +195,27 @@ export default function MyAccount({ demoMode = false }) {
                         locality: data.locality || "",
                         city: data.city || "",
                         state: data.state || ""
-                    };
-                    setAddress(nextAddress);
-                    saveToCache({ address: nextAddress });
-                });
+                    });
+                }
 
-                const notifReq = API.get("applicants/notifications/").then((res) => {
-                    if (!isMounted) return;
-                    const data = res.data;
-                    const nextNotifications = {
+                // NOTIFICATION DATA
+                if (results[2].status === "fulfilled") {
+                    const data = results[2].value.data;
+
+                    setNotifications({
                         email: data.email_notifications ?? true,
                         sms: data.sms_notifications ?? false,
                         whatsapp: data.whatsapp_notifications ?? false
-                    };
-                    setNotifications(nextNotifications);
-                    saveToCache({ notifications: nextNotifications });
-                });
-
-                const results = await Promise.allSettled([profileReq, addressReq, notifReq]);
-
-                if (!isMounted) return;
-
-                if (
-                    results[0].status === "rejected" &&
-                    results[0].reason?.code === "ECONNABORTED" &&
-                    attempt < 1
-                ) {
-                    return loadAccountData(attempt + 1);
-                }
-
-                if (results[0].status === "rejected" && !cachedAccount) {
-                    setError(getErrorMessage(results[0].reason));
+                    });
                 }
 
             } catch (err) {
                 if (isMounted) {
+                    console.error("ACCOUNT LOADING ERROR:", err);
                     setError(getErrorMessage(err));
                 }
             } finally {
                 if (isMounted) {
-                    setSyncing(false);
                     setLoading(false);
                 }
             }
@@ -292,26 +226,34 @@ export default function MyAccount({ demoMode = false }) {
         return () => {
             isMounted = false;
         };
-    }, [demoMode, reloadKey]);
+    }, []);
+
+    // COPY MEMBERSHIP ID
+    const handleCopyMembershipId = async () => {
+        if (!profile.membershipId) return;
+
+        try {
+            await navigator.clipboard.writeText(
+                profile.membershipId
+            );
+
+            setMessage("Membership ID copied successfully!");
+            setError("");
+
+        } catch (err) {
+            setError(
+                "Unable to copy Membership ID. Please copy it manually."
+            );
+        }
+    };
 
     // PROFILE INPUT HANDLER
     const handleChange = (e) => {
         const { name, value } = e.target;
-        let sanitizedValue = value;
-
-        if (name === "name" || name === "panName") {
-            sanitizedValue = value.replace(/[^a-zA-Z\s.]/g, "");
-        } else if (name === "phone") {
-            sanitizedValue = value.replace(/\D/g, "").slice(0, 10);
-        }
-
-        if (name === "gender") {
-            setSavedGender(sanitizedValue);
-        }
 
         setProfile((prev) => ({
             ...prev,
-            [name]: sanitizedValue
+            [name]: value
         }));
     };
 
@@ -366,89 +308,25 @@ export default function MyAccount({ demoMode = false }) {
         setMessage("");
         setError("");
 
-        const cleanName = profile.name.trim();
-        const cleanPhone = profile.phone.trim();
-        const cleanWhatsapp = profile.whatsapp.trim();
-        const cleanPanName = profile.panName.trim();
-        const cleanPan = profile.pan.trim().toUpperCase();
-
-        if (!/^[a-zA-Z\s.]{2,}$/.test(cleanName)) {
-            setError("Please enter a valid full name (at least 2 letters).");
-            setSaving(false);
-            return;
-        }
-
-        if (cleanPhone && !/^\d{10}$/.test(cleanPhone)) {
-            setError("Please enter a valid 10-digit phone number.");
-            setSaving(false);
-            return;
-        }
-
-        if (profile.dob) {
-            const dobDate = new Date(profile.dob);
-            const today = new Date();
-            if (Number.isNaN(dobDate.getTime()) || dobDate > today) {
-                setError("Date of birth cannot be in the future.");
-                setSaving(false);
-                return;
-            }
-            const ageDiff = today.getFullYear() - dobDate.getFullYear();
-            const monthDiff = today.getMonth() - dobDate.getMonth();
-            const exactAge =
-                monthDiff < 0 || (monthDiff === 0 && today.getDate() < dobDate.getDate())
-                    ? ageDiff - 1
-                    : ageDiff;
-            if (exactAge < 18) {
-                setError("You must be at least 18 years old.");
-                setSaving(false);
-                return;
-            }
-        }
-
-        if (!["Male", "Female"].includes(profile.gender)) {
-            setError("Please select a valid gender.");
-            setSaving(false);
-            return;
-        }
-
-        if (
-            cleanWhatsapp &&
-            !/^https:\/\/(wa\.me\/\d{10,15}|(api|chat)\.whatsapp\.com\/.+)$/.test(cleanWhatsapp)
-        ) {
-            setError("Enter a valid WhatsApp link (e.g. https://wa.me/91XXXXXXXXXX).");
-            setSaving(false);
-            return;
-        }
-
-        if (!/^[a-zA-Z\s.]{2,}$/.test(cleanPanName)) {
-            setError("Please enter a valid Name as per PAN.");
-            setSaving(false);
-            return;
-        }
-
         const panPattern = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
-        if (!panPattern.test(cleanPan)) {
-            setError("Enter a valid 10-character PAN number (ABCDE1234F).");
-            setSaving(false);
-            return;
-        }
-
-        if (!["Yes", "No"].includes(profile.gst)) {
-            setError("Please select whether GST is applicable.");
+        if (profile.pan && !panPattern.test(profile.pan)) {
+            setError(
+                "Enter a valid 10-character PAN number (ABCDE1234F)."
+            );
             setSaving(false);
             return;
         }
 
         try {
             const payload = {
-                full_name: cleanName,
-                mobile_number: cleanPhone,
+                full_name: profile.name.trim(),
+                mobile_number: profile.phone.trim(),
                 date_of_birth: profile.dob || null,
                 gender: profile.gender,
-                whatsapp_link: cleanWhatsapp,
-                pan_name: cleanPanName,
-                pan_number: cleanPan,
+                whatsapp_link: profile.whatsapp.trim(),
+                pan_name: profile.panName.trim(),
+                pan_number: profile.pan.trim().toUpperCase(),
                 gst_applicable: profile.gst === "Yes"
             };
 
@@ -458,7 +336,8 @@ export default function MyAccount({ demoMode = false }) {
             );
 
             setMessage(
-                response.data.message || "Profile updated successfully."
+                response.data.message ||
+                "Profile updated successfully."
             );
 
             if (response.data.profile) {
@@ -466,6 +345,8 @@ export default function MyAccount({ demoMode = false }) {
 
                 setProfile((prev) => ({
                     ...prev,
+                    membershipId:
+                        data.membership_id ?? prev.membershipId,
                     name: data.full_name || "",
                     phone: data.mobile_number || "",
                     dob: data.date_of_birth || "",
@@ -509,7 +390,8 @@ export default function MyAccount({ demoMode = false }) {
             );
 
             setMessage(
-                response.data.message || "Address saved successfully."
+                response.data.message ||
+                "Address saved successfully."
             );
 
         } catch (err) {
@@ -530,12 +412,16 @@ export default function MyAccount({ demoMode = false }) {
             passwordData.newPassword !==
             passwordData.confirmPassword
         ) {
-            setError("New Password and Confirm Password do not match.");
+            setError(
+                "New Password and Confirm Password do not match."
+            );
             return;
         }
 
         if (passwordData.newPassword.length < 8) {
-            setError("Password must contain at least 8 characters.");
+            setError(
+                "Password must contain at least 8 characters."
+            );
             return;
         }
 
@@ -551,7 +437,8 @@ export default function MyAccount({ demoMode = false }) {
             );
 
             setMessage(
-                response.data.message || "Password updated successfully."
+                response.data.message ||
+                "Password updated successfully."
             );
 
             setPasswordData({
@@ -608,41 +495,32 @@ export default function MyAccount({ demoMode = false }) {
     return (
         <div className="my-account-page">
 
-            {/* ACCOUNT STEP TABS */}
-            <div className="account-tabs" role="tablist" aria-label="Account setup steps">
-                {tabs.map((tab, index) => {
-                    const activeIndex = tabs.indexOf(activeTab);
-                    const isActive = activeTab === tab;
-                    const isCompleted = index < activeIndex;
-
-                    return (
-                        <button
-                            key={tab}
-                            type="button"
-                            role="tab"
-                            aria-selected={isActive}
-                            className={[
-                                isActive ? "active" : "",
-                                isCompleted ? "completed-step" : "",
-                            ]
-                                .filter(Boolean)
-                                .join(" ")}
-                            onClick={() => {
-                                setActiveTab(tab);
-                                setMessage("");
-                                setError("");
-                            }}
-                        >
-                            <span className="account-step-num" aria-hidden="true">
-                                {isCompleted ? "✓" : index + 1}
-                            </span>
-                            <span className="account-step-label">{tab}</span>
-                        </button>
-                    );
-                })}
+            {/* ACCOUNT TABS */}
+            <div className="account-tabs">
+                {tabs.map((tab) => (
+                    <button
+                        key={tab}
+                        type="button"
+                        className={
+                            activeTab === tab ? "active" : ""
+                        }
+                        onClick={() => {
+                            setActiveTab(tab);
+                            setMessage("");
+                            setError("");
+                        }}
+                    >
+                        {tab}
+                    </button>
+                ))}
             </div>
 
-            {/* SILENT BACKGROUND SYNC (NO BLOCKING BANNER) */}
+            {/* LOADING */}
+            {loading && (
+                <div className="account-loading">
+                    Loading account details...
+                </div>
+            )}
 
             {/* SUCCESS MESSAGE */}
             {!loading && message && (
@@ -659,16 +537,8 @@ export default function MyAccount({ demoMode = false }) {
                 <div
                     className="account-error-message"
                     role="alert"
-                    style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px" }}
                 >
-                    <span>{error}</span>
-                    <button
-                        type="button"
-                        onClick={() => setReloadKey((prev) => prev + 1)}
-                        style={{ padding: "6px 14px", borderRadius: "8px", border: "1px solid currentColor", background: "transparent", color: "inherit", fontWeight: 600, cursor: "pointer" }}
-                    >
-                        Retry
-                    </button>
+                    {error}
                 </div>
             )}
 
@@ -680,43 +550,32 @@ export default function MyAccount({ demoMode = false }) {
                             className="account-profile-form"
                             onSubmit={handleSave}
                         >
-                            <div className="account-avatar-wrap">
-                                <input
-                                    ref={avatarInputRef}
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={handleAvatarUpload}
-                                    style={{ display: "none" }}
-                                    aria-label="Choose profile picture from gallery"
-                                />
-                                <button
-                                    type="button"
-                                    className="account-avatar account-avatar-trigger"
-                                    onClick={() => avatarInputRef.current?.click()}
-                                    title="Change profile picture"
-                                    aria-label="Change profile picture"
-                                >
-                                    <UserAvatar genderOverride={profile.gender} alt={profile.name || "Profile avatar"} />
-                                </button>
-                                <div className="account-avatar-badges">
-                                    <button
-                                        type="button"
-                                        className="account-avatar-camera"
-                                        onClick={() => avatarInputRef.current?.click()}
-                                        title="Choose from gallery"
-                                        aria-label="Choose from gallery"
-                                    >
-                                        <Camera size={14} aria-hidden="true" />
-                                    </button>
-                                    {hasCustomAvatar && (
+                            <div
+                                className="account-avatar"
+                                aria-label="Profile avatar"
+                            >
+                                👤
+                            </div>
+
+                            {/* MEMBERSHIP ID */}
+                            <div className="account-membership-id">
+                                <span className="membership-label">
+                                    Membership ID
+                                </span>
+
+                                <div className="membership-value">
+                                    <strong>
+                                        {profile.membershipId ||
+                                            "Not activated"}
+                                    </strong>
+
+                                    {profile.membershipId && (
                                         <button
                                             type="button"
-                                            className="account-avatar-clear"
-                                            onClick={handleAvatarRemove}
-                                            title="Use default avatar"
-                                            aria-label="Use default avatar"
+                                            className="membership-copy-btn"
+                                            onClick={handleCopyMembershipId}
                                         >
-                                            <X size={13} aria-hidden="true" />
+                                            Copy
                                         </button>
                                     )}
                                 </div>
@@ -724,36 +583,52 @@ export default function MyAccount({ demoMode = false }) {
 
                             <div className="account-fields">
 
-                                <label>Name</label>
+                                <label htmlFor="profile-name">
+                                    Name
+                                </label>
                                 <input
+                                    id="profile-name"
                                     type="text"
                                     name="name"
+                                    autoComplete="name"
                                     value={profile.name}
                                     onChange={handleChange}
                                     required
                                 />
 
-                                <label>Email</label>
+                                <label htmlFor="profile-email">
+                                    Email
+                                </label>
                                 <input
+                                    id="profile-email"
                                     type="email"
                                     name="email"
+                                    autoComplete="email"
                                     value={profile.email}
                                     readOnly
                                 />
 
-                                <label>Phone Number</label>
+                                <label htmlFor="profile-phone">
+                                    Phone Number
+                                </label>
                                 <input
+                                    id="profile-phone"
                                     type="tel"
                                     name="phone"
+                                    autoComplete="tel"
                                     value={profile.phone}
                                     onChange={handleChange}
                                     placeholder="Phone Number"
                                 />
 
-                                <label>Date of Birth</label>
+                                <label htmlFor="profile-dob">
+                                    Date of Birth
+                                </label>
                                 <input
+                                    id="profile-dob"
                                     type="date"
                                     name="dob"
+                                    autoComplete="bday"
                                     value={profile.dob}
                                     onChange={handleChange}
                                 />
@@ -762,12 +637,18 @@ export default function MyAccount({ demoMode = false }) {
 
                                 <div className="account-gender">
                                     {["Male", "Female"].map((gender) => (
-                                        <label key={gender}>
+                                        <label
+                                            key={gender}
+                                            htmlFor={`gender-${gender.toLowerCase()}`}
+                                        >
                                             <input
+                                                id={`gender-${gender.toLowerCase()}`}
                                                 type="radio"
                                                 name="gender"
                                                 value={gender}
-                                                checked={profile.gender === gender}
+                                                checked={
+                                                    profile.gender === gender
+                                                }
                                                 onChange={handleChange}
                                             />
                                             {gender}
@@ -775,10 +656,14 @@ export default function MyAccount({ demoMode = false }) {
                                     ))}
                                 </div>
 
-                                <label>WhatsApp Link</label>
+                                <label htmlFor="profile-whatsapp">
+                                    WhatsApp Link
+                                </label>
                                 <input
+                                    id="profile-whatsapp"
                                     type="url"
                                     name="whatsapp"
+                                    autoComplete="url"
                                     value={profile.whatsapp}
                                     onChange={handleChange}
                                     placeholder="https://wa.me/91XXXXXXXXXX"
@@ -790,33 +675,46 @@ export default function MyAccount({ demoMode = false }) {
                                     PAN once added cannot be edited.
                                 </p>
 
-                                <label>Name as per PAN *</label>
+                                <label htmlFor="profile-pan-name">
+                                    Name as per PAN *
+                                </label>
                                 <input
+                                    id="profile-pan-name"
                                     type="text"
                                     name="panName"
+                                    autoComplete="off"
                                     value={profile.panName}
                                     onChange={handleChange}
                                     required
                                 />
 
-                                <label>PAN Number *</label>
+                                <label htmlFor="profile-pan">
+                                    PAN Number *
+                                </label>
                                 <input
+                                    id="profile-pan"
                                     type="text"
                                     name="pan"
+                                    autoComplete="off"
                                     value={profile.pan}
                                     onChange={handlePanChange}
                                     placeholder="ABCDE1234F"
                                     maxLength={10}
                                     pattern="[A-Z]{5}[0-9]{4}[A-Z]"
                                     title="Enter a valid PAN number, for example ABCDE1234F"
-                                    style={{ textTransform: "uppercase" }}
+                                    style={{
+                                        textTransform: "uppercase"
+                                    }}
                                     required
                                 />
 
                                 <p>Applicable TDS rate is 1%</p>
 
-                                <label>GST Applicable</label>
+                                <label htmlFor="profile-gst">
+                                    GST Applicable
+                                </label>
                                 <select
+                                    id="profile-gst"
                                     name="gst"
                                     value={profile.gst}
                                     onChange={handleChange}
@@ -852,25 +750,39 @@ export default function MyAccount({ demoMode = false }) {
                                 className="account-address-form"
                                 onSubmit={handleAddressSave}
                             >
+                                <label htmlFor="address-house">
+                                    House / Flat / Building / Street *
+                                </label>
                                 <input
+                                    id="address-house"
                                     type="text"
                                     name="house"
+                                    autoComplete="address-line1"
                                     value={address.house}
                                     onChange={handleAddressChange}
                                     placeholder="House / Flat / Building / Street *"
                                     required
                                 />
 
+                                <label htmlFor="address-area">
+                                    Area / Street / Sector *
+                                </label>
                                 <input
+                                    id="address-area"
                                     type="text"
                                     name="area"
+                                    autoComplete="address-line2"
                                     value={address.area}
                                     onChange={handleAddressChange}
                                     placeholder="Area / Street / Sector *"
                                     required
                                 />
 
+                                <label htmlFor="address-landmark">
+                                    Landmark
+                                </label>
                                 <input
+                                    id="address-landmark"
                                     type="text"
                                     name="landmark"
                                     value={address.landmark}
@@ -878,9 +790,14 @@ export default function MyAccount({ demoMode = false }) {
                                     placeholder="Landmark"
                                 />
 
+                                <label htmlFor="address-pin">
+                                    PIN Code *
+                                </label>
                                 <input
+                                    id="address-pin"
                                     type="text"
                                     name="pinCode"
+                                    autoComplete="postal-code"
                                     value={address.pinCode}
                                     onChange={(e) => {
                                         const value = e.target.value
@@ -899,26 +816,41 @@ export default function MyAccount({ demoMode = false }) {
                                     required
                                 />
 
+                                <label htmlFor="address-locality">
+                                    Locality *
+                                </label>
                                 <input
+                                    id="address-locality"
                                     type="text"
                                     name="locality"
+                                    autoComplete="address-level3"
                                     value={address.locality}
                                     onChange={handleAddressChange}
                                     placeholder="Locality *"
                                     required
                                 />
 
+                                <label htmlFor="address-city">
+                                    City / District *
+                                </label>
                                 <input
+                                    id="address-city"
                                     type="text"
                                     name="city"
+                                    autoComplete="address-level2"
                                     value={address.city}
                                     onChange={handleAddressChange}
                                     placeholder="City / District *"
                                     required
                                 />
 
+                                <label htmlFor="address-state">
+                                    State *
+                                </label>
                                 <select
+                                    id="address-state"
                                     name="state"
+                                    autoComplete="address-level1"
                                     value={address.state}
                                     onChange={handleAddressChange}
                                     required
@@ -952,33 +884,45 @@ export default function MyAccount({ demoMode = false }) {
 
                             <form onSubmit={handlePasswordSave}>
 
+                                <label htmlFor="current-password">
+                                    Current Password
+                                </label>
                                 <input
+                                    id="current-password"
                                     type="password"
                                     name="currentPassword"
+                                    autoComplete="current-password"
                                     value={passwordData.currentPassword}
                                     onChange={handlePasswordChange}
                                     placeholder="Current Password (if already set)"
-                                    autoComplete="current-password"
                                 />
 
+                                <label htmlFor="new-password">
+                                    New Password
+                                </label>
                                 <input
+                                    id="new-password"
                                     type="password"
                                     name="newPassword"
+                                    autoComplete="new-password"
                                     value={passwordData.newPassword}
                                     onChange={handlePasswordChange}
                                     placeholder="New Password"
-                                    autoComplete="new-password"
                                     minLength="8"
                                     required
                                 />
 
+                                <label htmlFor="confirm-password">
+                                    Confirm Password
+                                </label>
                                 <input
+                                    id="confirm-password"
                                     type="password"
                                     name="confirmPassword"
+                                    autoComplete="new-password"
                                     value={passwordData.confirmPassword}
                                     onChange={handlePasswordChange}
                                     placeholder="Confirm Password"
-                                    autoComplete="new-password"
                                     minLength="8"
                                     required
                                 />
@@ -1022,10 +966,13 @@ export default function MyAccount({ demoMode = false }) {
                             <div className="notification-card">
 
                                 <div className="notification-row">
-                                    <span>Email</span>
+                                    <label htmlFor="notification-email">
+                                        Email
+                                    </label>
 
                                     <label className="notification-switch">
                                         <input
+                                            id="notification-email"
                                             type="checkbox"
                                             name="email"
                                             checked={notifications.email}
@@ -1036,10 +983,13 @@ export default function MyAccount({ demoMode = false }) {
                                 </div>
 
                                 <div className="notification-row">
-                                    <span>SMS</span>
+                                    <label htmlFor="notification-sms">
+                                        SMS
+                                    </label>
 
                                     <label className="notification-switch">
                                         <input
+                                            id="notification-sms"
                                             type="checkbox"
                                             name="sms"
                                             checked={notifications.sms}
@@ -1050,10 +1000,13 @@ export default function MyAccount({ demoMode = false }) {
                                 </div>
 
                                 <div className="notification-row">
-                                    <span>WhatsApp</span>
+                                    <label htmlFor="notification-whatsapp">
+                                        WhatsApp
+                                    </label>
 
                                     <label className="notification-switch">
                                         <input
+                                            id="notification-whatsapp"
                                             type="checkbox"
                                             name="whatsapp"
                                             checked={notifications.whatsapp}

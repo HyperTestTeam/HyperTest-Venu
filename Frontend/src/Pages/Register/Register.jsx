@@ -1,122 +1,38 @@
 
-import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import SlideCommit from "../../Components/SlideCommit/SlideCommit";
 import rewardsBoxImg from "../../assets/zaylope-rewards-box.jpg";
 import "./Register.css";
 import API from "../../Services/api";
 
-const sanitizeGoogleName = (name) =>
-    (name || "")
-        .replace(/[^a-zA-Z\s]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-
-const getInitialGoogleState = (state) => {
-    if (!state || (!state.googlePrefill && state.resumeStep !== 3)) {
-        return {
-            hasPrefill: false,
-            fullName: "",
-            email: "",
-            googleVerifiedEmail: "",
-            currentStep: 1,
-            applicantId: null,
-            verificationType: "",
-            otpSent: false,
-            otpVerified: false,
-            success: "",
-        };
-    }
-
-    const prefillEmail = (state.googlePrefill?.email || "")
-        .trim()
-        .toLowerCase();
-    const prefillName = sanitizeGoogleName(state.googlePrefill?.full_name);
-
-    if (state.resumeStep === 3 && state.applicantId) {
-        return {
-            hasPrefill: true,
-            fullName: prefillName,
-            email: prefillEmail,
-            googleVerifiedEmail: prefillEmail,
-            currentStep: 3,
-            applicantId: state.applicantId,
-            verificationType: state.verificationType || "email",
-            otpSent: true,
-            otpVerified: true,
-            success:
-                state.notice ||
-                "Please complete your membership payment to finish registration.",
-        };
-    }
-
-    return {
-        hasPrefill: true,
-        fullName: prefillName,
-        email: prefillEmail,
-        googleVerifiedEmail: prefillEmail,
-        currentStep: 1,
-        applicantId: null,
-        verificationType: "",
-        otpSent: false,
-        otpVerified: false,
-        success:
-            state.notice ||
-            "Google account verified. Please enter your 10-digit mobile number and choose an OTP verification method.",
-    };
-};
-
 export default function Register() {
     const navigate = useNavigate();
-    const location = useLocation();
-    const [initialGoogleState] = useState(() =>
-        getInitialGoogleState(location.state)
-    );
 
-    const [formData, setFormData] = useState(() => ({
-        full_name: initialGoogleState.fullName,
+    const [formData, setFormData] = useState({
+        full_name: "",
         mobile_number: "",
-        email: initialGoogleState.email,
-    }));
-    const [googleVerifiedEmail, setGoogleVerifiedEmail] = useState(
-        initialGoogleState.googleVerifiedEmail
-    );
+        email: "",
+    });
 
-    const [currentStep, setCurrentStep] = useState(
-        initialGoogleState.currentStep
-    );
-    const [applicantId, setApplicantId] = useState(
-        initialGoogleState.applicantId
-    );
+    const [currentStep, setCurrentStep] = useState(1);
+    const [applicantId, setApplicantId] = useState(null);
 
-    const [verificationType, setVerificationType] = useState(
-        initialGoogleState.verificationType
-    );
+    const [verificationType, setVerificationType] = useState("");
     const [otp, setOtp] = useState("");
-    const [otpSent, setOtpSent] = useState(initialGoogleState.otpSent);
-    const [otpVerified, setOtpVerified] = useState(
-        initialGoogleState.otpVerified
-    );
+    const [otpSent, setOtpSent] = useState(false);
+    const [otpVerified, setOtpVerified] = useState(false);
 
     const [paymentMethod, setPaymentMethod] = useState("");
 
     const [loading, setLoading] = useState(false);
-    const [success, setSuccess] = useState(initialGoogleState.success);
+    const [success, setSuccess] = useState("");
     const [error, setError] = useState("");
 
     const registrationAmount = 599;
 
     const steps = ["Personal Details", "Verification", "Payment"];
-
-    useEffect(() => {
-        if (
-            location.state &&
-            (location.state.googlePrefill || location.state.resumeStep === 3)
-        ) {
-            navigate(location.pathname, { replace: true, state: null });
-        }
-    }, [location.pathname, location.state, navigate]);
 
     const loadRazorpayScript = () => {
         return new Promise((resolve) => {
@@ -142,18 +58,8 @@ export default function Register() {
             return "Please enter a valid 10-digit mobile number.";
         }
 
-        const isGoogleEmail =
-            Boolean(googleVerifiedEmail) &&
-            formData.email === googleVerifiedEmail;
-
-        const isValidEmail = isGoogleEmail
-            ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)
-            : /^[a-zA-Z0-9._%+-]+@gmail\.com$/.test(formData.email);
-
-        if (!isValidEmail) {
-            return isGoogleEmail
-                ? "Please enter a valid email address."
-                : "Please enter a valid Gmail address.";
+        if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/.test(formData.email)) {
+            return "Please enter a valid Gmail address.";
         }
 
         return "";
@@ -475,62 +381,6 @@ export default function Register() {
         }
     };
 
-    const handleGoogleRegister = async (credentialResponse) => {
-        setError("");
-        setSuccess("");
-
-        if (applicantId) {
-            setError(
-                "Registration is already in progress for this session. Please continue verification or refresh to start over."
-            );
-            return;
-        }
-
-        const credential = credentialResponse?.credential;
-        if (!credential) {
-            setError("Google sign-in did not return a credential. Please try again.");
-            return;
-        }
-
-        setLoading(true);
-
-        try {
-            const response = await API.post("applicants/google/register/", {
-                credential,
-            });
-
-            const googleUser = response.data?.google_user;
-            if (!googleUser?.email) {
-                throw new Error("Unable to retrieve Google account details.");
-            }
-
-            const normalizedEmail = googleUser.email.trim().toLowerCase();
-            const cleanName = sanitizeGoogleName(googleUser.full_name);
-
-            setFormData((prev) => ({
-                ...prev,
-                full_name: cleanName || prev.full_name,
-                email: normalizedEmail,
-            }));
-            setGoogleVerifiedEmail(normalizedEmail);
-            setCurrentStep(1);
-            setSuccess(
-                response.data?.message ||
-                "Google account verified. Please enter your mobile number and choose an OTP verification method."
-            );
-        } catch (err) {
-            const data = err.response?.data;
-            setError(
-                data?.error ||
-                data?.message ||
-                err.message ||
-                "Google registration failed. Please try again."
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
-
     const selectedContact =
         verificationType === "mobile"
             ? formData.mobile_number
@@ -845,10 +695,15 @@ export default function Register() {
 
                     <div className="register-google-wrapper">
                         <GoogleLogin
-                            onSuccess={handleGoogleRegister}
+                            onSuccess={() => {
+                                setSuccess("");
+                                setError(
+                                    "Google registration is not connected to the backend yet. Please complete the form above."
+                                );
+                            }}
                             onError={() => {
                                 setSuccess("");
-                                setError("Google sign-in was cancelled or unsuccessful.");
+                                setError("Google sign-in was unsuccessful.");
                             }}
                             useOneTap={false}
                             auto_select={false}

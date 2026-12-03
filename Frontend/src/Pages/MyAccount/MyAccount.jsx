@@ -1,5 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Camera, X } from "lucide-react";
 import API from "../../Services/api";
+import UserAvatar from "../../Components/UserAvatar/UserAvatar";
+import { getSavedAvatar, resizeImageFile, setSavedAvatar, setSavedGender } from "../../Components/UserAvatar/avatarStorage";
 import "./MyAccount.css";
 
 export default function MyAccount() {
@@ -9,6 +12,31 @@ export default function MyAccount() {
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+    const avatarInputRef = useRef(null);
+    const [hasCustomAvatar, setHasCustomAvatar] = useState(() => Boolean(getSavedAvatar()));
+
+    const handleAvatarUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const dataUrl = await resizeImageFile(file);
+            setSavedAvatar(dataUrl);
+            setHasCustomAvatar(true);
+            setMessage("Profile picture updated.");
+            setError("");
+        } catch (err) {
+            setError(err.message || "Could not update profile picture.");
+        } finally {
+            e.target.value = "";
+        }
+    };
+
+    const handleAvatarRemove = () => {
+        setSavedAvatar("");
+        setHasCustomAvatar(false);
+        setMessage("Reverted to default profile picture.");
+        setError("");
+    };
 
     // PROFILE STATE
     const [profile, setProfile] = useState({
@@ -250,6 +278,7 @@ export default function MyAccount() {
     // PROFILE INPUT HANDLER
     const handleChange = (e) => {
         const { name, value } = e.target;
+        if (name === "gender") setSavedGender(value);
 
         setProfile((prev) => ({
             ...prev,
@@ -496,13 +525,15 @@ export default function MyAccount() {
         <div className="my-account-page">
 
             {/* ACCOUNT TABS */}
-            <div className="account-tabs">
-                {tabs.map((tab) => (
+            <div className="account-tabs" role="tablist" aria-label="Account setup steps">
+                {tabs.map((tab, index) => (
                     <button
                         key={tab}
                         type="button"
+                        role="tab"
+                        aria-selected={activeTab === tab}
                         className={
-                            activeTab === tab ? "active" : ""
+                            activeTab === tab ? "active" : index < tabs.indexOf(activeTab) ? "completed-step" : ""
                         }
                         onClick={() => {
                             setActiveTab(tab);
@@ -510,7 +541,10 @@ export default function MyAccount() {
                             setError("");
                         }}
                     >
-                        {tab}
+                        <span className="account-step-num" aria-hidden="true">
+                            {index < tabs.indexOf(activeTab) ? "✓" : index + 1}
+                        </span>
+                        <span className="account-step-label">{tab}</span>
                     </button>
                 ))}
             </div>
@@ -550,11 +584,21 @@ export default function MyAccount() {
                             className="account-profile-form"
                             onSubmit={handleSave}
                         >
-                            <div
-                                className="account-avatar"
-                                aria-label="Profile avatar"
-                            >
-                                👤
+                            <div className="account-avatar-wrap">
+                                <input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarUpload} style={{ display: "none" }} aria-label="Choose profile picture from gallery" />
+                                <button type="button" className="account-avatar account-avatar-trigger" onClick={() => avatarInputRef.current?.click()} title="Change profile picture" aria-label="Change profile picture">
+                                    <UserAvatar genderOverride={profile.gender} alt={profile.name || "Profile avatar"} />
+                                </button>
+                                <div className="account-avatar-badges">
+                                    <button type="button" className="account-avatar-camera" onClick={() => avatarInputRef.current?.click()} title="Choose from gallery" aria-label="Choose from gallery">
+                                        <Camera size={14} aria-hidden="true" />
+                                    </button>
+                                    {hasCustomAvatar && (
+                                        <button type="button" className="account-avatar-clear" onClick={handleAvatarRemove} title="Use default avatar" aria-label="Use default avatar">
+                                            <X size={13} aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
                             </div>
 
                             {/* MEMBERSHIP ID */}

@@ -963,6 +963,7 @@
 
 /* ==========================================
    MEMBERSHIP ID
+========================================== */
 
 .account-membership-id {
     margin: 18px 0 24px;
@@ -1017,5 +1018,4 @@
     .membership-value strong {
         font-size: 14px;
     }
-}
 }

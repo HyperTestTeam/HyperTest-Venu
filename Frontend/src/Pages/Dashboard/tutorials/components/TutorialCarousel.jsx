@@ -6,6 +6,8 @@ const TutorialGuideDialog = lazy(() => import('./TutorialGuideDialog'));
 
 export default function TutorialCarousel() {
   const trackRef = useRef(null);
+  const triggerRef = useRef(null);
+  const closeBtnRef = useRef(null);
   const pointerRef = useRef(null);
 
   const [activeTutorial, setActiveTutorial] = useState(null);
@@ -33,9 +35,32 @@ export default function TutorialCarousel() {
     pointerRef.current = null;
   };
 
-  const openTutorial = (tutorial) => {
+  // Modal focus, Escape, and body scroll lock
+  useEffect(() => {
+    if (!activeTutorial) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeBtnRef.current?.focus();
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setActiveTutorial(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+      triggerRef.current?.focus();
+    };
+  }, [activeTutorial]);
+
+  const openTutorial = (tutorial, event) => {
+    triggerRef.current = event.currentTarget;
     setActiveTutorial(tutorial);
   };
+
+  const hasValidVideo = Boolean(activeTutorial?.available && activeTutorial?.youtubeVideoId);
 
   return (
     <section
@@ -61,8 +86,8 @@ export default function TutorialCarousel() {
             key={tutorial.id}
             type="button"
             className="af-yt-card"
-            onClick={() => openTutorial(tutorial)}
-            aria-label={`${tutorial.title}${tutorial.videoUrl ? ' — Play video' : ' — Open quick guide'}`}
+            onClick={(e) => openTutorial(tutorial, e)}
+            aria-label={`${tutorial.title}${tutorial.available && tutorial.youtubeVideoId ? ' — Play video' : ' — Coming soon'}`}
           >
             <div className="af-yt-thumb-wrap">
               <img

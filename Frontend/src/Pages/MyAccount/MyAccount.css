@@ -286,11 +286,20 @@
     box-shadow: 0 14px 36px rgba(4, 78, 55, 0.07);
 }
 
-/* Profile avatar badge */
-.account-avatar {
+/* Profile avatar badge + compact camera overlay */
+.account-avatar-wrap {
+    position: relative;
     width: 78px;
     height: 78px;
     margin: 0 0 28px;
+}
+
+.account-avatar {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -300,6 +309,63 @@
     color: #044e37;
     font-size: 36px;
     box-shadow: 0 10px 24px rgba(0, 138, 92, 0.14);
+}
+
+.account-avatar-trigger {
+    cursor: pointer;
+    min-height: 0;
+    transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.account-avatar-trigger:hover {
+    transform: scale(1.03);
+    box-shadow: 0 12px 26px rgba(0, 138, 92, 0.2);
+}
+
+.account-avatar-badges {
+    position: absolute;
+    right: -14px;
+    bottom: -2px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    z-index: 2;
+}
+
+.account-avatar-badges .account-avatar-camera,
+.account-avatar-badges .account-avatar-clear {
+    position: static;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+.account-avatar-badges .account-avatar-camera {
+    border: 2px solid #ffffff;
+    background: #007c59;
+    color: #ffffff;
+}
+
+.account-avatar-badges .account-avatar-camera:hover {
+    background: #006644;
+}
+
+.account-avatar-badges .account-avatar-clear {
+    border: 2px solid #ffffff;
+    background: #334155;
+    color: #ffffff;
+}
+
+.account-avatar-badges .account-avatar-clear:hover {
+    background: #b42318;
 }
 
 /* Two-column horizontal label + input alignment */
@@ -809,10 +875,9 @@
         width: 100%;
     }
 
-    .account-avatar {
+    .account-avatar-wrap {
         width: 72px;
         height: 72px;
-        font-size: 32px;
         margin-bottom: 24px;
     }
 }
@@ -843,10 +908,9 @@
         border-radius: 16px;
     }
 
-    .account-avatar {
+    .account-avatar-wrap {
         width: 64px;
         height: 64px;
-        font-size: 28px;
         margin-bottom: 20px;
     }
 

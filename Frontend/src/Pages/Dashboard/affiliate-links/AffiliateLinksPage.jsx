@@ -188,12 +188,19 @@ export default function AffiliateLinksPage({
         </div>
 
         {activeTool === 'Product preview' ? (
-          <>
+          <div className="af-link-preview-pane">
             <div className="af-links-tool-heading">
-              <Link2 size={26} aria-hidden="true" />
-              <h2>{isConverter ? 'Product link preview' : 'Demo short-link preview'}</h2>
+              <span className="af-links-tool-icon" aria-hidden="true">
+                <Link2 size={20} />
+              </span>
+              <div>
+                <h2>{isConverter ? 'Product link preview' : 'Demo short-link preview'}</h2>
+                <p className="af-links-tool-subtitle">
+                  Paste an approved store URL to inspect how the preview card renders.
+                </p>
+              </div>
             </div>
-            <form onSubmit={convert}>
+            <form className="af-links-form" onSubmit={convert}>
               <label htmlFor="af-url">Eligible Zaylo product URL</label>
               <div className="af-input-row">
                 <input
@@ -205,34 +212,42 @@ export default function AffiliateLinksPage({
                   onChange={event => setUrl(event.target.value)}
                   aria-describedby={urlError ? 'af-url-error' : undefined}
                 />
-                <button className="af-primary">Preview demo link</button>
+                <button type="submit" className="af-primary">Preview demo link</button>
               </div>
-              {urlError && <p id="af-url-error" role="alert">{urlError}</p>}
+              {urlError && <p id="af-url-error" className="af-links-error" role="alert">{urlError}</p>}
             </form>
-            <p>Only exact domains in VITE_ZAYLO_STORE_DOMAINS are accepted. This preview does not create a tracked affiliate link or shorten the URL.</p>
-            <h3>Or try an original sample product</h3>
-            <div className="af-chips">
-              {catalog.map(product => (
-                <button
-                  type="button"
-                  key={product.id}
-                  onClick={() => {
-                    setHistory(items => [
-                      { product, created: new Date().toLocaleTimeString('en-IN') },
-                      ...items,
-                    ].slice(0, 10));
-                    setPreview(product);
-                  }}
-                >
-                  {product.name} →
-                </button>
-              ))}
-            </div>
-          </>
+            <p className="af-links-hint">
+              Only exact domains in <code>VITE_ZAYLO_STORE_DOMAINS</code> are accepted. This preview does not create a tracked affiliate link or shorten the URL.
+            </p>
+            {catalog?.length > 0 && (
+              <div className="af-links-samples">
+                <h3>Or try an original sample product</h3>
+                <div className="af-chips">
+                  {catalog.map(product => (
+                    <button
+                      type="button"
+                      key={product.id}
+                      onClick={() => {
+                        setHistory(items => [
+                          { product, created: new Date().toLocaleTimeString('en-IN') },
+                          ...items,
+                        ].slice(0, 10));
+                        setPreview(product);
+                      }}
+                    >
+                      {product.name} →
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         ) : (
           <div className="af-link-workbench">
             <div className="af-links-tool-heading">
-              <Link2 size={26} aria-hidden="true" />
+              <span className="af-links-tool-icon" aria-hidden="true">
+                <Link2 size={20} />
+              </span>
               <h2>{activeTool}</h2>
             </div>
             <p className="af-links-tool-description">
@@ -316,7 +331,13 @@ export default function AffiliateLinksPage({
                   <button type="button" onClick={() => copy(entry.product)}><Copy size={16} /> Copy</button>
                 </div>
               </div>
-            )) : <p>No previews yet. Select a sample product above.</p>}
+            )) : (
+              <p className="af-links-empty">
+                {catalog?.length
+                  ? 'No previews yet. Select a sample product or paste an eligible URL above.'
+                  : 'No previews yet. Paste an eligible product URL above to generate a preview.'}
+              </p>
+            )}
           </div>
         </Section>
       )}

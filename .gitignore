@@ -22,6 +22,9 @@ Frontend/node_modules/
 Frontend/dist/
 Frontend/build/
 
+# Generated frontend testing artifacts
+Frontend/artifacts/
+
 # IDE and OS
 .vscode/
 .idea/

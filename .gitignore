@@ -33,3 +33,4 @@ Backend/venv/
 # Database backups
 Backend/zaylope_before_duplicate_cleanup.sql
 *.sql
+/Frontend/artifacts/

@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 
 from rest_framework import generics, status
 from rest_framework.response import Response
@@ -46,6 +47,8 @@ from .otp_service import (
     validate_otp_record,
     send_otp_email,
 )
+
+from registrations.models import AffiliateEarningsWallet
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +171,18 @@ class ApplicantRegistrationView(generics.CreateAPIView):
     queryset = Applicant.objects.all()
     serializer_class = ApplicantSerializer
 
+    def perform_create(self, serializer):
+
+        # Create applicant and wallet together.
+        # A new wallet starts with the model's ₹0.00 defaults.
+        with transaction.atomic():
+
+            applicant = serializer.save()
+
+            AffiliateEarningsWallet.objects.get_or_create(
+                applicant=applicant
+            )
+
     def create(self, request, *args, **kwargs):
 
         email = (request.data.get("email") or "").strip().lower()
@@ -191,7 +206,14 @@ class ApplicantRegistrationView(generics.CreateAPIView):
                 )
 
                 serializer.is_valid(raise_exception=True)
-                serializer.save()
+
+                with transaction.atomic():
+
+                    applicant = serializer.save()
+
+                    AffiliateEarningsWallet.objects.get_or_create(
+                        applicant=applicant
+                    )
 
                 return Response(
                     serializer.data,

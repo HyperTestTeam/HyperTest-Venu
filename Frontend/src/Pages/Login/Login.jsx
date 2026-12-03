@@ -224,11 +224,16 @@ function Login() {
                         className="continue-btn"
                         disabled={loading}
                     >
-                        {loading
-                            ? "Please wait..."
-                            : otpSent
-                                ? "Verify OTP"
-                                : "Send OTP"}
+                        {loading ? (
+                            <span className="z-btn-loading">
+                                <span className="z-inline-spinner" aria-hidden="true" />
+                                Please wait...
+                            </span>
+                        ) : otpSent ? (
+                            "Verify OTP"
+                        ) : (
+                            "Send OTP"
+                        )}
                     </button>
 
                     {otpSent && (

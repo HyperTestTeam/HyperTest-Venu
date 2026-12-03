@@ -201,18 +201,19 @@ class AffiliateEarningsWallet(models.Model):
         related_name='affiliate_earnings_wallet'
     )
 
-    # Temporary test balance.
-    # Remove this default before enabling real earnings.
+    # Every new user starts with zero earnings.
+    # Actual affiliate commissions are credited separately.
+
     total_earnings = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        default=Decimal('1000.00')
+        default=Decimal('0.00')
     )
 
     available_balance = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        default=Decimal('1000.00')
+        default=Decimal('0.00')
     )
 
     pending_withdrawal = models.DecimalField(
@@ -271,7 +272,6 @@ class Withdrawal(models.Model):
         choices=PAYMENT_METHODS
     )
 
-    # Used only when the applicant selects UPI.
     upi_id = models.CharField(
         max_length=100,
         blank=True,

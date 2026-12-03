@@ -117,6 +117,31 @@
     color: #6ee7b7;
 }
 
+/* ZAYLOPE REWARDS BOX IMAGE */
+.zaylope-festival-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1.5px solid rgba(110, 231, 183, 0.35);
+    box-shadow: 0 18px 36px rgba(2, 44, 34, 0.34);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.zaylope-festival-box:hover {
+    transform: translateY(-4px) scale(1.015);
+    box-shadow: 0 24px 44px rgba(2, 44, 34, 0.42);
+}
+
+.festival-box-image {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center center;
+}
+
 .register-perks-list {
     list-style: none;
     margin: 0;
@@ -425,6 +450,42 @@
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
 }
 
+/* OR DIVIDER & GOOGLE SIGN-IN */
+.register-or-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    width: 100%;
+    margin: 20px 0;
+}
+
+.register-or-divider span {
+    flex: 1;
+    height: 1px;
+    background: #e2e8f0;
+}
+
+.register-or-divider p {
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    margin: 0;
+}
+
+.register-google-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
+    border: 1.5px solid #111827;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
 /* HIGHLIGHTED LOGIN SWITCH */
 .register-login-switch {
     display: flex;
@@ -619,7 +680,8 @@
         margin-bottom: 16px;
     }
 
-    .register-perks-list {
+    .register-perks-list,
+    .zaylope-festival-box {
         display: none;
     }
 

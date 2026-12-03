@@ -19,49 +19,58 @@ from .models import (
 
 
 # ==========================================
-# COUPON COIN WALLET - EXISTING API
+# COMMON APPLICANT LOOKUP
+# ==========================================
+
+def get_logged_in_applicant(request):
+    try:
+        return Applicant.objects.get(email=request.user.email)
+    except Applicant.DoesNotExist:
+        return None
+
+
+# ==========================================
+# COUPON COIN WALLET API
 # ==========================================
 
 class CouponCoinWalletView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        try:
-            applicant = Applicant.objects.get(
-                email=request.user.email
-            )
 
-            wallet, created = CouponCoinWallet.objects.get_or_create(
-                applicant=applicant
-            )
+        applicant = get_logged_in_applicant(request)
 
-            transactions = CouponCoinTransaction.objects.filter(
-                wallet=wallet
-            ).order_by('-created_at')
-
-            transaction_history = []
-
-            for item in transactions:
-                transaction_history.append({
-                    "id": item.id,
-                    "type": item.transaction_type,
-                    "amount": item.amount,
-                    "balance_after": item.balance_after,
-                    "description": item.description,
-                    "created_at": item.created_at,
-                })
-
-            return Response({
-                "success": True,
-                "balance": wallet.balance,
-                "transactions": transaction_history,
-            })
-
-        except Applicant.DoesNotExist:
+        if not applicant:
             return Response({
                 "success": False,
                 "message": "Applicant account not found."
             }, status=status.HTTP_404_NOT_FOUND)
+
+        wallet, created = CouponCoinWallet.objects.get_or_create(
+            applicant=applicant
+        )
+
+        transactions = CouponCoinTransaction.objects.filter(
+            wallet=wallet
+        ).order_by('-created_at')
+
+        transaction_history = []
+
+        for item in transactions:
+            transaction_history.append({
+                "id": item.id,
+                "type": item.transaction_type,
+                "amount": item.amount,
+                "balance_after": item.balance_after,
+                "description": item.description,
+                "created_at": item.created_at,
+            })
+
+        return Response({
+            "success": True,
+            "balance": wallet.balance,
+            "transactions": transaction_history,
+        })
 
 
 # ==========================================
@@ -72,28 +81,28 @@ class AffiliateEarningsWalletView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        try:
-            applicant = Applicant.objects.get(
-                email=request.user.email
-            )
 
-            wallet, created = AffiliateEarningsWallet.objects.get_or_create(
-                applicant=applicant
-            )
+        applicant = get_logged_in_applicant(request)
 
-            return Response({
-                "success": True,
-                "total_earnings": str(wallet.total_earnings),
-                "available_balance": str(wallet.available_balance),
-                "pending_withdrawal": str(wallet.pending_withdrawal),
-                "withdrawn_balance": str(wallet.withdrawn_balance),
-            })
-
-        except Applicant.DoesNotExist:
+        if not applicant:
             return Response({
                 "success": False,
                 "message": "Applicant account not found."
             }, status=status.HTTP_404_NOT_FOUND)
+
+        # Every applicant gets their own wallet.
+        # Model defaults are ₹0.00.
+        wallet, created = AffiliateEarningsWallet.objects.get_or_create(
+            applicant=applicant
+        )
+
+        return Response({
+            "success": True,
+            "total_earnings": str(wallet.total_earnings),
+            "available_balance": str(wallet.available_balance),
+            "pending_withdrawal": str(wallet.pending_withdrawal),
+            "withdrawn_balance": str(wallet.withdrawn_balance),
+        })
 
 
 # ==========================================
@@ -103,54 +112,57 @@ class AffiliateEarningsWalletView(APIView):
 class WithdrawalView(APIView):
     permission_classes = [IsAuthenticated]
 
-    # GET: Withdrawal history
+    # --------------------------------------
+    # GET: Logged-in user's withdrawal history
+    # --------------------------------------
+
     def get(self, request):
-        try:
-            applicant = Applicant.objects.get(
-                email=request.user.email
-            )
 
-            wallet, created = AffiliateEarningsWallet.objects.get_or_create(
-                applicant=applicant
-            )
+        applicant = get_logged_in_applicant(request)
 
-            withdrawals = Withdrawal.objects.filter(
-                wallet=wallet
-            ).order_by('-created_at')
-
-            history = []
-
-            for item in withdrawals:
-                history.append({
-                    "id": item.id,
-                    "amount": str(item.amount),
-                    "payment_method": item.payment_method,
-                    "status": item.status,
-                    "payout_reference": item.payout_reference,
-                    "failure_reason": item.failure_reason,
-                    "created_at": item.created_at,
-                    "updated_at": item.updated_at,
-                    "completed_at": item.completed_at,
-                })
-
-            return Response({
-                "success": True,
-                "withdrawals": history,
-            })
-
-        except Applicant.DoesNotExist:
+        if not applicant:
             return Response({
                 "success": False,
                 "message": "Applicant account not found."
             }, status=status.HTTP_404_NOT_FOUND)
 
+        wallet, created = AffiliateEarningsWallet.objects.get_or_create(
+            applicant=applicant
+        )
+
+        withdrawals = Withdrawal.objects.filter(
+            wallet=wallet
+        ).order_by('-created_at')
+
+        history = []
+
+        for item in withdrawals:
+            history.append({
+                "id": item.id,
+                "amount": str(item.amount),
+                "payment_method": item.payment_method,
+                "status": item.status,
+                "payout_reference": item.payout_reference,
+                "failure_reason": item.failure_reason,
+                "created_at": item.created_at,
+                "updated_at": item.updated_at,
+                "completed_at": item.completed_at,
+            })
+
+        return Response({
+            "success": True,
+            "withdrawals": history,
+        })
+
+    # --------------------------------------
     # POST: Create withdrawal request
+    # --------------------------------------
+
     def post(self, request):
-        try:
-            applicant = Applicant.objects.get(
-                email=request.user.email
-            )
-        except Applicant.DoesNotExist:
+
+        applicant = get_logged_in_applicant(request)
+
+        if not applicant:
             return Response({
                 "success": False,
                 "message": "Applicant account not found."
@@ -160,7 +172,7 @@ class WithdrawalView(APIView):
         payment_method = request.data.get("payment_method")
         upi_id = str(request.data.get("upi_id") or "").strip()
 
-        # Validate amount
+        # Validate withdrawal amount
         try:
             amount = Decimal(str(amount_value))
         except (InvalidOperation, TypeError, ValueError):
@@ -189,6 +201,7 @@ class WithdrawalView(APIView):
 
         # Validate bank details
         if payment_method == "BANK":
+
             bank_exists = ApplicantBankDetails.objects.filter(
                 applicant=applicant
             ).exists()
@@ -201,6 +214,7 @@ class WithdrawalView(APIView):
 
         # Validate UPI ID
         if payment_method == "UPI":
+
             if (
                 not upi_id
                 or "@" not in upi_id
@@ -213,16 +227,23 @@ class WithdrawalView(APIView):
                 }, status=status.HTTP_400_BAD_REQUEST)
 
         try:
+
             with transaction.atomic():
 
+                # Create or retrieve only this applicant's wallet.
                 wallet, created = AffiliateEarningsWallet.objects.get_or_create(
                     applicant=applicant
                 )
 
+                # Lock the wallet to prevent simultaneous withdrawals
+                # from spending the same available balance.
                 locked_wallet = (
                     AffiliateEarningsWallet.objects
                     .select_for_update()
-                    .get(pk=wallet.pk)
+                    .get(
+                        pk=wallet.pk,
+                        applicant=applicant
+                    )
                 )
 
                 if amount > locked_wallet.available_balance:
@@ -234,7 +255,7 @@ class WithdrawalView(APIView):
                         ),
                     }, status=status.HTTP_400_BAD_REQUEST)
 
-                # Reserve the withdrawal amount
+                # Reserve withdrawal amount
                 locked_wallet.available_balance -= amount
                 locked_wallet.pending_withdrawal += amount
 
@@ -262,15 +283,18 @@ class WithdrawalView(APIView):
                     "status": withdrawal.status,
                     "created_at": withdrawal.created_at,
                 },
-                "available_balance": str(
-                    locked_wallet.available_balance
-                ),
+                "total_earnings": str(locked_wallet.total_earnings),
+                "available_balance": str(locked_wallet.available_balance),
                 "pending_withdrawal": str(
                     locked_wallet.pending_withdrawal
+                ),
+                "withdrawn_balance": str(
+                    locked_wallet.withdrawn_balance
                 ),
             }, status=status.HTTP_201_CREATED)
 
         except Exception as error:
+
             print("WITHDRAWAL REQUEST ERROR:", repr(error))
 
             return Response({

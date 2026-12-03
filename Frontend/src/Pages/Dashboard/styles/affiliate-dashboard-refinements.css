@@ -33,7 +33,7 @@
 .af-sidebar nav a { min-height: 44px; padding: 10px 12px; border-radius: 9px; gap: 12px; }
 .af-sidebar nav a.active { box-shadow: none; }
 .af-sidebar-note { margin-top: 14px; padding: 12px; }
-.af-main { grid-column: 2; margin: 0; padding: 18px 20px 0; }
+.af-app .af-main { grid-column: 2; margin: 0 !important; min-width: 0; padding: 18px 20px 0; }
 .af-page-content { min-width: 0; }
 .af-page-content>:last-child { margin-bottom: 0; }
 .af-section { margin: 24px 0; }
@@ -1056,9 +1056,24 @@
   flex: 0 0 auto;
 }
 
-.af-share-row .af-whatsapp-share {
-  flex: 1 1 0;
+.af-app .af-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.af-app .af-share-row > *,
+.af-app .af-share-row > button {
+  flex: 1 1 115px;
   min-width: 0;
+  white-space: normal;
+  text-align: center;
+}
+
+.af-app .af-share-row .af-whatsapp-share {
+  flex: 1 1 115px;
+  min-width: 0;
+  white-space: normal;
 }
 
 .af-list-actions {
@@ -1204,4 +1219,30 @@
     font-size: 17px;
     gap: 4px;
   }
+/* Fluid responsiveness for Converter & Affiliate panels */
+.af-app .af-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.af-app .af-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.af-app .af-input-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.af-app .af-list-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.af-app .af-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

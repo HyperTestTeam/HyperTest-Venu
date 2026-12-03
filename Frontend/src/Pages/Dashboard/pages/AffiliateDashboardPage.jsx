@@ -13,7 +13,7 @@ import DashboardHomePage from '../dashboard-home/DashboardHomePage';
 import EarningsHistoryPage from '../../MyEarnings/MyEarnings';
 import NotificationsPage from '../notifications/NotificationsPage';
 import ProductCatalogPage from '../product-catalog/ProductCatalogPage';
-import ProfileSummaryPage from '../profile/ProfileSummaryPage';
+import ProfileSummaryPage from '../../MyAccount/MyAccount';
 import ContestPreviewPage from '../promotions/ContestPreviewPage';
 import SupportPage from '../support/SupportPage';
 import TutorialsPage from '../tutorials/TutorialsPage';

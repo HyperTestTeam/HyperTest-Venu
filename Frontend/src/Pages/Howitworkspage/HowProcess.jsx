@@ -40,7 +40,6 @@ export default function HowProcess() {
               type="button"
               id={`how-step-tab-${index + 1}`}
               className="how-step-tab"
-              data-state={index === active ? 'active' : index < active ? 'completed' : 'inactive'}
               role="tab"
               aria-label={`Step ${index + 1}: ${title}`}
               aria-selected={index === active}

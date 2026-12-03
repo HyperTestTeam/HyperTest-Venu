@@ -515,10 +515,27 @@ export default function MyAccount() {
                 ))}
             </div>
 
-            {/* LOADING */}
+            {/* LOADING ANIMATION */}
             {loading && (
-                <div className="account-loading">
-                    Loading account details...
+                <div className="account-loading" role="status" aria-live="polite">
+                    <div className="account-loader-header">
+                        <div className="account-spinner" aria-hidden="true">
+                            <span />
+                        </div>
+                        <div>
+                            <strong>Loading account details</strong>
+                            <p>Fetching your ZayloPe profile securely...</p>
+                        </div>
+                    </div>
+
+                    <div className="account-skeleton-card" aria-hidden="true">
+                        <div className="skeleton-avatar" />
+                        <div className="skeleton-line skeleton-short" />
+                        <div className="skeleton-line" />
+                        <div className="skeleton-line skeleton-short" />
+                        <div className="skeleton-line" />
+                        <div className="skeleton-line skeleton-btn" />
+                    </div>
                 </div>
             )}
 

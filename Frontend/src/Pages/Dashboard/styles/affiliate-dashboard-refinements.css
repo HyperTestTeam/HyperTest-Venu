@@ -1219,6 +1219,8 @@
     font-size: 17px;
     gap: 4px;
   }
+}
+
 /* Fluid responsiveness for Converter & Affiliate panels */
 .af-app .af-tabs {
   display: flex;

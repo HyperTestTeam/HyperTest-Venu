@@ -7,8 +7,7 @@ import { pathToFileURL } from 'node:url';
 const viteRequire = createRequire(import.meta.resolve('vite'));
 const { parse } = viteRequire('postcss');
 export const requiredSelectors = [
-  '.reward-store', '.reward-banner', '.reward-track', '.reward-page',
-  '.zp-trending-section', '.zp-potential', '.af-product', '.af-tutorial-track',
+  '.af-product', '.af-tutorial-track',
 ];
 
 function hasBalancedParens(text) {

@@ -10,6 +10,14 @@ from rest_framework.test import APITestCase
 
 from .models import Applicant, ApplicantOTP
 from .otp_service import hash_otp
+from .google_auth_service import (
+    GoogleAuthConfigError,
+    GoogleAuthVerificationError,
+    GoogleEmailNotVerifiedError,
+    verify_google_id_token,
+)
+from payments.models import Payment
+from registrations.models import Membership, Registration
 
 
 BREVO_TEST_SETTINGS = {
@@ -305,3 +313,392 @@ class ApplicantOTPFlowTests(APITestCase):
         )
         self.assertNotIn("Access-Control-Allow-Origin", disallowed_res)
         mock_post.assert_not_called()
+
+
+@override_settings(GOOGLE_CLIENT_ID="test-google-client-id.apps.googleusercontent.com")
+class GoogleAuthenticationTests(APITestCase):
+    def setUp(self):
+        self.google_register_url = reverse("google-register-verify")
+        self.google_login_url = reverse("google-login")
+        self.my_account_url = reverse("my-account")
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_verify_google_id_token_validates_claims(self, mock_verify):
+        mock_verify.return_value = {
+            "sub": "google-sub-123",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "User@Gmail.com",
+            "email_verified": True,
+            "name": "Test User",
+        }
+        result = verify_google_id_token("valid.jwt.token")
+        self.assertEqual(result["email"], "user@gmail.com")
+        self.assertEqual(result["full_name"], "Test User")
+        self.assertEqual(result["sub"], "google-sub-123")
+
+        mock_verify.return_value = {
+            "sub": "google-sub-123",
+            "aud": "wrong-client-id",
+            "iss": "https://accounts.google.com",
+            "email": "user@gmail.com",
+            "email_verified": True,
+        }
+        with self.assertRaises(GoogleAuthVerificationError):
+            verify_google_id_token("bad-aud.jwt.token")
+
+        mock_verify.return_value = {
+            "sub": "google-sub-123",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://evil-issuer.example.com",
+            "email": "user@gmail.com",
+            "email_verified": True,
+        }
+        with self.assertRaises(GoogleAuthVerificationError):
+            verify_google_id_token("bad-iss.jwt.token")
+
+        mock_verify.return_value = {
+            "sub": "google-sub-123",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "user@gmail.com",
+            "email_verified": False,
+        }
+        with self.assertRaises(GoogleEmailNotVerifiedError):
+            verify_google_id_token("unverified.jwt.token")
+
+        mock_verify.side_effect = ValueError("Token expired")
+        with self.assertRaises(GoogleAuthVerificationError):
+            verify_google_id_token("expired.jwt.token")
+
+    @override_settings(GOOGLE_CLIENT_ID="")
+    def test_google_auth_fails_closed_when_client_id_missing(self):
+        with self.assertRaises(GoogleAuthConfigError):
+            verify_google_id_token("some.jwt.token")
+
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "some.jwt.token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_register_new_account_returns_verified_profile(self, mock_verify):
+        mock_verify.return_value = {
+            "sub": "sub-new-1",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "accounts.google.com",
+            "email": "newgoogle@gmail.com",
+            "email_verified": True,
+            "name": "New Google User",
+        }
+        res = self.client.post(
+            self.google_register_url,
+            {"credential": "valid-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["verified"])
+        self.assertEqual(res.data["google_user"]["email"], "newgoogle@gmail.com")
+        self.assertEqual(res.data["google_user"]["full_name"], "New Google User")
+        self.assertEqual(Applicant.objects.count(), 0)
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_register_rejects_duplicate_existing_account(self, mock_verify):
+        Applicant.objects.create(
+            full_name="Existing User",
+            mobile_number="9876543210",
+            email="existing@gmail.com",
+            email_verified=True,
+        )
+        mock_verify.return_value = {
+            "sub": "sub-dup-1",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "existing@gmail.com",
+            "email_verified": True,
+            "name": "Existing User",
+        }
+        res = self.client.post(
+            self.google_register_url,
+            {"credential": "valid-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(res.data["code"], "ACCOUNT_EXISTS")
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_register_allows_unverified_draft_prefill(self, mock_verify):
+        Applicant.objects.create(
+            full_name="Draft User",
+            mobile_number="9876543210",
+            email="draft@gmail.com",
+            email_verified=False,
+            mobile_verified=False,
+        )
+        mock_verify.return_value = {
+            "sub": "sub-draft-1",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "draft@gmail.com",
+            "email_verified": True,
+            "name": "Draft User",
+        }
+        res = self.client.post(
+            self.google_register_url,
+            {"credential": "valid-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["verified"])
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_login_existing_active_member_issues_token_and_authenticates(self, mock_verify):
+        applicant = Applicant.objects.create(
+            full_name="Active Member",
+            mobile_number="9876543210",
+            email="active@gmail.com",
+            email_verified=True,
+        )
+        payment = Payment.objects.create(
+            applicant=applicant,
+            amount="599.00",
+            currency="INR",
+            status="SUCCESSFUL",
+        )
+        Registration.objects.create(applicant=applicant, status="REGISTERED")
+        Membership.objects.create(
+            applicant=applicant,
+            payment=payment,
+            status="ACTIVE",
+        )
+        mock_verify.return_value = {
+            "sub": "sub-active-1",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "active@gmail.com",
+            "email_verified": True,
+            "name": "Active Member",
+        }
+
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("token", res.data)
+        self.assertEqual(res.data["email"], "active@gmail.com")
+        self.assertEqual(res.data["redirect_to"], "/dashboard")
+        self.assertEqual(res.data["membership_status"], "ACTIVE")
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {res.data['token']}")
+        profile_res = self.client.get(self.my_account_url)
+        self.assertEqual(profile_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(profile_res.data["email"], "active@gmail.com")
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_login_mobile_verified_member_links_safely(self, mock_verify):
+        applicant = Applicant.objects.create(
+            full_name="Mobile Member",
+            mobile_number="9876543210",
+            email="mobilemember@gmail.com",
+            mobile_verified=True,
+            email_verified=False,
+        )
+        payment = Payment.objects.create(
+            applicant=applicant,
+            amount="599.00",
+            currency="INR",
+            status="SUCCESSFUL",
+        )
+        Registration.objects.create(applicant=applicant, status="REGISTERED")
+        Membership.objects.create(
+            applicant=applicant,
+            payment=payment,
+            status="ACTIVE",
+        )
+        mock_verify.return_value = {
+            "sub": "sub-mobile-1",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "mobilemember@gmail.com",
+            "email_verified": True,
+            "name": "Mobile Member",
+        }
+
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("token", res.data)
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_login_unregistered_account_redirects_to_register(self, mock_verify):
+        mock_verify.return_value = {
+            "sub": "sub-unreg-1",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "unregistered@gmail.com",
+            "email_verified": True,
+            "name": "Unregistered User",
+        }
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(res.data["code"], "ACCOUNT_NOT_FOUND")
+        self.assertEqual(res.data["redirect_to"], "/register")
+        self.assertEqual(res.data["google_user"]["email"], "unregistered@gmail.com")
+        self.assertNotIn("token", res.data)
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_login_blocks_unverified_applicant_unsafe_linking(self, mock_verify):
+        Applicant.objects.create(
+            full_name="Unverified Applicant",
+            mobile_number="9876543210",
+            email="unverifiedapp@gmail.com",
+            email_verified=False,
+            mobile_verified=False,
+        )
+        mock_verify.return_value = {
+            "sub": "sub-unverified-app",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "unverifiedapp@gmail.com",
+            "email_verified": True,
+            "name": "Unverified Applicant",
+        }
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res.data["code"], "VERIFICATION_REQUIRED")
+        self.assertNotIn("token", res.data)
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_login_pending_payment_redirects_to_payment_step(self, mock_verify):
+        applicant = Applicant.objects.create(
+            full_name="Unpaid Applicant",
+            mobile_number="9876543210",
+            email="unpaid@gmail.com",
+            email_verified=True,
+        )
+        mock_verify.return_value = {
+            "sub": "sub-unpaid",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "unpaid@gmail.com",
+            "email_verified": True,
+            "name": "Unpaid Applicant",
+        }
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res.data["code"], "PAYMENT_REQUIRED")
+        self.assertEqual(res.data["next_step"], 3)
+        self.assertEqual(res.data["applicant_id"], applicant.id)
+        self.assertEqual(res.data["redirect_to"], "/register")
+        self.assertNotIn("token", res.data)
+
+    def test_google_login_missing_credential_rejected(self):
+        res = self.client.post(self.google_login_url, {}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_login_invalid_credential_rejected(self, mock_verify):
+        mock_verify.side_effect = ValueError("Invalid token")
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "invalid.token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn("token", res.data)
+
+    @patch("applicants.google_auth_service.id_token.verify_oauth2_token")
+    def test_google_login_rejects_unverified_google_email_and_inactive_membership(self, mock_verify):
+        mock_verify.return_value = {
+            "sub": "sub-unverified-google",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "unverifiedgoogle@gmail.com",
+            "email_verified": False,
+        }
+        unverified_res = self.client.post(
+            self.google_login_url,
+            {"credential": "unverified-email-token"},
+            format="json",
+        )
+        self.assertEqual(unverified_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn("token", unverified_res.data)
+
+        applicant = Applicant.objects.create(
+            full_name="Inactive Member",
+            mobile_number="9876543210",
+            email="inactive@gmail.com",
+            email_verified=True,
+        )
+        payment = Payment.objects.create(
+            applicant=applicant,
+            amount="599.00",
+            currency="INR",
+            status="SUCCESSFUL",
+        )
+        Membership.objects.create(
+            applicant=applicant,
+            payment=payment,
+            status="INACTIVE",
+        )
+        mock_verify.return_value = {
+            "sub": "sub-inactive",
+            "aud": "test-google-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email": "inactive@gmail.com",
+            "email_verified": True,
+        }
+        inactive_res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-token"},
+            format="json",
+        )
+        self.assertEqual(inactive_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(inactive_res.data["code"], "MEMBERSHIP_INACTIVE")
+        self.assertNotIn("token", inactive_res.data)
+
+    @override_settings(**BREVO_TEST_SETTINGS)
+    @patch("applicants.brevo_service.requests.post")
+    def test_existing_email_otp_login_preserved(self, mock_post):
+        applicant = Applicant.objects.create(
+            full_name="Email OTP User",
+            mobile_number="9876543210",
+            email="emailotp@gmail.com",
+            email_verified=True,
+        )
+        mock_post.return_value = _mock_response(201, {"messageId": "<msg-login>"})
+
+        req_res = self.client.post(
+            reverse("login-otp-request"),
+            {"email": "emailotp@gmail.com"},
+            format="json",
+        )
+        self.assertEqual(req_res.status_code, status.HTTP_200_OK)
+
+        ApplicantOTP.objects.filter(applicant=applicant).update(otp_hash=hash_otp("246810"))
+        ver_res = self.client.post(
+            reverse("login-otp-verify"),
+            {"email": "emailotp@gmail.com", "otp": "246810"},
+            format="json",
+        )
+        self.assertEqual(ver_res.status_code, status.HTTP_200_OK)
+        self.assertIn("token", ver_res.data)

@@ -177,3 +177,7 @@ BREVO_API_KEY = os.getenv("BREVO_API_KEY")
 BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL")
 BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "ZayloPe")
 BREVO_API_TIMEOUT = int(os.getenv("BREVO_API_TIMEOUT") or 15)
+
+# Google OAuth Configuration
+
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()

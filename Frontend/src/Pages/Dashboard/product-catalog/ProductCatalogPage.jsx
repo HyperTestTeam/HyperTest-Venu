@@ -5,7 +5,6 @@ const catalogTitles = {
   'flash-deals': 'Top-selling flash deals',
   'most-shared': 'Most shared deals',
   'top-deals': 'Today’s top deals',
-  'smart-affiliate': 'Find your next great share',
 };
 
 export default function ProductCatalogPage({
@@ -27,11 +26,7 @@ export default function ProductCatalogPage({
       <div className="af-page-heading">
         <span className="af-eyebrow">DISCOVER SOMETHING WORTH SHARING</span>
         <h1>{catalogTitles[page]}</h1>
-        <p>
-          {page === 'smart-affiliate'
-            ? 'Illustrative recommendations based on sample categories; no personal profiling is performed.'
-            : 'Original demonstration products. Prices, rates and popularity are samples.'}
-        </p>
+        <p>Original demonstration products. Prices, rates and popularity are samples.</p>
       </div>
       <div className="af-filters">
         <label className="af-filter-search">

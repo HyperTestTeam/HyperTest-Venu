@@ -1,0 +1,225 @@
+{
+  "viewportChecks": [
+    {
+      "viewport": [
+        320,
+        568
+      ],
+      "drawerWidth": 320,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 15,
+      "footerVisible": true,
+      "scrollAreaHeight": 362,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 1
+    },
+    {
+      "viewport": [
+        375,
+        667
+      ],
+      "drawerWidth": 375,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 19,
+      "footerVisible": true,
+      "scrollAreaHeight": 445,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 2
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "drawerWidth": 390,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 19,
+      "footerVisible": true,
+      "scrollAreaHeight": 622,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 2
+    },
+    {
+      "viewport": [
+        430,
+        932
+      ],
+      "drawerWidth": 430,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 19,
+      "footerVisible": true,
+      "scrollAreaHeight": 710,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 2
+    },
+    {
+      "viewport": [
+        768,
+        1024
+      ],
+      "drawerWidth": 653,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 23,
+      "footerVisible": true,
+      "scrollAreaHeight": 806,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 2
+    },
+    {
+      "viewport": [
+        820,
+        1180
+      ],
+      "drawerWidth": 697,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 23,
+      "footerVisible": true,
+      "scrollAreaHeight": 962,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 2
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "drawerWidth": 870,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 23,
+      "footerVisible": true,
+      "scrollAreaHeight": 550,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 3
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "drawerWidth": 760,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 23,
+      "footerVisible": true,
+      "scrollAreaHeight": 502,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 3
+    },
+    {
+      "viewport": [
+        1366,
+        768
+      ],
+      "drawerWidth": 760,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 23,
+      "footerVisible": true,
+      "scrollAreaHeight": 550,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 3
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawerWidth": 760,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 23,
+      "footerVisible": true,
+      "scrollAreaHeight": 682,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 3
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "drawerWidth": 760,
+      "fits": true,
+      "pageOverflow": false,
+      "horizontalOverflow": false,
+      "closeTopRight": true,
+      "headingTopGap": 23,
+      "footerVisible": true,
+      "scrollAreaHeight": 862,
+      "productAreaScrolled": true,
+      "outerScroll": 0,
+      "fixedRegions": true,
+      "columns": 3
+    }
+  ],
+  "tabletLandscapeFinalRetest": {
+    "width": 1024,
+    "columns": 2,
+    "horizontalOverflow": false,
+    "footerVisible": true
+  },
+  "computedBefore": {
+    "padding": "40px 24px 24px",
+    "overflow": "auto",
+    "closePosition": "relative",
+    "closeInset": "12px 12px -12px -12px",
+    "backdropBlur": "blur(4px)"
+  },
+  "computedAfter": {
+    "padding": "0px",
+    "overflow": "hidden",
+    "closePosition": "absolute",
+    "closeTop": 14.67,
+    "closeRight": 14.67,
+    "productsMinHeight": "0px",
+    "productsOverflowY": "auto",
+    "backdropBlur": "none"
+  }
+}

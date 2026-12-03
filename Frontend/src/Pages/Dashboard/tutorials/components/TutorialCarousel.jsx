@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { Clock, Play, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Play } from 'lucide-react';
 import { tutorialsConfig } from '../tutorialsData';
+import TutorialGuideDialog from './TutorialGuideDialog';
 
 export default function TutorialCarousel() {
   const trackRef = useRef(null);
-  const triggerRef = useRef(null);
-  const closeBtnRef = useRef(null);
   const pointerRef = useRef(null);
 
   const [activeTutorial, setActiveTutorial] = useState(null);
@@ -33,32 +32,9 @@ export default function TutorialCarousel() {
     pointerRef.current = null;
   };
 
-  // Modal focus, Escape, and body scroll lock
-  useEffect(() => {
-    if (!activeTutorial) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    closeBtnRef.current?.focus();
-
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setActiveTutorial(null);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener('keydown', onKeyDown);
-      triggerRef.current?.focus();
-    };
-  }, [activeTutorial]);
-
-  const openTutorial = (tutorial, event) => {
-    triggerRef.current = event.currentTarget;
+  const openTutorial = (tutorial) => {
     setActiveTutorial(tutorial);
   };
-
-  const hasValidVideo = Boolean(activeTutorial?.available && activeTutorial?.youtubeVideoId);
 
   return (
     <section
@@ -84,8 +60,8 @@ export default function TutorialCarousel() {
             key={tutorial.id}
             type="button"
             className="af-yt-card"
-            onClick={(e) => openTutorial(tutorial, e)}
-            aria-label={`${tutorial.title}${tutorial.available && tutorial.youtubeVideoId ? ' — Play video' : ' — Coming soon'}`}
+            onClick={() => openTutorial(tutorial)}
+            aria-label={`${tutorial.title}${tutorial.videoUrl ? ' — Play video' : ' — Open quick guide'}`}
           >
             <div className="af-yt-thumb-wrap">
               <img
@@ -108,53 +84,10 @@ export default function TutorialCarousel() {
       </div>
 
       {activeTutorial && (
-        <div
-          className="af-yt-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="af-yt-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveTutorial(null);
-          }}
-        >
-          <div className="af-yt-modal">
-            <div className="af-yt-modal-header">
-              <h3 id="af-yt-modal-title">{activeTutorial.title}</h3>
-              <button
-                ref={closeBtnRef}
-                type="button"
-                className="af-yt-modal-close"
-                aria-label="Close tutorial modal"
-                onClick={() => setActiveTutorial(null)}
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
-            </div>
-
-            {hasValidVideo ? (
-              <div className="af-yt-player-wrap">
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeTutorial.youtubeVideoId)}?rel=0&autoplay=1`}
-                  title={activeTutorial.title}
-                  loading="lazy"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <div className="af-yt-coming-soon">
-                <div className="af-yt-coming-soon-badge">
-                  <Clock size={16} aria-hidden="true" />
-                  <span>Coming Soon</span>
-                </div>
-                <p>{activeTutorial.description}</p>
-                {activeTutorial.duration && (
-                  <small>Planned duration: {activeTutorial.duration}</small>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <TutorialGuideDialog
+          tutorial={activeTutorial}
+          onClose={() => setActiveTutorial(null)}
+        />
       )}
     </section>
   );

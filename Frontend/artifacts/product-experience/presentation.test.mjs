@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { productPresentation } from '../../src/Pages/Dashboard/product-catalog/components/productPresentation.js';
+import { products } from '../../src/Pages/Dashboard/mocks/productCatalogMockData.js';
+import { buildWhatsAppMessage, buildWhatsAppShareUrl } from '../../src/Pages/Dashboard/affiliate-links/whatsappSharing.js';
+const tote=products[0], headphones=products[1];
+assert.equal(productPresentation(tote).earnings, '₹55.92');
+assert.equal(productPresentation(headphones).earnings, '₹149.94');
+assert.equal(productPresentation({...tote,price:0}).earnings,'₹0.00');
+assert.equal(productPresentation({...tote,price:NaN}).hasPrice,false);
+assert.equal(productPresentation({...tote,rate:undefined}).earnings,null);
+assert.equal(productPresentation({...tote,original:500}).showDiscount,false);
+assert.equal(productPresentation({...tote,rate:101}).earnings,null);
+const message=buildWhatsAppMessage(tote,'https://example.test/demo');
+assert.ok(message.includes('Demonstration link (no live affiliate tracking)'));
+assert.ok(!message.includes('Offer price:'));
+assert.ok(buildWhatsAppShareUrl(tote,'https://example.test/demo').startsWith('https://wa.me/?text='));
+console.log('10 presentation and WhatsApp checks passed');

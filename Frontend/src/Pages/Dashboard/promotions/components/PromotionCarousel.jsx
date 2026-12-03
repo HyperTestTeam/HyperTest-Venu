@@ -159,7 +159,7 @@ export default function PromotionCarousel({ suspended = false, promotions = defa
           const visible = !canMove || offset === 0 || (isTablet && offset === 1) || (isDesktop && (offset === 1 || offset === 2));
           return <article key={campaign.id} className={`af-campaign af-campaign-${campaign.tone}`} style={{ width: cardWidth, minWidth: cardWidth, maxWidth: cardWidth }} aria-hidden={!visible} aria-roledescription="slide" aria-label={`${wrap(index + offset, count) + 1} of ${count}`}>
             <Link tabIndex={visible ? 0 : -1} to={affiliatePath(campaign.to)} className="af-campaign-link" aria-label={`${campaign.title} — ${campaign.cta}`} draggable={false}>
-              <img src={`/affiliate/banners/${campaign.id}.webp`} alt={campaign.alt} width="1356" height="750" loading={offset === 0 ? 'eager' : 'lazy'} draggable="false"/>
+              <img src={`/affiliate/banners/${campaign.id}.webp`} alt={campaign.alt} width="1356" height="750" loading={offset === 0 ? 'eager' : 'lazy'} fetchPriority={offset === 0 ? 'high' : undefined} decoding="async" draggable="false"/>
             </Link>
           </article>;
         })}

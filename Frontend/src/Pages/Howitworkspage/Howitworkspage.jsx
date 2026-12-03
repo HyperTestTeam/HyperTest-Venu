@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Icon from './HowIcon';
 import commerceArt from '../../assets/about-final-commerce.webp';
+import commerceArtSmall from '../../assets/about-final-commerce-640.webp';
 import HowProcess from './HowProcess';
 import './HowShared.css';
 import './Howitworkspage.css';
@@ -17,7 +18,9 @@ export default function HowItWorksPage() {
             <Link className="zp-button zp-primary" to={'/register'}>Get Started <Icon name="arrow" /></Link>
           </div>
         </div>
-        <img className="how-hero-art" src={commerceArt} width="1200" height="900" fetchPriority="high"
+        <img className="how-hero-art" src={commerceArt} srcSet={`${commerceArtSmall} 640w, ${commerceArt} 1200w`}
+          sizes="(max-width: 700px) 92vw, (max-width: 1024px) 48vw, 560px"
+          width="1200" height="900" loading="eager" fetchPriority="high" decoding="async"
           alt="A ZayloPe phone surrounded by a product, shopping bags, a referral link and a wallet." />
       </div>
     </section>

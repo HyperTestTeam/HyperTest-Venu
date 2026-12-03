@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { Clock, Play, X } from 'lucide-react';
+import { Suspense, lazy, useRef, useState } from 'react';
+import { Play } from 'lucide-react';
 import { tutorialsConfig } from '../tutorialsData';
+
+const TutorialGuideDialog = lazy(() => import('./TutorialGuideDialog'));
 
 export default function TutorialCarousel() {
   const trackRef = useRef(null);
@@ -108,53 +110,12 @@ export default function TutorialCarousel() {
       </div>
 
       {activeTutorial && (
-        <div
-          className="af-yt-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="af-yt-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveTutorial(null);
-          }}
-        >
-          <div className="af-yt-modal">
-            <div className="af-yt-modal-header">
-              <h3 id="af-yt-modal-title">{activeTutorial.title}</h3>
-              <button
-                ref={closeBtnRef}
-                type="button"
-                className="af-yt-modal-close"
-                aria-label="Close tutorial modal"
-                onClick={() => setActiveTutorial(null)}
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
-            </div>
-
-            {hasValidVideo ? (
-              <div className="af-yt-player-wrap">
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeTutorial.youtubeVideoId)}?rel=0&autoplay=1`}
-                  title={activeTutorial.title}
-                  loading="lazy"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <div className="af-yt-coming-soon">
-                <div className="af-yt-coming-soon-badge">
-                  <Clock size={16} aria-hidden="true" />
-                  <span>Coming Soon</span>
-                </div>
-                <p>{activeTutorial.description}</p>
-                {activeTutorial.duration && (
-                  <small>Planned duration: {activeTutorial.duration}</small>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <TutorialGuideDialog
+            tutorial={activeTutorial}
+            onClose={() => setActiveTutorial(null)}
+          />
+        </Suspense>
       )}
     </section>
   );

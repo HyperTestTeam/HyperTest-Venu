@@ -1,13 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useViewportObserver } from '../../motion/index.js';
 import Icon from './HomeIcon';
 import HomeHowItWorksSection from './HomeHowItWorksSection';
-import EarningsCalculator from './EarningsCalculator';
-import HowToEarnSection from './HowToEarnSection';
-import OurPartners from './OurPartners';
 import { currency, membershipBenefits as benefits } from './HomeData';
 import './HomeSections.css';
+
+const EarningsCalculator = lazy(() => import('./EarningsCalculator'));
+const HowToEarnSection = lazy(() => import('./HowToEarnSection'));
+const OurPartners = lazy(() => import('./OurPartners'));
 
 function BenefitArtwork({ kind }) {
   return <div className={`zp-benefit-art zp-benefit-art-${kind}`} aria-hidden="true">
@@ -124,9 +125,11 @@ export default function HomeSections() {
     </div></section>
 
     <HomeHowItWorksSection />
-    <EarningsCalculator />
-    <HowToEarnSection />
-    <OurPartners />
+    <Suspense fallback={<div style={{ minHeight: 280 }} aria-hidden="true" />}>
+      <EarningsCalculator />
+      <HowToEarnSection />
+      <OurPartners />
+    </Suspense>
     <FinalMembershipCTA />
   </main>;
 }

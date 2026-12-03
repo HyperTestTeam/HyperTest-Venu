@@ -1229,6 +1229,101 @@
   }
 }
 
+/* Product cards size from the carousel track; actions respond to card width. */
+.af-product {
+  container-type: inline-size;
+}
+
+.af-product-body,
+.af-product-price,
+.af-product-price-details {
+  min-width: 0;
+}
+
+.af-product-price-details {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.af-product-price-details del {
+  margin-left: 0;
+}
+
+.af-product .af-pill,
+.af-product .af-campaign-status,
+.af-product h3 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.af-product .af-share-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.af-product .af-share-row > :is(a, button) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  white-space: normal;
+  text-align: center;
+}
+
+.af-product .af-share-row > button svg {
+  flex: 0 0 auto;
+}
+
+.af-product .af-copy {
+  min-height: 44px;
+}
+
+@container (max-width: 290px) {
+  .af-product .af-share-row :is(a, button) span {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .af-track > .af-product {
+    width: min(82%, 340px);
+  }
+
+  .af-product-image img,
+  .af-product-grid .af-product-image img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+  }
+
+  .af-app .af-bottom a span {
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (max-width: 359px) {
+  .af-track > .af-product {
+    width: calc(100% - 8px);
+  }
+
+  .af-app .af-header {
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+
+  .af-app .af-header > .brand {
+    font-size: 17px;
+    gap: 4px;
+  }
+}
+
 /* Fluid responsiveness for Converter & Affiliate panels */
 .af-app .af-tabs {
   display: flex;

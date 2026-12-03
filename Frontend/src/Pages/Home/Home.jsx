@@ -1,7 +1,8 @@
 
 import { useRef } from "react";
 import "./Home.css";
-import heroArt from "../../assets/zaylope-hero-art.png";
+import heroArt from "../../assets/zaylope-hero-art.webp";
+import heroArtMobile from "../../assets/zaylope-hero-art-768.webp";
 import { useNavigate } from "react-router-dom";
 
 const Home = () => {
@@ -37,6 +38,12 @@ const Home = () => {
                 {/* HERO BACKGROUND IMAGE */}
                 <img
                     src={heroArt}
+                    srcSet={`${heroArtMobile} 768w, ${heroArt} 1774w`}
+                    sizes="100vw"
+                    width="1774"
+                    height="887"
+                    loading="eager"
+                    fetchPriority="high"
                     alt="ZayloPe Affiliate Marketing"
                     className="hero-background"
                 />

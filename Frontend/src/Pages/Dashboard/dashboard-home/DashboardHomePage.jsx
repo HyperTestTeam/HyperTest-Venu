@@ -1,9 +1,12 @@
+import { Suspense, lazy } from 'react';
 import CampaignCalendar from '../promotions/components/CampaignCalendar';
-import DealAlert from '../promotions/components/DealAlert';
 import PromotionCarousel from '../promotions/components/PromotionCarousel';
 import TutorialCarousel from '../tutorials/components/TutorialCarousel';
 
-export default function DashboardHomePage({ catalog, modalBlocked, mockContentEnabled = false, catalogUnavailable = false, productSection }) {
+const DealAlert = lazy(() => import('../promotions/components/DealAlert'));
+
+export default function DashboardHomePage({ catalog, modalBlocked, mockContentEnabled = false, catalogUnavailable = false, productSection, rewardAccountId }) {
+
   return (
     <>
       {mockContentEnabled && <PromotionCarousel suspended={modalBlocked} />}
@@ -15,7 +18,11 @@ export default function DashboardHomePage({ catalog, modalBlocked, mockContentEn
         </section>
       )}
       {productSection('Trending Zaylo products', catalog)}
-      {mockContentEnabled && <DealAlert />}
+      {mockContentEnabled && (
+        <Suspense fallback={<div style={{ minHeight: 160 }} aria-hidden="true" />}>
+          <DealAlert />
+        </Suspense>
+      )}
       {mockContentEnabled && <CampaignCalendar />}
       {productSection('Top-selling flash deals', catalog.slice(1, 5), 'flash-deals', 'af-flash')}
       {productSection('Most shared deals', catalog.slice(0, 4), 'most-shared')}

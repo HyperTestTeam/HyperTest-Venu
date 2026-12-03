@@ -1,6 +1,9 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
+import SlideCommit from "../../Components/SlideCommit/SlideCommit";
+import rewardsBoxImg from "../../assets/zaylope-rewards-box.jpg";
 import "./Register.css";
 import API from "../../Services/api";
 
@@ -388,13 +391,58 @@ export default function Register() {
 
     return (
         <div className="register-page">
-            <div className="register-container">
+            <div className="register-shell">
+                {/* LEFT MEMBERSHIP SHOWCASE PANEL */}
+                <aside className="register-showcase">
+                    <div>
+                        <span className="register-badge-pill">ZayloPe Membership</span>
+                        <h2 className="register-showcase-title">
+                            Start earning with <span>ZayloPe</span> today.
+                        </h2>
+                        <p className="register-showcase-copy">
+                            Unlock your partner account in 3 quick steps and start
+                            monetizing every recommendation.
+                        </p>
 
-                <h1>Applicant Registration</h1>
+                        <div className="register-fee-box">
+                            <span>One-Time Membership</span>
+                            <strong>₹{registrationAmount}/-</strong>
+                        </div>
+                    </div>
 
-                <p className="register-description">
-                    Complete all three sections to finish your ZayloPe registration.
-                </p>
+                    {/* ZAYLOPE REWARDS BOX IMAGE */}
+                    <div className="zaylope-festival-box">
+                        <img
+                            src={rewardsBoxImg}
+                            alt="ZayloPe Partner Rewards Box"
+                            className="festival-box-image"
+                        />
+                    </div>
+
+                    <ul className="register-perks-list">
+                        <li>
+                            <span className="perk-check" aria-hidden="true">✓</span>
+                            <span>Instant Mobile or Email OTP verification</span>
+                        </li>
+                        <li>
+                            <span className="perk-check" aria-hidden="true">✓</span>
+                            <span>Access 100+ top brand affiliate deals</span>
+                        </li>
+                        <li>
+                            <span className="perk-check" aria-hidden="true">✓</span>
+                            <span>Secure Razorpay UPI &amp; Card checkout</span>
+                        </li>
+                    </ul>
+                </aside>
+
+                {/* RIGHT FORM PANEL */}
+                <div className="register-container">
+
+                    <h1>Applicant Registration</h1>
+
+                    <p className="register-description">
+                        Complete all three sections to finish your ZayloPe registration.
+                    </p>
 
                 <div className="register-progress">
                     {steps.map((step, index) => {
@@ -473,9 +521,14 @@ export default function Register() {
                                         onClick={() => handleVerificationSelection("mobile")}
                                         disabled={loading || (!!applicantId && verificationType !== "mobile")}
                                     >
-                                        {loading && verificationType === "mobile"
-                                            ? "Sending..."
-                                            : "Mobile OTP"}
+                                        {loading && verificationType === "mobile" ? (
+                                            <span className="z-btn-loading">
+                                                <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                                                Sending...
+                                            </span>
+                                        ) : (
+                                            "Mobile OTP"
+                                        )}
                                     </button>
 
                                     <button
@@ -484,9 +537,14 @@ export default function Register() {
                                         onClick={() => handleVerificationSelection("email")}
                                         disabled={loading || (!!applicantId && verificationType !== "email")}
                                     >
-                                        {loading && verificationType === "email"
-                                            ? "Sending..."
-                                            : "Email OTP"}
+                                        {loading && verificationType === "email" ? (
+                                            <span className="z-btn-loading">
+                                                <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                                                Sending...
+                                            </span>
+                                        ) : (
+                                            "Email OTP"
+                                        )}
                                     </button>
                                 </div>
                             </div>
@@ -527,7 +585,14 @@ export default function Register() {
                                         onClick={handleVerifyOTP}
                                         disabled={loading || otp.length !== 6}
                                     >
-                                        {loading ? "Verifying..." : "Verify OTP"}
+                                        {loading ? (
+                                            <span className="z-btn-loading">
+                                                <span className="z-inline-spinner" aria-hidden="true" />
+                                                Verifying...
+                                            </span>
+                                        ) : (
+                                            "Verify OTP"
+                                        )}
                                     </button>
                                 </>
                             ) : (
@@ -582,14 +647,14 @@ export default function Register() {
                                     ))}
                                 </div>
 
-                                <button
-                                    type="button"
-                                    className="payment-submit-button"
-                                    onClick={handleProceedPayment}
-                                    disabled={loading}
-                                >
-                                    {loading ? "Processing Payment..." : "Proceed to Payment"}
-                                </button>
+                                <SlideCommit
+                                    label={`Slide to Pay ₹${registrationAmount}`}
+                                    loadingLabel="Processing Payment..."
+                                    doneLabel="Paid! Redirecting..."
+                                    loading={loading}
+                                    done={success === "Payment successful! Registration completed."}
+                                    onCommit={handleProceedPayment}
+                                />
                             </div>
                         </>
                     )}
@@ -621,6 +686,42 @@ export default function Register() {
                     </div>
 
                 </form>
+
+                    <div className="register-or-divider">
+                        <span></span>
+                        <p>OR</p>
+                        <span></span>
+                    </div>
+
+                    <div className="register-google-wrapper">
+                        <GoogleLogin
+                            onSuccess={() => {
+                                setSuccess("");
+                                setError(
+                                    "Google registration is not connected to the backend yet. Please complete the form above."
+                                );
+                            }}
+                            onError={() => {
+                                setSuccess("");
+                                setError("Google sign-in was unsuccessful.");
+                            }}
+                            useOneTap={false}
+                            auto_select={false}
+                            text="continue_with"
+                            shape="pill"
+                            size="large"
+                            theme="outline"
+                            width="100%"
+                        />
+                    </div>
+
+                    <p className="register-login-switch">
+                        <span>Already have an account?</span>{" "}
+                        <Link to="/login" className="register-login-link">
+                            Login Now <span className="switch-arrow" aria-hidden="true">→</span>
+                        </Link>
+                    </p>
+                </div>
             </div>
         </div>
     );

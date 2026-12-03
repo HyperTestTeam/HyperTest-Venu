@@ -1,19 +1,66 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Camera, X } from "lucide-react";
 import API from "../../Services/api";
+import UserAvatar from "../../Components/UserAvatar/UserAvatar";
+import {
+    getSavedAvatar,
+    resizeImageFile,
+    setSavedAvatar,
+    setSavedGender
+} from "../../Components/UserAvatar/avatarStorage";
 import "./MyAccount.css";
 
-export default function MyAccount() {
+export default function MyAccount({ demoMode = false }) {
     const [activeTab, setActiveTab] = useState("Profile");
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [syncing, setSyncing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+    const avatarInputRef = useRef(null);
+    const [hasCustomAvatar, setHasCustomAvatar] = useState(() => Boolean(getSavedAvatar()));
+
+    const handleAvatarUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const dataUrl = await resizeImageFile(file);
+            setSavedAvatar(dataUrl);
+            setHasCustomAvatar(true);
+            setMessage("Profile picture updated.");
+            setError("");
+        } catch (err) {
+            setError(err.message || "Could not update profile picture.");
+        } finally {
+            e.target.value = "";
+        }
+    };
+
+    const handleAvatarRemove = () => {
+        setSavedAvatar("");
+        setHasCustomAvatar(false);
+        setMessage("Reverted to default profile picture.");
+        setError("");
+    };
+
+    const cachedAccount = (() => {
+        try {
+            const raw = sessionStorage.getItem("zaylopeAccountCache");
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            const currentEmail = sessionStorage.getItem("zaylopeEmail") || "";
+            return !currentEmail || parsed.email === currentEmail ? parsed : null;
+        } catch {
+            return null;
+        }
+    })();
 
     // PROFILE STATE
     const [profile, setProfile] = useState({
         membershipId: "",
+    const [profile, setProfile] = useState(() => cachedAccount?.profile || {
         name: sessionStorage.getItem("zaylopeUserName") || "",
         email: sessionStorage.getItem("zaylopeEmail") || "",
         phone: "",
@@ -26,7 +73,7 @@ export default function MyAccount() {
     });
 
     // ADDRESS STATE
-    const [address, setAddress] = useState({
+    const [address, setAddress] = useState(() => cachedAccount?.address || {
         house: "",
         area: "",
         landmark: "",
@@ -44,7 +91,7 @@ export default function MyAccount() {
     });
 
     // NOTIFICATION STATE
-    const [notifications, setNotifications] = useState({
+    const [notifications, setNotifications] = useState(() => cachedAccount?.notifications || {
         email: true,
         sms: false,
         whatsapp: false
@@ -102,7 +149,11 @@ export default function MyAccount() {
 
     // API ERROR HANDLER
     const getErrorMessage = (err) => {
-        if (err.response?.status === 401) {
+        if (err?.code === "ECONNABORTED") {
+            return "Request timed out. The server is taking longer than expected — please try again.";
+        }
+
+        if (err?.response?.status === 401) {
             return "Your session has expired. Please log in again.";
         }
 
@@ -131,12 +182,21 @@ export default function MyAccount() {
         return "Something went wrong. Please try again.";
     };
 
+    const [reloadKey, setReloadKey] = useState(0);
+
     // LOAD ACCOUNT INFORMATION
     useEffect(() => {
         let isMounted = true;
 
-        const loadAccountData = async () => {
-            setLoading(true);
+        if (demoMode || !sessionStorage.getItem("zaylopeToken")) {
+            setSyncing(false);
+            return () => {
+                isMounted = false;
+            };
+        }
+
+        const loadAccountData = async (attempt = 0) => {
+            setSyncing(true);
             setError("");
 
             try {
@@ -165,6 +225,24 @@ export default function MyAccount() {
 
                     setProfile({
                         membershipId: data.membership_id || "",
+                const saveToCache = (updates) => {
+                    try {
+                        const existing = JSON.parse(sessionStorage.getItem("zaylopeAccountCache") || "{}");
+                        sessionStorage.setItem("zaylopeAccountCache", JSON.stringify({
+                            email: updates.profile?.email || existing.email || sessionStorage.getItem("zaylopeEmail") || "",
+                            profile: updates.profile || existing.profile || profile,
+                            address: updates.address || existing.address || address,
+                            notifications: updates.notifications || existing.notifications || notifications
+                        }));
+                    } catch {
+                        // ignore storage quota errors
+                    }
+                };
+
+                const profileReq = API.get("applicants/my-account/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextProfile = {
                         name: data.full_name || "",
                         email: data.email || "",
                         phone: data.mobile_number || "",
@@ -189,6 +267,16 @@ export default function MyAccount() {
                     const data = results[1].value.data;
 
                     setAddress({
+                    };
+                    setProfile(nextProfile);
+                    setSavedGender(nextProfile.gender);
+                    saveToCache({ profile: nextProfile });
+                });
+
+                const addressReq = API.get("applicants/address/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextAddress = {
                         house: data.house || "",
                         area: data.area || "",
                         landmark: data.landmark || "",
@@ -196,18 +284,37 @@ export default function MyAccount() {
                         locality: data.locality || "",
                         city: data.city || "",
                         state: data.state || ""
-                    });
-                }
+                    };
+                    setAddress(nextAddress);
+                    saveToCache({ address: nextAddress });
+                });
 
-                // NOTIFICATION DATA
-                if (results[2].status === "fulfilled") {
-                    const data = results[2].value.data;
-
-                    setNotifications({
+                const notifReq = API.get("applicants/notifications/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextNotifications = {
                         email: data.email_notifications ?? true,
                         sms: data.sms_notifications ?? false,
                         whatsapp: data.whatsapp_notifications ?? false
-                    });
+                    };
+                    setNotifications(nextNotifications);
+                    saveToCache({ notifications: nextNotifications });
+                });
+
+                const results = await Promise.allSettled([profileReq, addressReq, notifReq]);
+
+                if (!isMounted) return;
+
+                if (
+                    results[0].status === "rejected" &&
+                    results[0].reason?.code === "ECONNABORTED" &&
+                    attempt < 1
+                ) {
+                    return loadAccountData(attempt + 1);
+                }
+
+                if (results[0].status === "rejected" && !cachedAccount) {
+                    setError(getErrorMessage(results[0].reason));
                 }
 
             } catch (err) {
@@ -217,6 +324,7 @@ export default function MyAccount() {
                 }
             } finally {
                 if (isMounted) {
+                    setSyncing(false);
                     setLoading(false);
                 }
             }
@@ -227,7 +335,7 @@ export default function MyAccount() {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [demoMode, reloadKey]);
 
     // COPY MEMBERSHIP ID
     const handleCopyMembershipId = async () => {
@@ -251,10 +359,21 @@ export default function MyAccount() {
     // PROFILE INPUT HANDLER
     const handleChange = (e) => {
         const { name, value } = e.target;
+        let sanitizedValue = value;
+
+        if (name === "name" || name === "panName") {
+            sanitizedValue = value.replace(/[^a-zA-Z\s.]/g, "");
+        } else if (name === "phone") {
+            sanitizedValue = value.replace(/\D/g, "").slice(0, 10);
+        }
+
+        if (name === "gender") {
+            setSavedGender(sanitizedValue);
+        }
 
         setProfile((prev) => ({
             ...prev,
-            [name]: value
+            [name]: sanitizedValue
         }));
     };
 
@@ -309,25 +428,93 @@ export default function MyAccount() {
         setMessage("");
         setError("");
 
+        const cleanName = profile.name.trim();
+        const cleanPhone = profile.phone.trim();
+        const cleanWhatsapp = profile.whatsapp.trim();
+        const cleanPanName = profile.panName.trim();
+        const cleanPan = profile.pan.trim().toUpperCase();
+
+        if (!/^[a-zA-Z\s.]{2,}$/.test(cleanName)) {
+            setError("Please enter a valid full name (at least 2 letters).");
+            setSaving(false);
+            return;
+        }
+
+        if (cleanPhone && !/^\d{10}$/.test(cleanPhone)) {
+            setError("Please enter a valid 10-digit phone number.");
+            setSaving(false);
+            return;
+        }
+
+        if (profile.dob) {
+            const dobDate = new Date(profile.dob);
+            const today = new Date();
+            if (Number.isNaN(dobDate.getTime()) || dobDate > today) {
+                setError("Date of birth cannot be in the future.");
+                setSaving(false);
+                return;
+            }
+            const ageDiff = today.getFullYear() - dobDate.getFullYear();
+            const monthDiff = today.getMonth() - dobDate.getMonth();
+            const exactAge =
+                monthDiff < 0 || (monthDiff === 0 && today.getDate() < dobDate.getDate())
+                    ? ageDiff - 1
+                    : ageDiff;
+            if (exactAge < 18) {
+                setError("You must be at least 18 years old.");
+                setSaving(false);
+                return;
+            }
+        }
+
+        if (!["Male", "Female"].includes(profile.gender)) {
+            setError("Please select a valid gender.");
+            setSaving(false);
+            return;
+        }
+
+        if (
+            cleanWhatsapp &&
+            !/^https:\/\/(wa\.me\/\d{10,15}|(api|chat)\.whatsapp\.com\/.+)$/.test(cleanWhatsapp)
+        ) {
+            setError("Enter a valid WhatsApp link (e.g. https://wa.me/91XXXXXXXXXX).");
+            setSaving(false);
+            return;
+        }
+
+        if (!/^[a-zA-Z\s.]{2,}$/.test(cleanPanName)) {
+            setError("Please enter a valid Name as per PAN.");
+            setSaving(false);
+            return;
+        }
+
         const panPattern = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
         if (profile.pan && !panPattern.test(profile.pan)) {
             setError(
                 "Enter a valid 10-character PAN number (ABCDE1234F)."
             );
+        if (!panPattern.test(cleanPan)) {
+            setError("Enter a valid 10-character PAN number (ABCDE1234F).");
+            setSaving(false);
+            return;
+        }
+
+        if (!["Yes", "No"].includes(profile.gst)) {
+            setError("Please select whether GST is applicable.");
             setSaving(false);
             return;
         }
 
         try {
             const payload = {
-                full_name: profile.name.trim(),
-                mobile_number: profile.phone.trim(),
+                full_name: cleanName,
+                mobile_number: cleanPhone,
                 date_of_birth: profile.dob || null,
                 gender: profile.gender,
-                whatsapp_link: profile.whatsapp.trim(),
-                pan_name: profile.panName.trim(),
-                pan_number: profile.pan.trim().toUpperCase(),
+                whatsapp_link: cleanWhatsapp,
+                pan_name: cleanPanName,
+                pan_number: cleanPan,
                 gst_applicable: profile.gst === "Yes"
             };
 
@@ -514,14 +701,41 @@ export default function MyAccount() {
                         {tab}
                     </button>
                 ))}
+            {/* ACCOUNT STEP TABS */}
+            <div className="account-tabs" role="tablist" aria-label="Account setup steps">
+                {tabs.map((tab, index) => {
+                    const activeIndex = tabs.indexOf(activeTab);
+                    const isActive = activeTab === tab;
+                    const isCompleted = index < activeIndex;
+
+                    return (
+                        <button
+                            key={tab}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            className={[
+                                isActive ? "active" : "",
+                                isCompleted ? "completed-step" : "",
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
+                            onClick={() => {
+                                setActiveTab(tab);
+                                setMessage("");
+                                setError("");
+                            }}
+                        >
+                            <span className="account-step-num" aria-hidden="true">
+                                {isCompleted ? "✓" : index + 1}
+                            </span>
+                            <span className="account-step-label">{tab}</span>
+                        </button>
+                    );
+                })}
             </div>
 
-            {/* LOADING */}
-            {loading && (
-                <div className="account-loading">
-                    Loading account details...
-                </div>
-            )}
+            {/* SILENT BACKGROUND SYNC (NO BLOCKING BANNER) */}
 
             {/* SUCCESS MESSAGE */}
             {!loading && message && (
@@ -538,8 +752,16 @@ export default function MyAccount() {
                 <div
                     className="account-error-message"
                     role="alert"
+                    style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px" }}
                 >
-                    {error}
+                    <span>{error}</span>
+                    <button
+                        type="button"
+                        onClick={() => setReloadKey((prev) => prev + 1)}
+                        style={{ padding: "6px 14px", borderRadius: "8px", border: "1px solid currentColor", background: "transparent", color: "inherit", fontWeight: 600, cursor: "pointer" }}
+                    >
+                        Retry
+                    </button>
                 </div>
             )}
 
@@ -556,6 +778,46 @@ export default function MyAccount() {
                                 aria-label="Profile avatar"
                             >
                                 👤
+                            <div className="account-avatar-wrap">
+                                <input
+                                    ref={avatarInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleAvatarUpload}
+                                    style={{ display: "none" }}
+                                    aria-label="Choose profile picture from gallery"
+                                />
+                                <button
+                                    type="button"
+                                    className="account-avatar account-avatar-trigger"
+                                    onClick={() => avatarInputRef.current?.click()}
+                                    title="Change profile picture"
+                                    aria-label="Change profile picture"
+                                >
+                                    <UserAvatar genderOverride={profile.gender} alt={profile.name || "Profile avatar"} />
+                                </button>
+                                <div className="account-avatar-badges">
+                                    <button
+                                        type="button"
+                                        className="account-avatar-camera"
+                                        onClick={() => avatarInputRef.current?.click()}
+                                        title="Choose from gallery"
+                                        aria-label="Choose from gallery"
+                                    >
+                                        <Camera size={14} aria-hidden="true" />
+                                    </button>
+                                    {hasCustomAvatar && (
+                                        <button
+                                            type="button"
+                                            className="account-avatar-clear"
+                                            onClick={handleAvatarRemove}
+                                            title="Use default avatar"
+                                            aria-label="Use default avatar"
+                                        >
+                                            <X size={13} aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
                             </div>
 
                             {/* MEMBERSHIP ID */}

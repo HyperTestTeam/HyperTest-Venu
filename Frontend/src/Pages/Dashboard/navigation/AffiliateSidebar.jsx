@@ -1,0 +1,39 @@
+import { NavLink } from 'react-router-dom';
+import { BadgeCheck } from 'lucide-react';
+import { affiliatePath } from '../DashboardCompat';
+import { navigation } from '../routes/affiliateNavigation';
+import UserAvatar from '../../../Components/UserAvatar/UserAvatar';
+
+export default function AffiliateSidebar({ name, isActiveMember = false, onNavigate }) {
+  return (
+    <>
+      <div className="af-welcome">
+        <div className="af-avatar" aria-hidden="true" style={{ overflow: 'hidden', padding: 0 }}>
+          <UserAvatar />
+        </div>
+        <span>Welcome back</span>
+        <strong title={name}>{name}</strong>
+        {isActiveMember && (
+          <small>
+            <BadgeCheck size={14} aria-hidden="true" /> Active Member
+          </small>
+        )}
+      </div>
+
+      <nav aria-label="Affiliate navigation">
+        {navigation.map(([path, label, Icon]) => (
+          <NavLink key={path} to={affiliatePath(path)} end onClick={onNavigate}>
+            <Icon size={22} aria-hidden="true" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="af-sidebar-note">
+        A little inspiration.
+        <br />
+        <strong>A world of possibilities.</strong>
+      </div>
+    </>
+  );
+}

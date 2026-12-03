@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { Suspense, lazy, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../../Components/Navbar/Navbar';
 import Footer from '../../Components/Footer/Footer';
@@ -8,14 +8,15 @@ import './About.css';
 import CommerceHeroScene from './CommerceHeroScene';
 import WhoWeAre from './WhoWeAre';
 import WhyWeExist from './WhyWeExist';
-import ConnectedEcosystem from './ConnectedEcosystem';
-import WhatMakesDifferent from './WhatMakesDifferent';
-import PeoplePossibilities from './PeoplePossibilities';
-import TrustCommitment from './TrustCommitment';
 import ClarityFaq from './ClarityFaq';
-import FinalAboutCta from './FinalAboutCta';
 import './AboutRhythm.css';
 import './AboutShared.css';
+
+const ConnectedEcosystem = lazy(() => import('./ConnectedEcosystem'));
+const WhatMakesDifferent = lazy(() => import('./WhatMakesDifferent'));
+const PeoplePossibilities = lazy(() => import('./PeoplePossibilities'));
+const TrustCommitment = lazy(() => import('./TrustCommitment'));
+const FinalAboutCta = lazy(() => import('./FinalAboutCta'));
 
 function Actions({ light = false }) {
   return (
@@ -66,12 +67,16 @@ function AboutPage() {
 
         <WhoWeAre />
         <WhyWeExist />
-        <ConnectedEcosystem />
-        <WhatMakesDifferent />
-        <PeoplePossibilities />
-        <TrustCommitment />
+        <Suspense fallback={<div style={{ minHeight: 240 }} aria-hidden="true" />}>
+          <ConnectedEcosystem />
+          <WhatMakesDifferent />
+          <PeoplePossibilities />
+          <TrustCommitment />
+        </Suspense>
         <ClarityFaq />
-        <FinalAboutCta />
+        <Suspense fallback={<div style={{ minHeight: 240 }} aria-hidden="true" />}>
+          <FinalAboutCta />
+        </Suspense>
       </main>
       </div>
       <Footer />

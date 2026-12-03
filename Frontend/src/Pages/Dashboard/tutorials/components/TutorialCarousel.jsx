@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { Suspense, lazy, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { tutorialsConfig } from '../tutorialsData';
-import TutorialGuideDialog from './TutorialGuideDialog';
+
+const TutorialGuideDialog = lazy(() => import('./TutorialGuideDialog'));
 
 export default function TutorialCarousel() {
   const trackRef = useRef(null);
@@ -84,10 +85,12 @@ export default function TutorialCarousel() {
       </div>
 
       {activeTutorial && (
-        <TutorialGuideDialog
-          tutorial={activeTutorial}
-          onClose={() => setActiveTutorial(null)}
-        />
+        <Suspense fallback={null}>
+          <TutorialGuideDialog
+            tutorial={activeTutorial}
+            onClose={() => setActiveTutorial(null)}
+          />
+        </Suspense>
       )}
     </section>
   );

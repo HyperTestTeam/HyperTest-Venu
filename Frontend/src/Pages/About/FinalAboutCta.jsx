@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Icon from './AboutIcon';
 import commerceArt from '../../assets/about-final-commerce.webp';
+import commerceArtSmall from '../../assets/about-final-commerce-640.webp';
 import './FinalAboutCta.css';
 
 export default function FinalAboutCta() {
@@ -13,7 +14,7 @@ export default function FinalAboutCta() {
         <div className="final-cta-actions"><Link className="final-cta-button final-cta-primary" to="/register">Explore membership<Icon name="arrow"/></Link><Link className="final-cta-button final-cta-secondary" to="/how-it-works">How it works<Icon name="arrow"/></Link></div>
         <p className="final-cta-disclaimer">Membership fees and eligibility conditions apply. Earnings are not guaranteed.</p>
       </div>
-      <figure className="final-cta-visual"><img src={commerceArt} width="1200" height="900" loading="lazy" decoding="async" alt="ZayloPe commerce illustration with a smartphone, product headphones, shopping bags, referral link, sharing network, qualifying-order shield and rupee wallet."/></figure>
+      <figure className="final-cta-visual"><img src={commerceArt} srcSet={`${commerceArtSmall} 640w, ${commerceArt} 1200w`} sizes="(max-width: 700px) 92vw, 480px" width="1200" height="900" loading="lazy" decoding="async" alt="ZayloPe commerce illustration with a smartphone, product headphones, shopping bags, referral link, sharing network, qualifying-order shield and rupee wallet."/></figure>
     </div>
   </section>;
 }

@@ -58,6 +58,8 @@ export default function MyAccount({ demoMode = false }) {
     })();
 
     // PROFILE STATE
+    const [profile, setProfile] = useState({
+        membershipId: "",
     const [profile, setProfile] = useState(() => cachedAccount?.profile || {
         name: sessionStorage.getItem("zaylopeUserName") || "",
         email: sessionStorage.getItem("zaylopeEmail") || "",
@@ -198,6 +200,31 @@ export default function MyAccount({ demoMode = false }) {
             setError("");
 
             try {
+                const results = await Promise.allSettled([
+                    API.get("applicants/my-account/"),
+                    API.get("applicants/address/"),
+                    API.get("applicants/notifications/")
+                ]);
+
+                if (!isMounted) return;
+
+                // PROFILE DATA
+                if (results[0].status === "fulfilled") {
+                    const data = results[0].value.data;
+
+                    // TEMPORARY DEBUG LOG
+                    console.log(
+                        "MY ACCOUNT API RESPONSE:",
+                        JSON.stringify(data, null, 2)
+                    );
+
+                    console.log(
+                        "MEMBERSHIP ID RECEIVED:",
+                        data.membership_id
+                    );
+
+                    setProfile({
+                        membershipId: data.membership_id || "",
                 const saveToCache = (updates) => {
                     try {
                         const existing = JSON.parse(sessionStorage.getItem("zaylopeAccountCache") || "{}");
@@ -225,6 +252,21 @@ export default function MyAccount({ demoMode = false }) {
                         panName: data.pan_name || "",
                         pan: data.pan_number || "",
                         gst: data.gst_applicable ? "Yes" : "No"
+                    });
+                } else {
+                    console.error(
+                        "MY ACCOUNT API ERROR:",
+                        results[0].reason
+                    );
+
+                    setError(getErrorMessage(results[0].reason));
+                }
+
+                // ADDRESS DATA
+                if (results[1].status === "fulfilled") {
+                    const data = results[1].value.data;
+
+                    setAddress({
                     };
                     setProfile(nextProfile);
                     setSavedGender(nextProfile.gender);
@@ -277,6 +319,7 @@ export default function MyAccount({ demoMode = false }) {
 
             } catch (err) {
                 if (isMounted) {
+                    console.error("ACCOUNT LOADING ERROR:", err);
                     setError(getErrorMessage(err));
                 }
             } finally {
@@ -293,6 +336,25 @@ export default function MyAccount({ demoMode = false }) {
             isMounted = false;
         };
     }, [demoMode, reloadKey]);
+
+    // COPY MEMBERSHIP ID
+    const handleCopyMembershipId = async () => {
+        if (!profile.membershipId) return;
+
+        try {
+            await navigator.clipboard.writeText(
+                profile.membershipId
+            );
+
+            setMessage("Membership ID copied successfully!");
+            setError("");
+
+        } catch (err) {
+            setError(
+                "Unable to copy Membership ID. Please copy it manually."
+            );
+        }
+    };
 
     // PROFILE INPUT HANDLER
     const handleChange = (e) => {
@@ -428,6 +490,10 @@ export default function MyAccount({ demoMode = false }) {
 
         const panPattern = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
+        if (profile.pan && !panPattern.test(profile.pan)) {
+            setError(
+                "Enter a valid 10-character PAN number (ABCDE1234F)."
+            );
         if (!panPattern.test(cleanPan)) {
             setError("Enter a valid 10-character PAN number (ABCDE1234F).");
             setSaving(false);
@@ -458,7 +524,8 @@ export default function MyAccount({ demoMode = false }) {
             );
 
             setMessage(
-                response.data.message || "Profile updated successfully."
+                response.data.message ||
+                "Profile updated successfully."
             );
 
             if (response.data.profile) {
@@ -466,6 +533,8 @@ export default function MyAccount({ demoMode = false }) {
 
                 setProfile((prev) => ({
                     ...prev,
+                    membershipId:
+                        data.membership_id ?? prev.membershipId,
                     name: data.full_name || "",
                     phone: data.mobile_number || "",
                     dob: data.date_of_birth || "",
@@ -509,7 +578,8 @@ export default function MyAccount({ demoMode = false }) {
             );
 
             setMessage(
-                response.data.message || "Address saved successfully."
+                response.data.message ||
+                "Address saved successfully."
             );
 
         } catch (err) {
@@ -530,12 +600,16 @@ export default function MyAccount({ demoMode = false }) {
             passwordData.newPassword !==
             passwordData.confirmPassword
         ) {
-            setError("New Password and Confirm Password do not match.");
+            setError(
+                "New Password and Confirm Password do not match."
+            );
             return;
         }
 
         if (passwordData.newPassword.length < 8) {
-            setError("Password must contain at least 8 characters.");
+            setError(
+                "Password must contain at least 8 characters."
+            );
             return;
         }
 
@@ -551,7 +625,8 @@ export default function MyAccount({ demoMode = false }) {
             );
 
             setMessage(
-                response.data.message || "Password updated successfully."
+                response.data.message ||
+                "Password updated successfully."
             );
 
             setPasswordData({
@@ -608,6 +683,24 @@ export default function MyAccount({ demoMode = false }) {
     return (
         <div className="my-account-page">
 
+            {/* ACCOUNT TABS */}
+            <div className="account-tabs">
+                {tabs.map((tab) => (
+                    <button
+                        key={tab}
+                        type="button"
+                        className={
+                            activeTab === tab ? "active" : ""
+                        }
+                        onClick={() => {
+                            setActiveTab(tab);
+                            setMessage("");
+                            setError("");
+                        }}
+                    >
+                        {tab}
+                    </button>
+                ))}
             {/* ACCOUNT STEP TABS */}
             <div className="account-tabs" role="tablist" aria-label="Account setup steps">
                 {tabs.map((tab, index) => {
@@ -680,6 +773,11 @@ export default function MyAccount({ demoMode = false }) {
                             className="account-profile-form"
                             onSubmit={handleSave}
                         >
+                            <div
+                                className="account-avatar"
+                                aria-label="Profile avatar"
+                            >
+                                👤
                             <div className="account-avatar-wrap">
                                 <input
                                     ref={avatarInputRef}
@@ -722,38 +820,78 @@ export default function MyAccount({ demoMode = false }) {
                                 </div>
                             </div>
 
+                            {/* MEMBERSHIP ID */}
+                            <div className="account-membership-id">
+                                <span className="membership-label">
+                                    Membership ID
+                                </span>
+
+                                <div className="membership-value">
+                                    <strong>
+                                        {profile.membershipId ||
+                                            "Not activated"}
+                                    </strong>
+
+                                    {profile.membershipId && (
+                                        <button
+                                            type="button"
+                                            className="membership-copy-btn"
+                                            onClick={handleCopyMembershipId}
+                                        >
+                                            Copy
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
                             <div className="account-fields">
 
-                                <label>Name</label>
+                                <label htmlFor="profile-name">
+                                    Name
+                                </label>
                                 <input
+                                    id="profile-name"
                                     type="text"
                                     name="name"
+                                    autoComplete="name"
                                     value={profile.name}
                                     onChange={handleChange}
                                     required
                                 />
 
-                                <label>Email</label>
+                                <label htmlFor="profile-email">
+                                    Email
+                                </label>
                                 <input
+                                    id="profile-email"
                                     type="email"
                                     name="email"
+                                    autoComplete="email"
                                     value={profile.email}
                                     readOnly
                                 />
 
-                                <label>Phone Number</label>
+                                <label htmlFor="profile-phone">
+                                    Phone Number
+                                </label>
                                 <input
+                                    id="profile-phone"
                                     type="tel"
                                     name="phone"
+                                    autoComplete="tel"
                                     value={profile.phone}
                                     onChange={handleChange}
                                     placeholder="Phone Number"
                                 />
 
-                                <label>Date of Birth</label>
+                                <label htmlFor="profile-dob">
+                                    Date of Birth
+                                </label>
                                 <input
+                                    id="profile-dob"
                                     type="date"
                                     name="dob"
+                                    autoComplete="bday"
                                     value={profile.dob}
                                     onChange={handleChange}
                                 />
@@ -762,12 +900,18 @@ export default function MyAccount({ demoMode = false }) {
 
                                 <div className="account-gender">
                                     {["Male", "Female"].map((gender) => (
-                                        <label key={gender}>
+                                        <label
+                                            key={gender}
+                                            htmlFor={`gender-${gender.toLowerCase()}`}
+                                        >
                                             <input
+                                                id={`gender-${gender.toLowerCase()}`}
                                                 type="radio"
                                                 name="gender"
                                                 value={gender}
-                                                checked={profile.gender === gender}
+                                                checked={
+                                                    profile.gender === gender
+                                                }
                                                 onChange={handleChange}
                                             />
                                             {gender}
@@ -775,10 +919,14 @@ export default function MyAccount({ demoMode = false }) {
                                     ))}
                                 </div>
 
-                                <label>WhatsApp Link</label>
+                                <label htmlFor="profile-whatsapp">
+                                    WhatsApp Link
+                                </label>
                                 <input
+                                    id="profile-whatsapp"
                                     type="url"
                                     name="whatsapp"
+                                    autoComplete="url"
                                     value={profile.whatsapp}
                                     onChange={handleChange}
                                     placeholder="https://wa.me/91XXXXXXXXXX"
@@ -790,33 +938,46 @@ export default function MyAccount({ demoMode = false }) {
                                     PAN once added cannot be edited.
                                 </p>
 
-                                <label>Name as per PAN *</label>
+                                <label htmlFor="profile-pan-name">
+                                    Name as per PAN *
+                                </label>
                                 <input
+                                    id="profile-pan-name"
                                     type="text"
                                     name="panName"
+                                    autoComplete="off"
                                     value={profile.panName}
                                     onChange={handleChange}
                                     required
                                 />
 
-                                <label>PAN Number *</label>
+                                <label htmlFor="profile-pan">
+                                    PAN Number *
+                                </label>
                                 <input
+                                    id="profile-pan"
                                     type="text"
                                     name="pan"
+                                    autoComplete="off"
                                     value={profile.pan}
                                     onChange={handlePanChange}
                                     placeholder="ABCDE1234F"
                                     maxLength={10}
                                     pattern="[A-Z]{5}[0-9]{4}[A-Z]"
                                     title="Enter a valid PAN number, for example ABCDE1234F"
-                                    style={{ textTransform: "uppercase" }}
+                                    style={{
+                                        textTransform: "uppercase"
+                                    }}
                                     required
                                 />
 
                                 <p>Applicable TDS rate is 1%</p>
 
-                                <label>GST Applicable</label>
+                                <label htmlFor="profile-gst">
+                                    GST Applicable
+                                </label>
                                 <select
+                                    id="profile-gst"
                                     name="gst"
                                     value={profile.gst}
                                     onChange={handleChange}
@@ -852,25 +1013,39 @@ export default function MyAccount({ demoMode = false }) {
                                 className="account-address-form"
                                 onSubmit={handleAddressSave}
                             >
+                                <label htmlFor="address-house">
+                                    House / Flat / Building / Street *
+                                </label>
                                 <input
+                                    id="address-house"
                                     type="text"
                                     name="house"
+                                    autoComplete="address-line1"
                                     value={address.house}
                                     onChange={handleAddressChange}
                                     placeholder="House / Flat / Building / Street *"
                                     required
                                 />
 
+                                <label htmlFor="address-area">
+                                    Area / Street / Sector *
+                                </label>
                                 <input
+                                    id="address-area"
                                     type="text"
                                     name="area"
+                                    autoComplete="address-line2"
                                     value={address.area}
                                     onChange={handleAddressChange}
                                     placeholder="Area / Street / Sector *"
                                     required
                                 />
 
+                                <label htmlFor="address-landmark">
+                                    Landmark
+                                </label>
                                 <input
+                                    id="address-landmark"
                                     type="text"
                                     name="landmark"
                                     value={address.landmark}
@@ -878,9 +1053,14 @@ export default function MyAccount({ demoMode = false }) {
                                     placeholder="Landmark"
                                 />
 
+                                <label htmlFor="address-pin">
+                                    PIN Code *
+                                </label>
                                 <input
+                                    id="address-pin"
                                     type="text"
                                     name="pinCode"
+                                    autoComplete="postal-code"
                                     value={address.pinCode}
                                     onChange={(e) => {
                                         const value = e.target.value
@@ -899,26 +1079,41 @@ export default function MyAccount({ demoMode = false }) {
                                     required
                                 />
 
+                                <label htmlFor="address-locality">
+                                    Locality *
+                                </label>
                                 <input
+                                    id="address-locality"
                                     type="text"
                                     name="locality"
+                                    autoComplete="address-level3"
                                     value={address.locality}
                                     onChange={handleAddressChange}
                                     placeholder="Locality *"
                                     required
                                 />
 
+                                <label htmlFor="address-city">
+                                    City / District *
+                                </label>
                                 <input
+                                    id="address-city"
                                     type="text"
                                     name="city"
+                                    autoComplete="address-level2"
                                     value={address.city}
                                     onChange={handleAddressChange}
                                     placeholder="City / District *"
                                     required
                                 />
 
+                                <label htmlFor="address-state">
+                                    State *
+                                </label>
                                 <select
+                                    id="address-state"
                                     name="state"
+                                    autoComplete="address-level1"
                                     value={address.state}
                                     onChange={handleAddressChange}
                                     required
@@ -952,33 +1147,45 @@ export default function MyAccount({ demoMode = false }) {
 
                             <form onSubmit={handlePasswordSave}>
 
+                                <label htmlFor="current-password">
+                                    Current Password
+                                </label>
                                 <input
+                                    id="current-password"
                                     type="password"
                                     name="currentPassword"
+                                    autoComplete="current-password"
                                     value={passwordData.currentPassword}
                                     onChange={handlePasswordChange}
                                     placeholder="Current Password (if already set)"
-                                    autoComplete="current-password"
                                 />
 
+                                <label htmlFor="new-password">
+                                    New Password
+                                </label>
                                 <input
+                                    id="new-password"
                                     type="password"
                                     name="newPassword"
+                                    autoComplete="new-password"
                                     value={passwordData.newPassword}
                                     onChange={handlePasswordChange}
                                     placeholder="New Password"
-                                    autoComplete="new-password"
                                     minLength="8"
                                     required
                                 />
 
+                                <label htmlFor="confirm-password">
+                                    Confirm Password
+                                </label>
                                 <input
+                                    id="confirm-password"
                                     type="password"
                                     name="confirmPassword"
+                                    autoComplete="new-password"
                                     value={passwordData.confirmPassword}
                                     onChange={handlePasswordChange}
                                     placeholder="Confirm Password"
-                                    autoComplete="new-password"
                                     minLength="8"
                                     required
                                 />
@@ -1022,10 +1229,13 @@ export default function MyAccount({ demoMode = false }) {
                             <div className="notification-card">
 
                                 <div className="notification-row">
-                                    <span>Email</span>
+                                    <label htmlFor="notification-email">
+                                        Email
+                                    </label>
 
                                     <label className="notification-switch">
                                         <input
+                                            id="notification-email"
                                             type="checkbox"
                                             name="email"
                                             checked={notifications.email}
@@ -1036,10 +1246,13 @@ export default function MyAccount({ demoMode = false }) {
                                 </div>
 
                                 <div className="notification-row">
-                                    <span>SMS</span>
+                                    <label htmlFor="notification-sms">
+                                        SMS
+                                    </label>
 
                                     <label className="notification-switch">
                                         <input
+                                            id="notification-sms"
                                             type="checkbox"
                                             name="sms"
                                             checked={notifications.sms}
@@ -1050,10 +1263,13 @@ export default function MyAccount({ demoMode = false }) {
                                 </div>
 
                                 <div className="notification-row">
-                                    <span>WhatsApp</span>
+                                    <label htmlFor="notification-whatsapp">
+                                        WhatsApp
+                                    </label>
 
                                     <label className="notification-switch">
                                         <input
+                                            id="notification-whatsapp"
                                             type="checkbox"
                                             name="whatsapp"
                                             checked={notifications.whatsapp}

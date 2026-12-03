@@ -62,11 +62,14 @@ class ApplicantSerializer(serializers.ModelSerializer):
 
 class ApplicantProfileSerializer(serializers.ModelSerializer):
 
+    membership_id = serializers.SerializerMethodField()
+
     class Meta:
         model = Applicant
 
         fields = [
             'id',
+            'membership_id',
             'full_name',
             'mobile_number',
             'email',
@@ -82,10 +85,23 @@ class ApplicantProfileSerializer(serializers.ModelSerializer):
 
         read_only_fields = [
             'id',
+            'membership_id',
             'email',
             'mobile_verified',
             'email_verified',
         ]
+
+    def get_membership_id(self, obj):
+        try:
+            membership = obj.membership
+
+            if membership.status == 'ACTIVE':
+                return membership.membership_id or ""
+
+            return ""
+
+        except Applicant.membership.RelatedObjectDoesNotExist:
+            return ""
 
     def validate_pan_number(self, value):
         value = value.strip().upper()

@@ -5,12 +5,8 @@ import { GoogleLogin } from "@react-oauth/google";
 import DepthText from "../../Components/DepthText/DepthText";
 import "./Login.css";
 
-const API_ROOT_URL = (
-    import.meta.env.VITE_API_BASE_URL ||
-    "https://hypertest-venu.onrender.com/api/v1/"
-).replace(/\/+$/, "");
-
-const API_BASE_URL = `${API_ROOT_URL}/applicants/`;
+const API_BASE_URL =
+    "https://hypertest-venu.onrender.com/api/v1/applicants/";
 
 function Login() {
     const [email, setEmail] = useState("");
@@ -123,93 +119,6 @@ function Login() {
 
         } catch (error) {
             setMessage(error.message);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // GOOGLE LOGIN
-    const handleGoogleLogin = async (credentialResponse) => {
-        setMessage("");
-
-        const credential = credentialResponse?.credential;
-        if (!credential) {
-            setMessage("Google sign-in did not return a credential. Please try again.");
-            return;
-        }
-
-        setLoading(true);
-
-        try {
-            const response = await fetch(
-                `${API_BASE_URL}login/google/`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        credential,
-                    }),
-                }
-            );
-
-            const data = await response.json().catch(() => ({}));
-
-            if (!response.ok) {
-                if (
-                    data.redirect_to === "/register" &&
-                    (data.code === "ACCOUNT_NOT_FOUND" ||
-                        data.code === "VERIFICATION_REQUIRED" ||
-                        data.code === "PAYMENT_REQUIRED")
-                ) {
-                    navigate("/register", {
-                        replace: true,
-                        state: {
-                            googlePrefill: data.google_user || null,
-                            resumeStep: data.next_step || 1,
-                            applicantId: data.applicant_id || null,
-                            verificationType: data.verification_type || "",
-                            notice:
-                                data.error ||
-                                "Please complete your ZayloPe registration.",
-                        },
-                    });
-                    return;
-                }
-
-                throw new Error(
-                    data.error ||
-                    data.message ||
-                    "Google login failed."
-                );
-            }
-
-            if (!data.token) {
-                throw new Error("Authentication token was not received.");
-            }
-
-            const resolvedEmail = (
-                data.email ||
-                data.user?.email ||
-                ""
-            )
-                .trim()
-                .toLowerCase();
-
-            const firstName =
-                data.user?.first_name ||
-                data.user?.full_name?.split(" ")[0] ||
-                (resolvedEmail ? resolvedEmail.split("@")[0] : "User");
-
-            sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", resolvedEmail);
-            sessionStorage.setItem("zaylopeUserName", firstName);
-
-            navigate(data.redirect_to || "/dashboard", { replace: true });
-
-        } catch (error) {
-            setMessage(error.message || "Google login failed.");
         } finally {
             setLoading(false);
         }
@@ -351,9 +260,13 @@ function Login() {
 
                 <div className="google-login-wrapper">
                     <GoogleLogin
-                        onSuccess={handleGoogleLogin}
+                        onSuccess={() =>
+                            setMessage(
+                                "Google login is not connected to the backend yet. Please use Email OTP."
+                            )
+                        }
                         onError={() =>
-                            setMessage("Google login was cancelled or unsuccessful.")
+                            setMessage("Google login was unsuccessful.")
                         }
                         useOneTap={false}
                         auto_select={false}

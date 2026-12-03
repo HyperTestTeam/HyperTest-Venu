@@ -8,8 +8,6 @@ from .views import (
     OTPResendView,
     LoginOTPRequestView,
     LoginOTPVerifyView,
-    GoogleRegisterVerifyView,
-    GoogleLoginView,
     MyAccountProfileView,
     MyAccountAddressView,
     MyAccountNotificationView,
@@ -64,22 +62,6 @@ urlpatterns = [
         'login/otp/verify/',
         LoginOTPVerifyView.as_view(),
         name='login-otp-verify'
-    ),
-
-    # =====================================================
-    # GOOGLE AUTHENTICATION
-    # =====================================================
-
-    path(
-        'google/register/',
-        GoogleRegisterVerifyView.as_view(),
-        name='google-register-verify'
-    ),
-
-    path(
-        'login/google/',
-        GoogleLoginView.as_view(),
-        name='google-login'
     ),
 
     # =====================================================

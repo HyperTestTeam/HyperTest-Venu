@@ -1,18 +1,64 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Camera, X } from "lucide-react";
 import API from "../../Services/api";
+import UserAvatar from "../../Components/UserAvatar/UserAvatar";
+import {
+    getSavedAvatar,
+    resizeImageFile,
+    setSavedAvatar,
+    setSavedGender
+} from "../../Components/UserAvatar/avatarStorage";
 import "./MyAccount.css";
 
-export default function MyAccount() {
+export default function MyAccount({ demoMode = false }) {
     const [activeTab, setActiveTab] = useState("Profile");
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [syncing, setSyncing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+    const avatarInputRef = useRef(null);
+    const [hasCustomAvatar, setHasCustomAvatar] = useState(() => Boolean(getSavedAvatar()));
+
+    const handleAvatarUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const dataUrl = await resizeImageFile(file);
+            setSavedAvatar(dataUrl);
+            setHasCustomAvatar(true);
+            setMessage("Profile picture updated.");
+            setError("");
+        } catch (err) {
+            setError(err.message || "Could not update profile picture.");
+        } finally {
+            e.target.value = "";
+        }
+    };
+
+    const handleAvatarRemove = () => {
+        setSavedAvatar("");
+        setHasCustomAvatar(false);
+        setMessage("Reverted to default profile picture.");
+        setError("");
+    };
+
+    const cachedAccount = (() => {
+        try {
+            const raw = sessionStorage.getItem("zaylopeAccountCache");
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            const currentEmail = sessionStorage.getItem("zaylopeEmail") || "";
+            return !currentEmail || parsed.email === currentEmail ? parsed : null;
+        } catch {
+            return null;
+        }
+    })();
 
     // PROFILE STATE
-    const [profile, setProfile] = useState({
+    const [profile, setProfile] = useState(() => cachedAccount?.profile || {
         name: sessionStorage.getItem("zaylopeUserName") || "",
         email: sessionStorage.getItem("zaylopeEmail") || "",
         phone: "",
@@ -25,7 +71,7 @@ export default function MyAccount() {
     });
 
     // ADDRESS STATE
-    const [address, setAddress] = useState({
+    const [address, setAddress] = useState(() => cachedAccount?.address || {
         house: "",
         area: "",
         landmark: "",
@@ -43,7 +89,7 @@ export default function MyAccount() {
     });
 
     // NOTIFICATION STATE
-    const [notifications, setNotifications] = useState({
+    const [notifications, setNotifications] = useState(() => cachedAccount?.notifications || {
         email: true,
         sms: false,
         whatsapp: false
@@ -101,7 +147,11 @@ export default function MyAccount() {
 
     // API ERROR HANDLER
     const getErrorMessage = (err) => {
-        if (err.response?.status === 401) {
+        if (err?.code === "ECONNABORTED") {
+            return "Request timed out. The server is taking longer than expected — please try again.";
+        }
+
+        if (err?.response?.status === 401) {
             return "Your session has expired. Please log in again.";
         }
 
@@ -130,28 +180,42 @@ export default function MyAccount() {
         return "Something went wrong. Please try again.";
     };
 
+    const [reloadKey, setReloadKey] = useState(0);
+
     // LOAD ACCOUNT INFORMATION
     useEffect(() => {
         let isMounted = true;
 
-        const loadAccountData = async () => {
-            setLoading(true);
+        if (demoMode || !sessionStorage.getItem("zaylopeToken")) {
+            setSyncing(false);
+            return () => {
+                isMounted = false;
+            };
+        }
+
+        const loadAccountData = async (attempt = 0) => {
+            setSyncing(true);
             setError("");
 
             try {
-                const results = await Promise.allSettled([
-                    API.get("applicants/my-account/"),
-                    API.get("applicants/address/"),
-                    API.get("applicants/notifications/")
-                ]);
+                const saveToCache = (updates) => {
+                    try {
+                        const existing = JSON.parse(sessionStorage.getItem("zaylopeAccountCache") || "{}");
+                        sessionStorage.setItem("zaylopeAccountCache", JSON.stringify({
+                            email: updates.profile?.email || existing.email || sessionStorage.getItem("zaylopeEmail") || "",
+                            profile: updates.profile || existing.profile || profile,
+                            address: updates.address || existing.address || address,
+                            notifications: updates.notifications || existing.notifications || notifications
+                        }));
+                    } catch {
+                        // ignore storage quota errors
+                    }
+                };
 
-                if (!isMounted) return;
-
-                // PROFILE DATA
-                if (results[0].status === "fulfilled") {
-                    const data = results[0].value.data;
-
-                    setProfile({
+                const profileReq = API.get("applicants/my-account/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextProfile = {
                         name: data.full_name || "",
                         email: data.email || "",
                         phone: data.mobile_number || "",
@@ -161,16 +225,16 @@ export default function MyAccount() {
                         panName: data.pan_name || "",
                         pan: data.pan_number || "",
                         gst: data.gst_applicable ? "Yes" : "No"
-                    });
-                } else {
-                    setError(getErrorMessage(results[0].reason));
-                }
+                    };
+                    setProfile(nextProfile);
+                    setSavedGender(nextProfile.gender);
+                    saveToCache({ profile: nextProfile });
+                });
 
-                // ADDRESS DATA
-                if (results[1].status === "fulfilled") {
-                    const data = results[1].value.data;
-
-                    setAddress({
+                const addressReq = API.get("applicants/address/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextAddress = {
                         house: data.house || "",
                         area: data.area || "",
                         landmark: data.landmark || "",
@@ -178,18 +242,37 @@ export default function MyAccount() {
                         locality: data.locality || "",
                         city: data.city || "",
                         state: data.state || ""
-                    });
-                }
+                    };
+                    setAddress(nextAddress);
+                    saveToCache({ address: nextAddress });
+                });
 
-                // NOTIFICATION DATA
-                if (results[2].status === "fulfilled") {
-                    const data = results[2].value.data;
-
-                    setNotifications({
+                const notifReq = API.get("applicants/notifications/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextNotifications = {
                         email: data.email_notifications ?? true,
                         sms: data.sms_notifications ?? false,
                         whatsapp: data.whatsapp_notifications ?? false
-                    });
+                    };
+                    setNotifications(nextNotifications);
+                    saveToCache({ notifications: nextNotifications });
+                });
+
+                const results = await Promise.allSettled([profileReq, addressReq, notifReq]);
+
+                if (!isMounted) return;
+
+                if (
+                    results[0].status === "rejected" &&
+                    results[0].reason?.code === "ECONNABORTED" &&
+                    attempt < 1
+                ) {
+                    return loadAccountData(attempt + 1);
+                }
+
+                if (results[0].status === "rejected" && !cachedAccount) {
+                    setError(getErrorMessage(results[0].reason));
                 }
 
             } catch (err) {
@@ -198,6 +281,7 @@ export default function MyAccount() {
                 }
             } finally {
                 if (isMounted) {
+                    setSyncing(false);
                     setLoading(false);
                 }
             }
@@ -208,7 +292,7 @@ export default function MyAccount() {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [demoMode, reloadKey]);
 
     // PROFILE INPUT HANDLER
     const handleChange = (e) => {
@@ -219,6 +303,10 @@ export default function MyAccount() {
             sanitizedValue = value.replace(/[^a-zA-Z\s.]/g, "");
         } else if (name === "phone") {
             sanitizedValue = value.replace(/\D/g, "").slice(0, 10);
+        }
+
+        if (name === "gender") {
+            setSavedGender(sanitizedValue);
         }
 
         setProfile((prev) => ({
@@ -554,29 +642,7 @@ export default function MyAccount() {
                 })}
             </div>
 
-            {/* LOADING ANIMATION */}
-            {loading && (
-                <div className="account-loading" role="status" aria-live="polite">
-                    <div className="account-loader-header">
-                        <div className="account-spinner" aria-hidden="true">
-                            <span />
-                        </div>
-                        <div>
-                            <strong>Loading account details</strong>
-                            <p>Fetching your ZayloPe profile securely...</p>
-                        </div>
-                    </div>
-
-                    <div className="account-skeleton-card" aria-hidden="true">
-                        <div className="skeleton-avatar" />
-                        <div className="skeleton-line skeleton-short" />
-                        <div className="skeleton-line" />
-                        <div className="skeleton-line skeleton-short" />
-                        <div className="skeleton-line" />
-                        <div className="skeleton-line skeleton-btn" />
-                    </div>
-                </div>
-            )}
+            {/* SILENT BACKGROUND SYNC (NO BLOCKING BANNER) */}
 
             {/* SUCCESS MESSAGE */}
             {!loading && message && (
@@ -593,8 +659,16 @@ export default function MyAccount() {
                 <div
                     className="account-error-message"
                     role="alert"
+                    style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px" }}
                 >
-                    {error}
+                    <span>{error}</span>
+                    <button
+                        type="button"
+                        onClick={() => setReloadKey((prev) => prev + 1)}
+                        style={{ padding: "6px 14px", borderRadius: "8px", border: "1px solid currentColor", background: "transparent", color: "inherit", fontWeight: 600, cursor: "pointer" }}
+                    >
+                        Retry
+                    </button>
                 </div>
             )}
 
@@ -606,8 +680,46 @@ export default function MyAccount() {
                             className="account-profile-form"
                             onSubmit={handleSave}
                         >
-                            <div className="account-avatar">
-                                👤
+                            <div className="account-avatar-wrap">
+                                <input
+                                    ref={avatarInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleAvatarUpload}
+                                    style={{ display: "none" }}
+                                    aria-label="Choose profile picture from gallery"
+                                />
+                                <button
+                                    type="button"
+                                    className="account-avatar account-avatar-trigger"
+                                    onClick={() => avatarInputRef.current?.click()}
+                                    title="Change profile picture"
+                                    aria-label="Change profile picture"
+                                >
+                                    <UserAvatar genderOverride={profile.gender} alt={profile.name || "Profile avatar"} />
+                                </button>
+                                <div className="account-avatar-badges">
+                                    <button
+                                        type="button"
+                                        className="account-avatar-camera"
+                                        onClick={() => avatarInputRef.current?.click()}
+                                        title="Choose from gallery"
+                                        aria-label="Choose from gallery"
+                                    >
+                                        <Camera size={14} aria-hidden="true" />
+                                    </button>
+                                    {hasCustomAvatar && (
+                                        <button
+                                            type="button"
+                                            className="account-avatar-clear"
+                                            onClick={handleAvatarRemove}
+                                            title="Use default avatar"
+                                            aria-label="Use default avatar"
+                                        >
+                                            <X size={13} aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
                             </div>
 
                             <div className="account-fields">

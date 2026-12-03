@@ -1,7 +1,12 @@
 import axios from "axios";
 
+const API_BASE_URL = (
+    import.meta.env.VITE_API_BASE_URL ||
+    "https://hypertest-venu.onrender.com/api/v1/"
+).replace(/\/+$/, "") + "/";
+
 const API = axios.create({
-   baseURL: "https://hypertest-venu.onrender.com/api/v1/",
+   baseURL: API_BASE_URL,
     headers: {
         "Content-Type": "application/json",
     },

@@ -12,6 +12,7 @@ import '../styles/affiliate-dashboard-refinements.css';
 import { environment } from '../DashboardCompat';
 import { ROUTES, affiliatePath } from '../DashboardCompat';
 import { clearAuthSession, getAuthToken } from '../DashboardCompat';
+import { affiliateLinkService, clearAffiliateLinkSessionState } from '../services/affiliateLinkService';
 
 export default function AffiliateDashboardLayout() {
   const navigate = useNavigate(); const location = useLocation();
@@ -98,9 +99,18 @@ export default function AffiliateDashboardLayout() {
   const dismissIntro = () => setOnboard(null);
   const copyText = async text => { try { await navigator.clipboard.writeText(text); setToast('Copied to clipboard'); } catch {setToast('Copy unavailable. Select and copy the link from its preview.');} };
   const logout = () => {
+    clearAffiliateLinkSessionState();
     clearAuthSession(sessionStorage);
     navigate(ROUTES.login,{replace:true});
   };
+  useEffect(() => {
+    affiliateLinkService.setAuthContext({
+      userId: auth?.email || '',
+      isAuthenticated: Boolean(auth && getAuthToken(sessionStorage) && auth?.email?.trim()),
+      authResolved: true,
+      demoMode: environment.mockCatalogEnabled,
+    });
+  }, [auth]);
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
   const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};
   if (!auth) return <div className="af-gate"><BrandLogo/><h1>{error ? 'Dashboard unavailable' : 'Opening your affiliate space…'}</h1><p role="status">{error || 'Checking your sign-in…'}</p><Link to={ROUTES.login}>Back to login</Link></div>;
@@ -109,6 +119,9 @@ export default function AffiliateDashboardLayout() {
   const outletContext = {
     name,
     email,
+    userId: email.trim().toLowerCase(),
+    isAuthenticated: Boolean(auth && getAuthToken(sessionStorage) && email.trim()),
+    authResolved: Boolean(auth),
     membership: null,
     notifications,
     setNotifications,
@@ -155,7 +168,7 @@ export default function AffiliateDashboardLayout() {
             {nav}
           </aside>
           {menu && (
-            <AffiliateDialog title="Explore ZayloPe" onClose={() => setMenu(false)}>
+            <AffiliateDialog title="Explore ZayloPe" className="af-navigation-dialog" onClose={() => setMenu(false)}>
               <div className="af-drawer">{nav}</div>
             </AffiliateDialog>
           )}

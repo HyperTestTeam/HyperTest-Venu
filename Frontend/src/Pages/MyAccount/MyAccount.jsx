@@ -308,6 +308,7 @@ export default function MyAccount({ demoMode = false }) {
     // PROFILE INPUT HANDLER
     const handleChange = (e) => {
         const { name, value } = e.target;
+        if (name === "gender") setSavedGender(value);
 
         if (name === "gender") {
             setSavedGender(value);
@@ -558,13 +559,15 @@ export default function MyAccount({ demoMode = false }) {
         <div className="my-account-page">
 
             {/* ACCOUNT TABS */}
-            <div className="account-tabs">
-                {tabs.map((tab) => (
+            <div className="account-tabs" role="tablist" aria-label="Account setup steps">
+                {tabs.map((tab, index) => (
                     <button
                         key={tab}
                         type="button"
+                        role="tab"
+                        aria-selected={activeTab === tab}
                         className={
-                            activeTab === tab ? "active" : ""
+                            activeTab === tab ? "active" : index < tabs.indexOf(activeTab) ? "completed-step" : ""
                         }
                         onClick={() => {
                             setActiveTab(tab);
@@ -572,7 +575,10 @@ export default function MyAccount({ demoMode = false }) {
                             setError("");
                         }}
                     >
-                        {tab}
+                        <span className="account-step-num" aria-hidden="true">
+                            {index < tabs.indexOf(activeTab) ? "✓" : index + 1}
+                        </span>
+                        <span className="account-step-label">{tab}</span>
                     </button>
                 ))}
             </div>

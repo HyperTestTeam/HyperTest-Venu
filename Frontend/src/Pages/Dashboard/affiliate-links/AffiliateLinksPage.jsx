@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ClipboardPaste, Copy, ExternalLink, Link2 } from 'lucide-react';
 import WhatsAppShareButton from './WhatsAppShareButton';
+import CopyLinkButton from './CopyLinkButton';
+import { useAffiliateLink } from './useAffiliateLink';
 import SectionHeader from '../components/AffiliateSectionHeader';
 import { products as fallbackSampleProducts } from '../mocks/productCatalogMockData';
 import './affiliate-links.css';
@@ -25,6 +27,72 @@ function validHttpUrl(value) {
   }
 }
 
+function LinkPreviewHistoryRow({ entry, authContext, onShare }) {
+  const { linkState, ensurePrepared } = useAffiliateLink({
+    product: entry.product,
+    userId: authContext?.userId || '',
+    isAuthenticated: Boolean(authContext?.isAuthenticated),
+    authResolved: Boolean(authContext?.authResolved),
+    demoMode: Boolean(authContext?.demoMode),
+    autoPrepare: false,
+  });
+  const isReady = linkState.status === 'ready' && Boolean(linkState.url);
+  const isIdle = linkState.status === 'idle';
+  const isPreparing = linkState.status === 'preparing';
+
+  return (
+    <div className="af-list-row">
+      <span>
+        {entry.product.name}
+        <small>
+          {entry.created}
+          {linkState.trackingCode ? ` · ${linkState.trackingCode}` : ''}
+          {linkState.isDemo ? ' · Demo, no tracking' : ''}
+        </small>
+      </span>
+      <div className="af-list-actions">
+        <WhatsAppShareButton
+          product={entry.product}
+          affiliateUrl={isReady ? linkState.url : ''}
+          isDemo={Boolean(linkState.isDemo)}
+          linkStatus={linkState.status}
+          preparing={isPreparing}
+          disabled={!isReady && !isIdle}
+          onEnsurePrepared={ensurePrepared}
+          onFallbackShare={onShare}
+        />
+        {typeof onShare === 'function' && (
+          <button
+            type="button"
+            disabled={(!isReady && !isIdle) || isPreparing}
+            onClick={async () => {
+              if (isReady) {
+                onShare(entry.product, linkState);
+                return;
+              }
+              const resolved = await ensurePrepared();
+              if (resolved?.status === 'ready' && resolved?.url) {
+                onShare(entry.product, resolved);
+              }
+            }}
+            aria-label={`Share ${entry.product.name}`}
+          >
+            <Share2 size={16} aria-hidden="true" /> Share
+          </button>
+        )}
+        <CopyLinkButton
+          linkState={linkState}
+          productId={entry.product.id}
+          productName={entry.product.name}
+          userId={authContext?.userId || ''}
+          onEnsurePrepared={ensurePrepared}
+          buttonLabel="Copy"
+        />
+      </div>
+    </div>
+  );
+}
+
 export default function AffiliateLinksPage({
   page,
   catalog,
@@ -34,8 +102,9 @@ export default function AffiliateLinksPage({
   convert,
   setHistory,
   setPreview,
-  copy,
+  onShare,
   history,
+  authContext = {},
 }) {
   const isConverter = page === 'converter';
   const [activeTool, setActiveTool] = useState('Product preview');
@@ -402,13 +471,12 @@ export default function AffiliateLinksPage({
         <Section title="This visit’s link previews">
           <div className="af-panel">
             {history.length ? history.map((entry, index) => (
-              <div className="af-list-row" key={`${entry.product.id}-${index}`}>
-                <span>{entry.product.name}<small>{entry.created} · Demo, no tracking</small></span>
-                <div className="af-list-actions">
-                  <WhatsAppShareButton product={entry.product} />
-                  <button type="button" onClick={() => copy(entry.product)}><Copy size={16} /> Copy</button>
-                </div>
-              </div>
+              <LinkPreviewHistoryRow
+                key={`${entry.product.id}-${index}`}
+                entry={entry}
+                authContext={authContext}
+                onShare={onShare}
+              />
             )) : (
               <div className="af-links-empty">
                 <Link2 size={20} aria-hidden="true" />

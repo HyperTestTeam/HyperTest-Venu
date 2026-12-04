@@ -36,13 +36,15 @@ Only variables prefixed with `VITE_` are exposed to browser code. Example values
 VITE_GOOGLE_CLIENT_ID=your-public-google-oauth-client-id.apps.googleusercontent.com
 VITE_ENABLE_MOCK_CATALOG=false
 VITE_ZAYLO_STORE_DOMAINS=store.example.com
+VITE_AFFILIATE_REFERRAL_ORIGIN=https://go.zaylope.example
 ```
 
 | Variable | Purpose |
 | --- | --- |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth client ID used by `GoogleOAuthProvider`; required for the main application to render. A client ID is public configuration, not a client secret. |
 | `VITE_ENABLE_MOCK_CATALOG` | Set to the literal string `true` to show sample catalog and dashboard home content. Missing or any other value disables it. |
-| `VITE_ZAYLO_STORE_DOMAINS` | Optional comma-separated exact hostnames accepted by the dashboard's store URL validator. This does not enable tracked links. |
+| `VITE_ZAYLO_STORE_DOMAINS` | Optional comma-separated exact HTTPS hostnames accepted for demo product redirects. This does not enable tracked links. |
+| `VITE_AFFILIATE_REFERRAL_ORIGIN` | Exact HTTPS origin for backend-issued referral URLs, for example `https://go.zaylope.example`. The frontend rejects backend URLs outside this origin and accepts only `/{12-character-id}` paths. |
 
 The Django API URL is currently set in frontend source, not through a Vite variable. Do not put credentials, API tokens, or client secrets in `VITE_` variables.
 
@@ -84,6 +86,9 @@ Frontend/
 | --- | --- |
 | `/`, `/about`, `/how-it-works` | Public pages |
 | `/membership`, `/register`, `/login` | Membership and access pages |
+| `/r/:uniqueId` | Current public demo referral route |
+| `/p/:uniqueId` | Backward-compatible public demo referral route |
+| `/demo/product` | Tokenless demo product preview |
 | `/privacy-policy`, `/privacy` | Privacy policy |
 | `/dashboard/*` | Authenticated affiliate layout and dashboard subpages |
 | `/dashboard-preview/*` | Development-only preview (`import.meta.env.DEV`) |
@@ -96,7 +101,9 @@ Public pages use shared navbar and footer components. The dashboard uses its own
 
 ## Mock catalog
 
-Set `VITE_ENABLE_MOCK_CATALOG=true` in local development or the approved Vercel demonstration environment to show sample products, promotional banners, tutorials, trending products, and flash deals. The setting is opt-in and defaults to disabled. It does not switch account, membership, or earnings to mock financial data. Sample product links point back to dashboard demo views and do not create tracked commissions or transactions. The development-only preview has a separate demo mode.
+Set `VITE_ENABLE_MOCK_CATALOG=true` in local development or the approved Vercel demonstration environment to show sample products, promotional banners, tutorials, trending products, and flash deals. The setting is opt-in and defaults to disabled. It does not switch account, membership, or earnings to mock financial data. Demo referral links use `/r/{token}?product={canonical-product-id}&demo=1`, with localStorage mappings limited to the creator's browser/device. Existing `/p/{token}` links remain routable. Demo links do not create tracked commissions or transactions. The development-only preview has a separate demo mode.
+
+Production referral IDs and records must be generated and persisted by Django using the authenticated affiliate identity from the session, never client-supplied affiliate/product attribution. The API response must contain the canonical product ID, a unique 12-character alphanumeric ID, and a short URL at exactly `VITE_AFFILIATE_REFERRAL_ORIGIN/{id}`. The configured referral origin must be a production HTTPS host. The short-link host must resolve valid/expired IDs and redirect only to an approved ZAYLO destination; frontend localStorage mappings are not suitable for production or cross-device resolution.
 
 There is currently no verified catalog API endpoint in `productCatalogService.js`; with mock catalog disabled, the service returns no products and the dashboard shows a catalog-unavailable state.
 

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import BrandLogo from '../../Components/BrandLogo/BrandLogo';
+import { clearAccountSessionState, prefetchAccountSession } from "../MyAccount/accountSessionStore";
+import { clearEarningsSessionState, prefetchEarningsSession } from "../Dashboard/services/earningsSessionStore";
 import "./Login.css";
 
 const API_BASE_URL =
@@ -107,13 +109,20 @@ function Login() {
                 throw new Error("Authentication token was not received.");
             }
 
-            const firstName =
-                data.user?.first_name ||
-                email.split("@")[0];
+            const cleanEmail = email.trim().toLowerCase();
+            const preferredName =
+                data.user?.full_name?.trim() ||
+                data.user?.name?.trim() ||
+                data.user?.first_name?.trim() ||
+                cleanEmail.split("@")[0];
 
+            clearAccountSessionState();
+            clearEarningsSessionState();
             sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", email);
-            sessionStorage.setItem("zaylopeUserName", firstName);
+            sessionStorage.setItem("zaylopeEmail", cleanEmail);
+            sessionStorage.setItem("zaylopeUserName", preferredName);
+            prefetchAccountSession({ token: data.token, email: cleanEmail });
+            prefetchEarningsSession({ token: data.token, email: cleanEmail });
 
             navigate("/dashboard", { replace: true });
 

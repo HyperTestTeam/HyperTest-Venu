@@ -20,6 +20,7 @@ import SupportPage from '../support/SupportPage';
 import TutorialsPage from '../tutorials/TutorialsPage';
 import MemberRewardsPage from '../reward-store/MemberRewardsPage';
 import { campaigns, campaignStatus, money, resolveCatalogProduct } from '../mocks/productCatalogMockData';
+import { scoreProductMatch } from '../services/productSearchService';
 import { loadCatalog, validateStoreUrl } from '../services/productCatalogService';
 import { affiliateLinkService } from '../services/affiliateLinkService';
 import { affiliatePath, environment, getAuthToken } from '../DashboardCompat';
@@ -167,7 +168,7 @@ export default function AffiliateDashboardPage() {
   let filtered = catalog.filter(product =>
     (!selectedProduct || product.id === selectedProduct.id)
     && (category === 'All' || product.category === category)
-    && (product.name.toLowerCase().includes(query) || product.category.toLowerCase().includes(query)),
+    && (!query || scoreProductMatch(product, query) > 0),
   );
   if (sort === 'low') filtered = [...filtered].sort((a, b) => a.price - b.price);
   if (sort === 'high') filtered = [...filtered].sort((a, b) => b.rate - a.rate);

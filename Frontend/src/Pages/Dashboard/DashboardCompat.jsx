@@ -14,7 +14,7 @@ export const environment={
   zayloStoreUrl: import.meta.env.VITE_ZAYLO_STORE_URL || '',
 };
 export const getAuthToken=session=>session.getItem('zaylopeToken');
-export const clearAuthSession=session=>{session.removeItem('zaylopeToken');session.removeItem('zaylopeUserName');session.removeItem('zaylopeEmail');};
+export const clearAuthSession=session=>{session.removeItem('zaylopeToken');session.removeItem('zaylopeUserName');session.removeItem('zaylopeEmail');session.removeItem('zaylope:account_profile_display:v1');session.removeItem('zaylopeEarningsCache');};
 export const createInFlightRequest=()=> (key,fn)=>fn();
 export const apiClient=API;
 export const supportContact={email:'support@zaylope.com',phone:'+91 87546 49852'};

@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import logo from '../../assets/brand/zaylope-logo.svg';
 import icon from '../../assets/brand/zaylope-icon.svg';
+import logoOnDark from '../../assets/brand/zaylope-logo-on-dark.svg';
 import './BrandLogo.css';
 
 /** Use linked={false} inside existing links or decorative illustrations. */
-export default function BrandLogo({ variant = 'full', className = '', alt = 'ZayloPe', linked = true, width, onClick, ...props }) {
+export default function BrandLogo({ variant = 'full', tone = 'default', className = '', alt = 'ZayloPe', linked = true, width, onClick, ...props }) {
   const iconOnly = variant === 'icon';
-  const image = <img src={iconOnly ? icon : logo} alt={alt} width={iconOnly ? 376 : 1412} height="374" decoding="async" draggable="false" />;
+  const image = <img src={iconOnly ? icon : tone === 'on-dark' ? logoOnDark : logo} alt={alt} width={iconOnly ? 376 : 1412} height="374" decoding="async" draggable="false" />;
   const shared = {
     ...props,
     className: `zp-brand-logo zp-brand-logo--${iconOnly ? 'icon' : 'full'} ${className}`.trim(),

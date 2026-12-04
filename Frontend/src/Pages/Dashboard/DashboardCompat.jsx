@@ -12,6 +12,7 @@ export const environment={
   // Sample catalog content is opt-in for any deployment.
   mockCatalogEnabled: import.meta.env.VITE_ENABLE_MOCK_CATALOG === 'true',
   zayloStoreDomains: import.meta.env.VITE_ZAYLO_STORE_DOMAINS || '',
+  zayloStoreUrl: import.meta.env.VITE_ZAYLO_STORE_URL || '',
 };
 export const getAuthToken=session=>session.getItem('zaylopeToken');
 export const clearAuthSession=session=>{session.removeItem('zaylopeToken');session.removeItem('zaylopeUserName');session.removeItem('zaylopeEmail');};

@@ -452,6 +452,10 @@
   font-weight: 600;
 }
 
+.af-list-actions .zp-copy-wrap {
+  width: auto;
+}
+
 @media (max-width: 600px) {
   .af-links-tool-tabs button {
     padding: 8px 11px;

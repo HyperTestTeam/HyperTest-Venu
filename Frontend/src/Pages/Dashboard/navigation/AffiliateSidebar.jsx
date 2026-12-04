@@ -11,19 +11,21 @@ export default function AffiliateSidebar({ name, isActiveMember = false, onNavig
         <div className="af-avatar" aria-hidden="true" style={{ overflow: 'hidden', padding: 0 }}>
           <UserAvatar />
         </div>
-        <span>Welcome back</span>
-        <strong title={name}>{name}</strong>
-        {isActiveMember && (
-          <small>
-            <BadgeCheck size={14} aria-hidden="true" /> Active Member
-          </small>
-        )}
+        <div className="af-welcome-copy">
+          <span>Welcome back</span>
+          <strong title={name}>{name}</strong>
+          {isActiveMember && (
+            <small>
+              <BadgeCheck size={14} aria-hidden="true" /> Active Member
+            </small>
+          )}
+        </div>
       </div>
 
       <nav aria-label="Affiliate navigation">
         {navigation.map(([path, label, Icon]) => (
           <NavLink key={path} to={affiliatePath(path)} end onClick={onNavigate}>
-            <Icon size={22} aria-hidden="true" />
+            <Icon size={20} aria-hidden="true" />
             <span>{label}</span>
           </NavLink>
         ))}

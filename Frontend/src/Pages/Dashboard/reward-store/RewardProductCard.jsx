@@ -19,13 +19,13 @@ export default function RewardProductCard({
         <img
           src={`/affiliate/products/${product.assetId}.svg`}
           alt={product.name}
-          width="160"
-          height="130"
+          width="800"
+          height="800"
           loading="lazy"
         />
         {active ? (
           <span className="reward-check">
-            <Check size={14} aria-hidden="true" /> Selected
+            <Check size={13} aria-hidden="true" /> Selected
           </span>
         ) : exactMatch ? (
           <span className="reward-exact-badge">
@@ -35,7 +35,12 @@ export default function RewardProductCard({
       </div>
       <div className="reward-card-body">
         <small>{product.category}</small>
-        <h3>{product.name}</h3>
+        <h3 title={product.name}>{product.name}</h3>
+        {exceeds && (
+          <small className="reward-fit" id={describeId}>
+            Needs {money((product.pricePaise - remaining) / 100)} more allowance
+          </small>
+        )}
         <div className="reward-card-action">
           <strong>{money(product.pricePaise / 100)}</strong>
           <button
@@ -49,11 +54,6 @@ export default function RewardProductCard({
             {active ? 'Remove' : 'ADD +'}
           </button>
         </div>
-        {exceeds && (
-          <small className="reward-fit" id={describeId}>
-            Needs {money((product.pricePaise - remaining) / 100)} more allowance
-          </small>
-        )}
       </div>
     </article>
   );

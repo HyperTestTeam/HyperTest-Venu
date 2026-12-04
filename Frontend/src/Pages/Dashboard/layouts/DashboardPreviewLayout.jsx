@@ -9,6 +9,7 @@ import AffiliateSidebar from '../navigation/AffiliateSidebar';
 import { navigation } from '../routes/affiliateNavigation';
 import '../styles/affiliate-dashboard.css';
 import '../styles/affiliate-dashboard-refinements.css';
+import { affiliateLinkService } from '../services/affiliateLinkService';
 
 export default function DashboardPreviewLayout() {
   const navigate = useNavigate();
@@ -69,11 +70,22 @@ export default function DashboardPreviewLayout() {
   const logout = () => setToast('Sign-out is not available in the development preview.');
   const name = 'Preview Member';
   const email = 'preview@example.test';
+  useEffect(() => {
+    affiliateLinkService.setAuthContext({
+      userId: email,
+      isAuthenticated: true,
+      authResolved: true,
+      demoMode: true,
+    });
+  }, [email]);
   const unread = notifications.filter(notification => !notification.read).length;
   const sidebar = <AffiliateSidebar name={name} onNavigate={go} />;
   const outletContext = {
     name,
     email,
+    userId: email.trim().toLowerCase(),
+    isAuthenticated: true,
+    authResolved: true,
     membership: null,
     notifications,
     setNotifications,
@@ -118,7 +130,7 @@ export default function DashboardPreviewLayout() {
         <div className="af-dashboard-body">
           <aside className="af-sidebar">{sidebar}</aside>
           {menu && (
-            <AffiliateDialog title="Explore ZayloPe" onClose={() => setMenu(false)}>
+            <AffiliateDialog title="Explore ZayloPe" className="af-navigation-dialog" onClose={() => setMenu(false)}>
               <div className="af-drawer">{sidebar}</div>
             </AffiliateDialog>
           )}

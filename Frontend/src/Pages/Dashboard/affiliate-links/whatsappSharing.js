@@ -1,6 +1,6 @@
 import { money } from '../mocks/productCatalogMockData.js';
 
-export function buildWhatsAppMessage(product, affiliateUrl) {
+export function buildWhatsAppMessage(product, affiliateUrl, { isDemo = true } = {}) {
   if (!product || typeof product.name !== 'string' || !product.name.trim()) {
     throw new TypeError('A product name is required to create a WhatsApp message.');
   }
@@ -11,16 +11,21 @@ export function buildWhatsAppMessage(product, affiliateUrl) {
   const hasPrice = Number.isFinite(product.price) && product.price >= 0;
   const price = hasPrice
     ? product.priceVerified === true
-      ? `Offer price: ${money(product.price)}.`
+      ? `Price: ${money(product.price)}.`
       : `Sample price: ${money(product.price)} (illustrative; not a verified offer).`
     : '';
+
+  const linkLine = isDemo
+    ? `Demo link (no live affiliate tracking): ${affiliateUrl.trim()}`
+    : affiliateUrl.trim();
+
   return [
     product.name.trim(),
     price,
-    `Demonstration link (no live affiliate tracking): ${affiliateUrl}`,
+    linkLine,
   ].filter(Boolean).join('\n');
 }
 
-export function buildWhatsAppShareUrl(product, affiliateUrl) {
-  return `https://wa.me/?text=${encodeURIComponent(buildWhatsAppMessage(product, affiliateUrl))}`;
+export function buildWhatsAppShareUrl(product, affiliateUrl, options = {}) {
+  return `https://wa.me/?text=${encodeURIComponent(buildWhatsAppMessage(product, affiliateUrl, options))}`;
 }

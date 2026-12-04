@@ -19,6 +19,7 @@ import AffiliateDashboardPage from "./Pages/Dashboard/pages/AffiliateDashboardPa
 import DashboardPreviewLayout from "./Pages/Dashboard/layouts/DashboardPreviewLayout";
 import Register from "./Pages/Register/Register";
 import PrivacyPolicy from "./Pages/PrivacyPolicy/PrivacyPolicy";
+import PublicAffiliateProductPage from "./Pages/Products/PublicAffiliateProductPage";
 
 // Home components
 import HowItWorksPage from "./Pages/Howitworkspage/Howitworkspage";
@@ -208,6 +209,24 @@ export default function App() {
                     <Route
                         path="/register"
                         element={<RegisterRoute />}
+                    />
+
+                    {/* Public Affiliate Product Destination (Demo / Redirect) */}
+                    <Route
+                        path="/r/:membershipId/:uniqueId"
+                        element={<PublicAffiliateProductPage />}
+                    />
+                    <Route
+                        path="/r/:uniqueId"
+                        element={<PublicAffiliateProductPage />}
+                    />
+                    <Route
+                        path="/p/:uniqueId"
+                        element={<PublicAffiliateProductPage />}
+                    />
+                    <Route
+                        path="/demo/product"
+                        element={<PublicAffiliateProductPage />}
                     />
 
                     {/* Privacy Policy */}

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Copy, Link2, Share2 } from 'lucide-react';
+import { ClipboardPaste, Copy, ExternalLink, Link2 } from 'lucide-react';
 import WhatsAppShareButton from './WhatsAppShareButton';
 import CopyLinkButton from './CopyLinkButton';
 import { useAffiliateLink } from './useAffiliateLink';
 import SectionHeader from '../components/AffiliateSectionHeader';
+import { products as fallbackSampleProducts } from '../mocks/productCatalogMockData';
 import './affiliate-links.css';
 
 const tools = ['Product preview', 'URL converter', 'Text replacer', 'Amazon tag', 'URL replacer'];
@@ -115,6 +116,18 @@ export default function AffiliateLinksPage({
   const [oldUrl, setOldUrl] = useState('');
   const [newUrl, setNewUrl] = useState('');
   const [message, setMessage] = useState('');
+
+  const sampleProducts = catalog?.length ? catalog : fallbackSampleProducts;
+  const livePreviewProduct = history[0]?.product || sampleProducts[0] || null;
+
+  const pasteUrl = async () => {
+    try {
+      const text = await navigator.clipboard?.readText();
+      if (text) setUrl(text.trim());
+    } catch {
+      // Clipboard read not permitted; user can paste manually
+    }
+  };
 
   const clearTool = () => {
     setInput('');
@@ -257,59 +270,124 @@ export default function AffiliateLinksPage({
         </div>
 
         {activeTool === 'Product preview' ? (
-          <div className="af-link-preview-pane">
-            <div className="af-links-tool-heading">
-              <span className="af-links-tool-icon" aria-hidden="true">
-                <Link2 size={20} />
-              </span>
-              <div>
-                <h2>{isConverter ? 'Product link preview' : 'Demo short-link preview'}</h2>
-                <p className="af-links-tool-subtitle">
-                  Paste an approved store URL to inspect how the preview card renders.
-                </p>
-              </div>
-            </div>
-            <form className="af-links-form" onSubmit={convert}>
-              <label htmlFor="af-url">Eligible Zaylo product URL</label>
-              <div className="af-input-row">
-                <input
-                  id="af-url"
-                  type="url"
-                  placeholder="https://your-approved-store/products/product"
-                  required
-                  value={url}
-                  onChange={event => setUrl(event.target.value)}
-                  aria-describedby={urlError ? 'af-url-error' : undefined}
-                />
-                <button type="submit" className="af-primary">Preview demo link</button>
-              </div>
-              {urlError && <p id="af-url-error" className="af-links-error" role="alert">{urlError}</p>}
-            </form>
-            <p className="af-links-hint">
-              Only exact domains in <code>VITE_ZAYLO_STORE_DOMAINS</code> are accepted. This preview does not create a tracked affiliate link or shorten the URL.
-            </p>
-            {catalog?.length > 0 && (
-              <div className="af-links-samples">
-                <h3>Or try an original sample product</h3>
-                <div className="af-chips">
-                  {catalog.map(product => (
-                    <button
-                      type="button"
-                      key={product.id}
-                      onClick={() => {
-                        setHistory(items => [
-                          { product, created: new Date().toLocaleTimeString('en-IN') },
-                          ...items,
-                        ].slice(0, 10));
-                        setPreview(product);
-                      }}
-                    >
-                      {product.name} →
-                    </button>
-                  ))}
+          <div className="af-link-workbench-grid">
+            <div className="af-link-preview-pane">
+              <div className="af-links-tool-heading">
+                <span className="af-links-tool-icon" aria-hidden="true">
+                  <Link2 size={20} />
+                </span>
+                <div>
+                  <h2>{isConverter ? 'Product link preview' : 'Demo short-link preview'}</h2>
+                  <p className="af-links-tool-subtitle">
+                    Paste an approved store URL to inspect how the preview card renders.
+                  </p>
                 </div>
               </div>
-            )}
+              <form className="af-links-form" onSubmit={convert}>
+                <label htmlFor="af-url">Eligible Zaylo product URL</label>
+                <div className="af-input-row">
+                  <div className="af-url-input-wrap">
+                    <input
+                      id="af-url"
+                      type="url"
+                      placeholder="https://your-approved-store/products/product"
+                      required
+                      value={url}
+                      onChange={event => setUrl(event.target.value)}
+                      aria-describedby={urlError ? 'af-url-error' : undefined}
+                    />
+                    <button
+                      type="button"
+                      className="af-paste-btn"
+                      onClick={pasteUrl}
+                      title="Paste URL from clipboard"
+                      aria-label="Paste URL from clipboard"
+                    >
+                      <ClipboardPaste size={15} aria-hidden="true" />
+                      <span>Paste</span>
+                    </button>
+                  </div>
+                  <button type="submit" className="af-primary">Preview demo link</button>
+                </div>
+                {urlError && <p id="af-url-error" className="af-links-error" role="alert">{urlError}</p>}
+              </form>
+              <p className="af-links-hint">
+                Supports approved Zaylo store URLs · Demo preview (does not create a tracked affiliate link or shorten the URL).
+              </p>
+              {sampleProducts.length > 0 && (
+                <div className="af-links-samples">
+                  <h3>Or try a sample product</h3>
+                  <div className="af-sample-grid">
+                    {sampleProducts.map(product => (
+                      <button
+                        type="button"
+                        key={product.id}
+                        className={`af-sample-card${livePreviewProduct?.id === product.id ? ' active' : ''}`}
+                        onClick={() => {
+                          setHistory(items => [
+                            { product, created: new Date().toLocaleTimeString('en-IN') },
+                            ...items,
+                          ].slice(0, 10));
+                        }}
+                      >
+                        <img
+                          src={`/affiliate/products/${product.id}.svg`}
+                          alt=""
+                          width="40"
+                          height="40"
+                          loading="lazy"
+                        />
+                        <span className="af-sample-meta">
+                          <strong>{product.name}</strong>
+                          <small>+{product.rate}% comm.</small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <aside className="af-live-preview-card" aria-label="Live link preview">
+              <div className="af-live-preview-header">
+                <span>Live Link Preview</span>
+                <small>{history.length ? 'Selected preview' : 'Sample preview'}</small>
+              </div>
+              {livePreviewProduct ? (
+                <div className="af-live-preview-body">
+                  <div className="af-live-preview-top">
+                    <img
+                      src={`/affiliate/products/${livePreviewProduct.id}.svg`}
+                      alt={livePreviewProduct.name}
+                      width="68"
+                      height="68"
+                    />
+                    <div className="af-live-preview-info">
+                      <small>{livePreviewProduct.category}</small>
+                      <h3>{livePreviewProduct.name}</h3>
+                      <div className="af-live-preview-price">
+                        <strong>₹{livePreviewProduct.price}</strong>
+                        <span className="af-pill">+{livePreviewProduct.rate}% comm.</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="af-live-preview-actions">
+                    <WhatsAppShareButton product={livePreviewProduct} className="af-primary" label="Share on WhatsApp" />
+                    <button type="button" onClick={() => copy(livePreviewProduct)}>
+                      <Copy size={15} aria-hidden="true" /> Copy link
+                    </button>
+                    <button type="button" onClick={() => setPreview(livePreviewProduct)}>
+                      <ExternalLink size={15} aria-hidden="true" /> Full preview
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="af-live-preview-empty">
+                  <Link2 size={22} aria-hidden="true" />
+                  <p>Paste an eligible Zaylo store URL to preview the shareable affiliate card here.</p>
+                </div>
+              )}
+            </aside>
           </div>
         ) : (
           <div className="af-link-workbench">
@@ -400,11 +478,10 @@ export default function AffiliateLinksPage({
                 onShare={onShare}
               />
             )) : (
-              <p className="af-links-empty">
-                {catalog?.length
-                  ? 'No previews yet. Select a sample product or paste an eligible URL above.'
-                  : 'No previews yet. Paste an eligible product URL above to generate a preview.'}
-              </p>
+              <div className="af-links-empty">
+                <Link2 size={20} aria-hidden="true" />
+                <p>No previews yet — pick a sample product or paste a URL above.</p>
+              </div>
             )}
           </div>
         </Section>

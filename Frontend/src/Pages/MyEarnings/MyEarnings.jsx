@@ -49,12 +49,12 @@ function MyEarnings({ demoMode = false }) {
         fetchAllData();
     }, [demoMode]);
 
-    // Fetch Coupon Coins, affiliate earnings and withdrawals
-    const fetchAllData = async (attempt = 0) => {
-        if (!cachedEarnings) {
-            setLoading(true);
-        }
-        setRefreshing(true);
+    // ==========================================
+    // FETCH ALL DATA
+    // ==========================================
+
+    const fetchAllData = async () => {
+        setLoading(true);
         setError("");
 
         try {
@@ -74,8 +74,6 @@ function MyEarnings({ demoMode = false }) {
             // Coupon Coin Wallet
             if (results[0].status === "fulfilled") {
                 const data = results[0].value.data;
-
-                console.log("COUPON COINS API RESPONSE:", data);
 
                 setWallet({
                     balance: data.balance ?? 0,
@@ -100,11 +98,6 @@ function MyEarnings({ demoMode = false }) {
             if (results[1].status === "fulfilled") {
                 const data = results[1].value.data;
 
-                console.log(
-                    "AFFILIATE EARNINGS API RESPONSE:",
-                    data
-                );
-
                 setEarnings({
                     total_earnings: data.total_earnings ?? 0,
                     available_balance: data.available_balance ?? 0,
@@ -113,7 +106,7 @@ function MyEarnings({ demoMode = false }) {
                 });
             } else {
                 console.error(
-                    "AFFILIATE EARNINGS API ERROR:",
+                    "Affiliate Earnings API error:",
                     results[1].reason?.response?.data ||
                     results[1].reason
                 );
@@ -123,38 +116,15 @@ function MyEarnings({ demoMode = false }) {
             if (results[2].status === "fulfilled") {
                 const data = results[2].value.data;
 
-                console.log("WITHDRAWAL API RESPONSE:", data);
-
                 setWithdrawals(data.withdrawals ?? []);
             } else {
                 console.error(
-                    "WITHDRAWAL API ERROR:",
+                    "Withdrawal API error:",
                     results[2].reason?.response?.data ||
                     results[2].reason
                 );
             }
 
-            try {
-                sessionStorage.setItem("zaylopeEarningsCache", JSON.stringify({
-                    email: sessionStorage.getItem("zaylopeEmail") || "",
-                    wallet: results[0].status === "fulfilled"
-                        ? { balance: results[0].value.data.balance ?? 0, transactions: results[0].value.data.transactions ?? [] }
-                        : wallet,
-                    earnings: results[1].status === "fulfilled"
-                        ? {
-                            total_earnings: results[1].value.data.total_earnings ?? 0,
-                            available_balance: results[1].value.data.available_balance ?? 0,
-                            pending_withdrawal: results[1].value.data.pending_withdrawal ?? 0,
-                            withdrawn_balance: results[1].value.data.withdrawn_balance ?? 0,
-                        }
-                        : earnings,
-                    withdrawals: results[2].status === "fulfilled"
-                        ? (results[2].value.data.withdrawals ?? [])
-                        : withdrawals,
-                }));
-            } catch {
-                // ignore storage quota errors
-            }
         } catch (err) {
             console.error("My Earnings API error:", err);
 
@@ -167,7 +137,10 @@ function MyEarnings({ demoMode = false }) {
         }
     };
 
-    // Format date
+    // ==========================================
+    // FORMAT DATE
+    // ==========================================
+
     const formatDate = (date) => {
         if (!date) return "—";
 
@@ -180,7 +153,10 @@ function MyEarnings({ demoMode = false }) {
         });
     };
 
-    // Format amount
+    // ==========================================
+    // FORMAT AMOUNT
+    // ==========================================
+
     const formatAmount = (value) => {
         return Number(value || 0).toLocaleString("en-IN", {
             minimumFractionDigits: 2,
@@ -188,7 +164,10 @@ function MyEarnings({ demoMode = false }) {
         });
     };
 
-    // Submit withdrawal request
+    // ==========================================
+    // HANDLE WITHDRAWAL
+    // ==========================================
+
     const handleWithdrawal = async (e) => {
         e.preventDefault();
 
@@ -222,7 +201,9 @@ function MyEarnings({ demoMode = false }) {
             paymentMethod === "UPI" &&
             !upiId.trim()
         ) {
-            setWithdrawalError("Please enter your UPI ID.");
+            setWithdrawalError(
+                "Please enter your UPI ID."
+            );
             return;
         }
 
@@ -241,18 +222,35 @@ function MyEarnings({ demoMode = false }) {
                 }
             );
 
-            setWithdrawalMessage(
-                response.data.message ||
-                "Your withdrawal request has been submitted successfully."
-            );
+            const data = response.data;
+            const withdrawalStatus =
+                data.withdrawal?.status;
+
+            if (withdrawalStatus === "SUCCESS") {
+                setWithdrawalMessage(
+                    "Withdrawal completed successfully in test mode. No real money was transferred."
+                );
+            } else if (withdrawalStatus === "FAILED") {
+                setWithdrawalError(
+                    data.message ||
+                    "Test withdrawal failed. The amount has been returned to your available balance."
+                );
+            } else {
+                setWithdrawalMessage(
+                    data.message ||
+                    "Withdrawal processed."
+                );
+            }
 
             setAmount("");
             setUpiId("");
 
+            // Refresh wallet balances and withdrawal history
             await fetchAllData();
+
         } catch (err) {
             console.error(
-                "Withdrawal request error:",
+                "Withdrawal processing error:",
                 err.response?.data || err
             );
 
@@ -268,14 +266,18 @@ function MyEarnings({ demoMode = false }) {
                             .join(" ")
                         : ""
                 ) ||
-                "Unable to submit withdrawal request. Please try again."
+                "Unable to process withdrawal. Please try again."
             );
+
         } finally {
             setSubmitting(false);
         }
     };
 
-    // Withdrawal status styling
+    // ==========================================
+    // WITHDRAWAL STATUS STYLING
+    // ==========================================
+
     const getStatusClass = (status) => {
         switch (status) {
             case "SUCCESS":
@@ -295,6 +297,10 @@ function MyEarnings({ demoMode = false }) {
         }
     };
 
+    // ==========================================
+    // UI
+    // ==========================================
+
     return (
         <div className="z-my-earnings">
 
@@ -309,8 +315,8 @@ function MyEarnings({ demoMode = false }) {
 
                 <button
                     className="z-earnings-refresh"
-                    onClick={() => fetchAllData(0)}
-                    disabled={refreshing}
+                    onClick={fetchAllData}
+                    disabled={loading || submitting}
                 >
                     {refreshing ? (
                         <span className="z-btn-loading">
@@ -443,7 +449,7 @@ function MyEarnings({ demoMode = false }) {
                 </div>
 
                 <p className="z-earnings-note">
-                    Your available balance can be used to submit a withdrawal request.
+                    Your available balance can be used to withdraw earnings.
                 </p>
             </section>
 
@@ -464,6 +470,7 @@ function MyEarnings({ demoMode = false }) {
                     className="z-withdrawal-form"
                     onSubmit={handleWithdrawal}
                 >
+
                     <div>
                         <label htmlFor="withdrawalAmount">
                             Withdrawal Amount (₹)
@@ -550,14 +557,15 @@ function MyEarnings({ demoMode = false }) {
                         }
                     >
                         {submitting
-                            ? "Submitting..."
-                            : "Request Withdrawal"}
+                            ? "Processing..."
+                            : "Withdraw"}
                     </button>
+
                 </form>
 
                 <p className="z-earnings-note">
-                    Withdrawal requests are submitted for processing.
-                    This feature does not transfer money automatically.
+                    Test mode: withdrawals are simulated.
+                    No real money is transferred.
                 </p>
             </section>
 
@@ -666,7 +674,7 @@ function MyEarnings({ demoMode = false }) {
                     <div>
                         <h3>Withdrawal History</h3>
                         <p>
-                            Track your withdrawal requests and their status.
+                            Track your withdrawals and their status.
                         </p>
                     </div>
                 </div>

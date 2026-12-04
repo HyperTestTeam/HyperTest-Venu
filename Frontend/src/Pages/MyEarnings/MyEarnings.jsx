@@ -83,10 +83,8 @@ function MyEarnings({ demoMode = false }) {
                 });
             } else {
                 setError(
-                    results[0].reason?.code === "ECONNABORTED"
-                        ? "Request timed out. The server is waking up — please click Refresh."
-                        : results[0].reason?.response?.data?.message ||
-                          "Unable to load Coupon Coin details."
+                    results[0].reason?.response?.data?.message ||
+                    "Unable to load Coupon Coin details."
                 );
             }
 
@@ -104,7 +102,6 @@ function MyEarnings({ demoMode = false }) {
             setError("Unable to load account details. Please try again.");
         } finally {
             setLoading(false);
-            setRefreshing(false);
         }
     }, [token, email]);
 
@@ -114,7 +111,10 @@ function MyEarnings({ demoMode = false }) {
         return () => void timer;
     }, [demoMode, token, fetchAllData]);
 
-    // Format date
+    // ==========================================
+    // FORMAT DATE
+    // ==========================================
+
     const formatDate = (date) => {
         if (!date) return "—";
 
@@ -127,7 +127,10 @@ function MyEarnings({ demoMode = false }) {
         });
     };
 
-    // Format amount
+    // ==========================================
+    // FORMAT AMOUNT
+    // ==========================================
+
     const formatAmount = (value) => {
         return Number(value || 0).toLocaleString("en-IN", {
             minimumFractionDigits: 2,
@@ -135,7 +138,10 @@ function MyEarnings({ demoMode = false }) {
         });
     };
 
-    // Submit withdrawal request
+    // ==========================================
+    // HANDLE WITHDRAWAL
+    // ==========================================
+
     const handleWithdrawal = async (e) => {
         e.preventDefault();
 
@@ -169,7 +175,9 @@ function MyEarnings({ demoMode = false }) {
             paymentMethod === "UPI" &&
             !upiId.trim()
         ) {
-            setWithdrawalError("Please enter your UPI ID.");
+            setWithdrawalError(
+                "Please enter your UPI ID."
+            );
             return;
         }
 
@@ -188,10 +196,25 @@ function MyEarnings({ demoMode = false }) {
                 }
             );
 
-            setWithdrawalMessage(
-                response.data.message ||
-                "Your withdrawal request has been submitted successfully."
-            );
+            const data = response.data;
+            const withdrawalStatus =
+                data.withdrawal?.status;
+
+            if (withdrawalStatus === "SUCCESS") {
+                setWithdrawalMessage(
+                    "Withdrawal completed successfully in test mode. No real money was transferred."
+                );
+            } else if (withdrawalStatus === "FAILED") {
+                setWithdrawalError(
+                    data.message ||
+                    "Test withdrawal failed. The amount has been returned to your available balance."
+                );
+            } else {
+                setWithdrawalMessage(
+                    data.message ||
+                    "Withdrawal processed."
+                );
+            }
 
             setAmount("");
             setUpiId("");
@@ -199,7 +222,7 @@ function MyEarnings({ demoMode = false }) {
             await fetchAllData(0, { force: true });
         } catch (err) {
             console.error(
-                "Withdrawal request error:",
+                "Withdrawal processing error:",
                 err.response?.data || err
             );
 
@@ -215,14 +238,18 @@ function MyEarnings({ demoMode = false }) {
                             .join(" ")
                         : ""
                 ) ||
-                "Unable to submit withdrawal request. Please try again."
+                "Unable to process withdrawal. Please try again."
             );
+
         } finally {
             setSubmitting(false);
         }
     };
 
-    // Withdrawal status styling
+    // ==========================================
+    // WITHDRAWAL STATUS STYLING
+    // ==========================================
+
     const getStatusClass = (status) => {
         switch (status) {
             case "SUCCESS":
@@ -242,6 +269,10 @@ function MyEarnings({ demoMode = false }) {
         }
     };
 
+    // ==========================================
+    // UI
+    // ==========================================
+
     return (
         <div className="z-my-earnings">
 
@@ -259,14 +290,7 @@ function MyEarnings({ demoMode = false }) {
                     onClick={() => fetchAllData(0, { force: true })}
                     disabled={refreshing}
                 >
-                    {refreshing ? (
-                        <span className="z-btn-loading">
-                            <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
-                            Refreshing...
-                        </span>
-                    ) : (
-                        "Refresh"
-                    )}
+                    {loading ? "Refreshing..." : "Refresh"}
                 </button>
             </div>
 
@@ -302,14 +326,9 @@ function MyEarnings({ demoMode = false }) {
                         <p>Coupon Coin Balance</p>
 
                         <h3>
-                            {loading ? (
-                                <span
-                                    className="z-earnings-skeleton-value"
-                                    aria-label="Loading balance"
-                                />
-                            ) : (
-                                formatAmount(wallet.balance)
-                            )}
+                            {loading
+                                ? "Loading..."
+                                : formatAmount(wallet.balance)}
                         </h3>
 
                         <span>
@@ -324,73 +343,48 @@ function MyEarnings({ demoMode = false }) {
             <section className="z-earnings-section">
                 <h3>Earnings Overview</h3>
 
-               <div className="z-earnings-overview">
-                    <div className="z-overview-card">
-                        <div className="z-overview-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M3 17l6-6 4 4 8-8" />
-                                <path d="M17 7h4v4" />
-                            </svg>
-                        </div>
-                        <div className="z-overview-meta">
-                            <span>Total Earnings</span>
-                            <strong>
-                            ₹{formatAmount(earnings.total_earnings)}
+                <div className="z-earnings-overview">
+
+                    <div>
+                        <span>Total Earnings</span>
+                        <strong>
+                            ₹{formatAmount(
+                                earnings.total_earnings
+                            )}
                         </strong>
-                        </div>
                     </div>
 
-                    <div className="z-overview-card">
-                        <div className="z-overview-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24">
-                                <rect x="2" y="6" width="20" height="12" rx="2" />
-                                <circle cx="12" cy="12" r="2.5" />
-                            </svg>
-                        </div>
-                        <div className="z-overview-meta">
-                            <span>Available Balance</span>
-                            <strong>
+                    <div>
+                        <span>Available Balance</span>
+                        <strong>
                             ₹{formatAmount(
                                 earnings.available_balance
-                            )}</strong>
-                        </div>
-                    </div>
-
-                    <div className="z-overview-card">
-                        <div className="z-overview-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24">
-                                <circle cx="12" cy="12" r="9" />
-                                <path d="M12 7v5l3 2" />
-                            </svg>
-                        </div>
-                        <div className="z-overview-meta">
-                            <span>Pending Earnings</span>
-                           <strong>
-                            ₹{formatAmount(earnings.pending_withdrawal)}</strong>
-                        </div>
-                    </div>
-
-                    <div className="z-overview-card">
-                        <div className="z-overview-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M12 19V5" />
-                                <path d="M6 11l6-6 6 6" />
-                                <path d="M4 21h16" />
-                            </svg>
-                        </div>
-                        <div className="z-overview-meta">
-                            <span>Withdrawn</span>
-                             <strong>
-                            ₹{formatAmount(earnings.withdrawn_balance)}
+                            )}
                         </strong>
-                        </div>
                     </div>
-            
+
+                    <div>
+                        <span>Pending Withdrawal</span>
+                        <strong>
+                            ₹{formatAmount(
+                                earnings.pending_withdrawal
+                            )}
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Withdrawn</span>
+                        <strong>
+                            ₹{formatAmount(
+                                earnings.withdrawn_balance
+                            )}
+                        </strong>
+                    </div>
 
                 </div>
 
                 <p className="z-earnings-note">
-                    Your available balance can be used to submit a withdrawal request.
+                    Your available balance can be used to withdraw earnings.
                 </p>
             </section>
 
@@ -411,6 +405,7 @@ function MyEarnings({ demoMode = false }) {
                     className="z-withdrawal-form"
                     onSubmit={handleWithdrawal}
                 >
+
                     <div>
                         <label htmlFor="withdrawalAmount">
                             Withdrawal Amount (₹)
@@ -497,14 +492,15 @@ function MyEarnings({ demoMode = false }) {
                         }
                     >
                         {submitting
-                            ? "Submitting..."
-                            : "Request Withdrawal"}
+                            ? "Processing..."
+                            : "Withdraw"}
                     </button>
+
                 </form>
 
                 <p className="z-earnings-note">
-                    Withdrawal requests are submitted for processing.
-                    This feature does not transfer money automatically.
+                    Test mode: withdrawals are simulated.
+                    No real money is transferred.
                 </p>
             </section>
 
@@ -520,16 +516,8 @@ function MyEarnings({ demoMode = false }) {
                 </div>
 
                 {loading ? (
-                    <div className="z-earnings-loading" role="status" aria-live="polite">
-                        <div className="z-earnings-loader-row">
-                            <span className="z-earnings-spinner" aria-hidden="true" />
-                            <span>Loading transaction history...</span>
-                        </div>
-                        <div className="z-earnings-skeleton-list" aria-hidden="true">
-                            <div className="z-earnings-skeleton-row" />
-                            <div className="z-earnings-skeleton-row" />
-                            <div className="z-earnings-skeleton-row" />
-                        </div>
+                    <div className="z-earnings-message">
+                        Loading transaction history...
                     </div>
                 ) : error ? (
                     <div className="z-earnings-error">
@@ -613,7 +601,7 @@ function MyEarnings({ demoMode = false }) {
                     <div>
                         <h3>Withdrawal History</h3>
                         <p>
-                            Track your withdrawal requests and their status.
+                            Track your withdrawals and their status.
                         </p>
                     </div>
                 </div>

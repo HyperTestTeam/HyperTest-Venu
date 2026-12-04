@@ -1,51 +1,70 @@
 const AVATAR_EVENT = 'zaylope-avatar-updated';
 
-function avatarKey() {
-  const email = (sessionStorage.getItem('zaylopeEmail') || 'guest').trim().toLowerCase();
-  return `zaylopeAvatar:${email}`;
+function profileEmail() {
+  return (sessionStorage.getItem('zaylopeEmail') || 'guest').trim().toLowerCase();
 }
 
-function genderKey() {
-  const email = (sessionStorage.getItem('zaylopeEmail') || 'guest').trim().toLowerCase();
-  return `zaylopeGender:${email}`;
+function avatarJsonKey() {
+  return `zaylopeAvatarJson:${profileEmail()}`;
+}
+
+function legacyAvatarKey() {
+  return `zaylopeAvatar:${profileEmail()}`;
+}
+
+function legacyGenderKey() {
+  return `zaylopeGender:${profileEmail()}`;
+}
+
+function readAvatarJson() {
+  try {
+    const raw = localStorage.getItem(avatarJsonKey());
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // fallback to legacy keys
+  }
+  try {
+    return {
+      avatar: localStorage.getItem(legacyAvatarKey()) || '',
+      gender: localStorage.getItem(legacyGenderKey()) || 'Male',
+    };
+  } catch {
+    return { avatar: '', gender: 'Male' };
+  }
+}
+
+function writeAvatarJson(updates) {
+  const current = readAvatarJson();
+  const next = {
+    ...current,
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    localStorage.setItem(avatarJsonKey(), JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  window.dispatchEvent(new Event(AVATAR_EVENT));
 }
 
 export function getSavedAvatar() {
-  try {
-    return localStorage.getItem(avatarKey()) || '';
-  } catch {
-    return '';
-  }
+  return readAvatarJson().avatar || '';
 }
 
 export function getSavedGender() {
-  try {
-    return localStorage.getItem(genderKey()) || 'Male';
-  } catch {
-    return 'Male';
-  }
+  return readAvatarJson().gender === 'Female' ? 'Female' : 'Male';
 }
 
 export function setSavedGender(gender) {
-  try {
-    localStorage.setItem(genderKey(), gender === 'Female' ? 'Female' : 'Male');
-  } catch {
-    // ignore storage errors
-  }
-  window.dispatchEvent(new Event(AVATAR_EVENT));
+  writeAvatarJson({ gender: gender === 'Female' ? 'Female' : 'Male' });
 }
 
 export function setSavedAvatar(dataUrl) {
-  try {
-    if (dataUrl) {
-      localStorage.setItem(avatarKey(), dataUrl);
-    } else {
-      localStorage.removeItem(avatarKey());
-    }
-  } catch {
-    // ignore storage errors
-  }
-  window.dispatchEvent(new Event(AVATAR_EVENT));
+  writeAvatarJson({ avatar: dataUrl || '' });
 }
 
 export function subscribeAvatarChange(callback) {

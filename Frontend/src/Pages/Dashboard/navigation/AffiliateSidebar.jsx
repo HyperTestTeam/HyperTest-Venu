@@ -1,12 +1,14 @@
+import BrandLogo from '../../../Components/BrandLogo/BrandLogo';
 import { NavLink } from 'react-router-dom';
 import { BadgeCheck } from 'lucide-react';
 import { affiliatePath } from '../DashboardCompat';
 import { navigation } from '../routes/affiliateNavigation';
 import UserAvatar from '../../../Components/UserAvatar/UserAvatar';
 
-export default function AffiliateSidebar({ name, isActiveMember = false, onNavigate }) {
+export default function AffiliateSidebar({ name, isActiveMember = false, onNavigate, showBrand = false }) {
   return (
     <>
+      {showBrand && <BrandLogo onClick={onNavigate} />}
       <div className="af-welcome">
         <div className="af-avatar" aria-hidden="true" style={{ overflow: 'hidden', padding: 0, display: 'block' }}>
           <UserAvatar />

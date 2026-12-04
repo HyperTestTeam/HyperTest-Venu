@@ -1,5 +1,6 @@
+import BrandLogo from '../BrandLogo/BrandLogo';
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import "./Navbar.css";
 
 const NAV_ITEMS = [
@@ -100,12 +101,7 @@ export default function Navbar() {
         <header className="navbar-wrapper" ref={navbarRef}>
             <nav className="navbar" aria-label="Main navigation">
                 {/* LOGO (static, no animation) */}
-                <Link to="/" className="brand" onClick={closeMenu}>
-                    <span className="brand-icon" aria-hidden="true">Z</span>
-                    <span>
-                        Zaylo<span className="brand-green">Pe</span>
-                    </span>
-                </Link>
+                <BrandLogo onClick={closeMenu} />
 
                 {/* HAMBURGER ICON */}
                 <button

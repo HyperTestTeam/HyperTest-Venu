@@ -1,3 +1,4 @@
+import BrandLogo from '../BrandLogo/BrandLogo';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import './Footer.css';
@@ -27,7 +28,7 @@ export default function Footer() {
   useEffect(() => { const el = footer.current; if (!el || !('IntersectionObserver' in window)) return; const ob = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { el.dataset.entered = 'true'; ob.disconnect(); } }, { threshold: .05 }); ob.observe(el); return () => ob.disconnect(); }, [pathname]);
   useEffect(() => { const update = () => setVisible(window.scrollY > Math.max(640, innerHeight)); update(); addEventListener('scroll', update, { passive: true }); return () => removeEventListener('scroll', update); }, []);
   return <footer ref={footer} className="zaylope-footer"><div className="footer-inner"><div className="footer-container">
-    <section className="footer-brand" aria-label="ZayloPe"><Link to="/" className="brand"><span className="brand-icon" aria-hidden="true">Z</span><span>Zaylo<span className="brand-green">Pe</span></span></Link><p className="footer-tagline">Shop. Share. Earn.</p><p>Discover products, share recommendations and explore eligible affiliate opportunities with ZayloPe.</p><Socials /></section>
+    <section className="footer-brand" aria-label="ZayloPe"><BrandLogo /><p className="footer-tagline">Shop. Share. Earn.</p><p>Discover products, share recommendations and explore eligible affiliate opportunities with ZayloPe.</p><Socials /></section>
     <nav className="footer-column footer-quick-links" aria-label="Quick Links"><h2>Quick Links</h2>{links.map(([label, to]) => <Link key={to} to={to}><FooterIcon name={label} /><span>{label}</span></Link>)}</nav>
     <nav className="footer-column" aria-label="Help & Support"><h2>Help &amp; Support</h2><Link to="/membership#membership-faq"><FooterIcon name="faq" /><span>Membership FAQs</span></Link><p>Find answers before your next step.</p></nav>
     <section className="footer-column footer-contact"><h2>Get in Touch</h2><a href="mailto:support@zaylope.com"><FooterIcon name="email" /><span>support@zaylope.com</span></a><a href="tel:+918754649852"><FooterIcon name="phone" /><span>+91 87546 49852</span></a><p className="footer-payment"><FooterIcon name="payment" />Payments via Razorpay</p></section>

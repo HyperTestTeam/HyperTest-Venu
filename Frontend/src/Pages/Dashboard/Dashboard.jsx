@@ -1,6 +1,7 @@
+import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import "./Dashboard.css";
 import Converter from "../Converter/Converter";
 import MyAccount from "../MyAccount/MyAccount";
@@ -116,12 +117,7 @@ export default function Dashboard() {
             <div className={`z-sidebar-column ${isSidebarOpen ? "sidebar-open" : ""}`}>
 
                 <div className="z-sidebar-brand">
-                    <Link to="/" className="z-brand">
-                        <span className="z-brand-icon">Z</span>
-                        <span className="z-brand-text">
-                            Zaylo<span>Pe</span>
-                        </span>
-                    </Link>
+                    <BrandLogo className="z-brand" />
                 </div>
 
                 <aside className="z-sidebar">
@@ -182,12 +178,7 @@ export default function Dashboard() {
 
                     <div className="z-mobile-header">
 
-                        <Link to="/" className="z-mobile-brand">
-                            <span className="z-brand-icon">Z</span>
-                            <span className="z-brand-text">
-                                Zaylo<span>Pe</span>
-                            </span>
-                        </Link>
+                        <BrandLogo className="z-mobile-brand" />
 
                         <button
                             type="button"
@@ -628,9 +619,7 @@ export default function Dashboard() {
                         <div className="z-footer-top">
 
                             <div className="z-footer-brand">
-                                <Link to="/" className="z-footer-logo">
-                                    Zaylo<span>Pe</span>
-                                </Link>
+                                <BrandLogo className="z-footer-logo" />
 
                                 <p>Shop Smarter. Earn More.</p>
                                 <span className="z-footer-description">

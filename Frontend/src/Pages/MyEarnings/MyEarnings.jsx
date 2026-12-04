@@ -3,34 +3,51 @@ import { useEffect, useState } from "react";
 import API from "../../Services/api";
 import "./MyEarnings.css";
 
-function MyEarnings() {
-    const [wallet, setWallet] = useState({
+function MyEarnings({ demoMode = false }) {
+    const cachedEarnings = (() => {
+        try {
+            const raw = sessionStorage.getItem("zaylopeEarningsCache");
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            const currentEmail = sessionStorage.getItem("zaylopeEmail") || "";
+            return !currentEmail || parsed.email === currentEmail ? parsed : null;
+        } catch {
+            return null;
+        }
+    })();
+
+    const [wallet, setWallet] = useState(() => cachedEarnings?.wallet || {
         balance: 0,
         transactions: [],
     });
 
-    const [earnings, setEarnings] = useState({
+    const [earnings, setEarnings] = useState(() => cachedEarnings?.earnings || {
         total_earnings: 0,
         available_balance: 0,
         pending_withdrawal: 0,
         withdrawn_balance: 0,
     });
 
-    const [withdrawals, setWithdrawals] = useState([]);
+    const [withdrawals, setWithdrawals] = useState(() => cachedEarnings?.withdrawals || []);
 
     const [amount, setAmount] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("BANK");
     const [upiId, setUpiId] = useState("");
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
     const [withdrawalMessage, setWithdrawalMessage] = useState("");
     const [withdrawalError, setWithdrawalError] = useState("");
 
     useEffect(() => {
+        if (demoMode || !sessionStorage.getItem("zaylopeToken")) {
+            setLoading(false);
+            return;
+        }
         fetchAllData();
-    }, []);
+    }, [demoMode]);
 
     // ==========================================
     // FETCH ALL DATA
@@ -46,6 +63,13 @@ function MyEarnings() {
                 API.get("registrations/earnings/"),
                 API.get("registrations/withdrawals/"),
             ]);
+
+            if (
+                results.every((r) => r.status === "rejected" && r.reason?.code === "ECONNABORTED") &&
+                attempt < 1
+            ) {
+                return fetchAllData(attempt + 1);
+            }
 
             // Coupon Coin Wallet
             if (results[0].status === "fulfilled") {
@@ -63,8 +87,10 @@ function MyEarnings() {
                 );
 
                 setError(
-                    results[0].reason?.response?.data?.message ||
-                    "Unable to load Coupon Coin details."
+                    results[0].reason?.code === "ECONNABORTED"
+                        ? "Request timed out. The server is waking up — please click Refresh."
+                        : results[0].reason?.response?.data?.message ||
+                          "Unable to load Coupon Coin details."
                 );
             }
 
@@ -107,6 +133,7 @@ function MyEarnings() {
             );
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
     };
 
@@ -291,7 +318,14 @@ function MyEarnings() {
                     onClick={fetchAllData}
                     disabled={loading || submitting}
                 >
-                    {loading ? "Refreshing..." : "Refresh"}
+                    {refreshing ? (
+                        <span className="z-btn-loading">
+                            <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                            Refreshing...
+                        </span>
+                    ) : (
+                        "Refresh"
+                    )}
                 </button>
             </div>
 
@@ -327,9 +361,14 @@ function MyEarnings() {
                         <p>Coupon Coin Balance</p>
 
                         <h3>
-                            {loading
-                                ? "Loading..."
-                                : formatAmount(wallet.balance)}
+                            {loading ? (
+                                <span
+                                    className="z-earnings-skeleton-value"
+                                    aria-label="Loading balance"
+                                />
+                            ) : (
+                                formatAmount(wallet.balance)
+                            )}
                         </h3>
 
                         <span>
@@ -344,43 +383,68 @@ function MyEarnings() {
             <section className="z-earnings-section">
                 <h3>Earnings Overview</h3>
 
-                <div className="z-earnings-overview">
-
-                    <div>
-                        <span>Total Earnings</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.total_earnings
-                            )}
+               <div className="z-earnings-overview">
+                    <div className="z-overview-card">
+                        <div className="z-overview-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M3 17l6-6 4 4 8-8" />
+                                <path d="M17 7h4v4" />
+                            </svg>
+                        </div>
+                        <div className="z-overview-meta">
+                            <span>Total Earnings</span>
+                            <strong>
+                            ₹{formatAmount(earnings.total_earnings)}
                         </strong>
+                        </div>
                     </div>
 
-                    <div>
-                        <span>Available Balance</span>
-                        <strong>
+                    <div className="z-overview-card">
+                        <div className="z-overview-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <rect x="2" y="6" width="20" height="12" rx="2" />
+                                <circle cx="12" cy="12" r="2.5" />
+                            </svg>
+                        </div>
+                        <div className="z-overview-meta">
+                            <span>Available Balance</span>
+                            <strong>
                             ₹{formatAmount(
                                 earnings.available_balance
-                            )}
-                        </strong>
+                            )}</strong>
+                        </div>
                     </div>
 
-                    <div>
-                        <span>Pending Withdrawal</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.pending_withdrawal
-                            )}
-                        </strong>
+                    <div className="z-overview-card">
+                        <div className="z-overview-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="M12 7v5l3 2" />
+                            </svg>
+                        </div>
+                        <div className="z-overview-meta">
+                            <span>Pending Earnings</span>
+                           <strong>
+                            ₹{formatAmount(earnings.pending_withdrawal)}</strong>
+                        </div>
                     </div>
 
-                    <div>
-                        <span>Withdrawn</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.withdrawn_balance
-                            )}
+                    <div className="z-overview-card">
+                        <div className="z-overview-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M12 19V5" />
+                                <path d="M6 11l6-6 6 6" />
+                                <path d="M4 21h16" />
+                            </svg>
+                        </div>
+                        <div className="z-overview-meta">
+                            <span>Withdrawn</span>
+                             <strong>
+                            ₹{formatAmount(earnings.withdrawn_balance)}
                         </strong>
+                        </div>
                     </div>
+            
 
                 </div>
 
@@ -517,8 +581,16 @@ function MyEarnings() {
                 </div>
 
                 {loading ? (
-                    <div className="z-earnings-message">
-                        Loading transaction history...
+                    <div className="z-earnings-loading" role="status" aria-live="polite">
+                        <div className="z-earnings-loader-row">
+                            <span className="z-earnings-spinner" aria-hidden="true" />
+                            <span>Loading transaction history...</span>
+                        </div>
+                        <div className="z-earnings-skeleton-list" aria-hidden="true">
+                            <div className="z-earnings-skeleton-row" />
+                            <div className="z-earnings-skeleton-row" />
+                            <div className="z-earnings-skeleton-row" />
+                        </div>
                     </div>
                 ) : error ? (
                     <div className="z-earnings-error">

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
+import DepthText from "../../Components/DepthText/DepthText";
 import "./Login.css";
 
 const API_BASE_URL =
@@ -125,30 +126,67 @@ function Login() {
 
     return (
         <div className="zaylope-auth-page">
+            <div className="zaylope-auth-shell">
+                {/* LEFT SHOWCASE PANEL */}
+                <aside className="auth-showcase-panel">
+                    <div className="auth-showcase-top">
+                        <Link to="/" className="zaylope-auth-logo">
+                            <span className="auth-logo-icon" aria-hidden="true">Z</span>
+                            <DepthText prefix="Zaylo" accent="Pe" className="depth-text-light" />
+                        </Link>
 
-            <Link to="/" className="zaylope-auth-logo">
-                ZAYLOPE
-            </Link>
+                        <span className="auth-badge-pill">Partner Rewards Platform</span>
 
-            <div className="zaylope-auth-card">
+                        <h1 className="auth-showcase-title">
+                            Turn every share into <span>instant rewards.</span>
+                        </h1>
 
-                <button
-                    type="button"
-                    className="login-back-btn"
-                    onClick={() => navigate("/")}
-                >
-                    ← Back to Home
-                </button>
+                        <p className="auth-showcase-copy">
+                            Access your dashboard, track live conversions, and withdraw
+                            commissions from 100+ leading brands.
+                        </p>
+                    </div>
 
-                <h2>Welcome to ZAYLOPE</h2>
+                    <div className="auth-showcase-perks">
+                        <div className="auth-perk-card">
+                            <span className="auth-perk-dot" aria-hidden="true" />
+                            <div>
+                                <strong>Passwordless Email OTP</strong>
+                                <span>Fast, secure 6-digit verification</span>
+                            </div>
+                        </div>
 
-                <p>Login to your account to continue</p>
+                        <div className="auth-perk-card">
+                            <span className="auth-perk-dot" aria-hidden="true" />
+                            <div>
+                                <strong>Real-Time Tracking</strong>
+                                <span>Monitor clicks &amp; earnings live</span>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+
+                {/* RIGHT FORM PANEL */}
+                <div className="zaylope-auth-card">
+
+                    <button
+                        type="button"
+                        className="login-back-btn"
+                        onClick={() => navigate("/")}
+                    >
+                        <span className="back-arrow" aria-hidden="true">←</span> Back to Home
+                    </button>
+
+                    <h2>Welcome back</h2>
+
+                    <p className="auth-subtitle">Sign in to your ZayloPe account to continue</p>
 
                 <form onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}>
 
-                    <label>Email Address</label>
+                    <label htmlFor="login-email">Email Address</label>
 
                     <input
+                        id="login-email"
                         type="email"
                         name="email"
                         autoComplete="email"
@@ -161,9 +199,11 @@ function Login() {
 
                     {otpSent && (
                         <>
-                            <label>Enter OTP</label>
+                            <label htmlFor="login-otp">Enter OTP</label>
 
                             <input
+                                id="login-otp"
+                                className="otp-input"
                                 type="text"
                                 name="otp"
                                 placeholder="Enter the 6-digit OTP"
@@ -184,11 +224,16 @@ function Login() {
                         className="continue-btn"
                         disabled={loading}
                     >
-                        {loading
-                            ? "Please wait..."
-                            : otpSent
-                                ? "Verify OTP"
-                                : "Send OTP"}
+                        {loading ? (
+                            <span className="z-btn-loading">
+                                <span className="z-inline-spinner" aria-hidden="true" />
+                                Please wait...
+                            </span>
+                        ) : otpSent ? (
+                            "Verify OTP"
+                        ) : (
+                            "Send OTP"
+                        )}
                     </button>
 
                     {otpSent && (
@@ -226,7 +271,8 @@ function Login() {
                         useOneTap={false}
                         auto_select={false}
                         text="continue_with"
-                        shape="rectangular"
+                        shape="pill"
+                        size="large"
                         theme="outline"
                         width="100%"
                     />
@@ -249,10 +295,14 @@ function Login() {
                     <Link to="/privacy-policy">Privacy Policy</Link>.
                 </div>
 
-                <p>
-                    New to ZAYLOPE? <Link to="/register">Register</Link>
-                </p>
+                    <p className="auth-switch">
+                        <span>Want to start earning?</span>{" "}
+                        <Link to="/register" className="auth-switch-link">
+                            Register Now <span className="switch-arrow" aria-hidden="true">→</span>
+                        </Link>
+                    </p>
 
+                </div>
             </div>
         </div>
     );

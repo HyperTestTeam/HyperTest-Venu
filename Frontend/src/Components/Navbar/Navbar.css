@@ -1,295 +1,433 @@
+.navbar-wrapper {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  width: 100%;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f2f1;
+}
 
 .navbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 3%;
-  background: #ffffff;
-  position: sticky;
-  top: 0;
-  z-index: 100;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 4%;
   width: 100%;
   box-sizing: border-box;
+  position: relative;
 }
 
 /* Logo / Brand */
 .brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-size: 22px;
   font-weight: 800;
-  color: #202124;
+  color: #111827;
   text-decoration: none;
-  margin-right: auto;
+  letter-spacing: -0.3px;
+  flex-shrink: 0;
+  z-index: 1002;
 }
 
 .brand-icon {
   width: 32px;
   height: 32px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #16a34a;
-  color: white;
+  background: #008a5c;
+  color: #ffffff;
   border-radius: 7px;
   font-weight: 800;
+  font-size: 17px;
 }
 
 .brand-green {
-  color: #16a34a;
+  color: #008a5c;
 }
 
 /* Navigation Links */
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 25px;
+  justify-content: space-between;
+  flex: 1;
+  margin-left: 40px;
 }
 
-.nav-links a {
-  color: #333333;
+.nav-menu-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f4f7f5;
+  border: 1px solid #e6ece8;
+}
+
+/* Sliding Active Dot */
+.pill-active-dot {
+  position: absolute;
+  left: -3px;
+  bottom: -6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #008a5c;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.2s ease;
+}
+
+/* PillNav Item with Rising Circle Fill & Rolling Label */
+.nav-link.pill-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #374151;
   text-decoration: none;
-  font-size: 16px;
-  font-weight: 500;
-  transition: color 0.3s ease;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+  z-index: 1;
+  transition: color 0.25s ease, background-color 0.25s ease;
 }
 
-.nav-links a:hover {
-  color: #16a34a;
+.nav-link.pill-nav-item.active-nav-link {
+  color: #044e37;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-/* Register Button - Primary CTA */
-.register-nav-btn {
-  background: #16a34a;
+.pill-circle {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  width: 140%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background: #044e37;
+  transform: translate(-50%, 60%) scale(0);
+  transform-origin: center bottom;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.pill-nav-item:hover .pill-circle,
+.pill-nav-item:focus-visible .pill-circle {
+  transform: translate(-50%, 32%) scale(1.25);
+}
+
+.pill-label-stack {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  height: 1.25em;
+  line-height: 1.25em;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.pill-label-default,
+.pill-label-hover {
+  display: block;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+
+.pill-label-hover {
   color: #ffffff;
-  border: 2px solid #16a34a;
-  padding: 13px 30px;
-  border-radius: 8px;
-  font-size: 17px;
-  font-weight: 700;
+}
+
+.pill-nav-item:hover .pill-label-default,
+.pill-nav-item:focus-visible .pill-label-default {
+  transform: translateY(-100%);
+  opacity: 0;
+}
+
+.pill-nav-item:hover .pill-label-hover,
+.pill-nav-item:focus-visible .pill-label-hover {
+  transform: translateY(-100%);
+}
+
+/* Action Buttons Container */
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Get Started Button - Dark Green Primary CTA */
+.register-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #044e37;
+  color: #ffffff;
+  border: 1px solid #044e37;
+  padding: 11px 20px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   white-space: nowrap;
 }
 
-.register-nav-btn:hover {
-  background: #15803d;
-  border-color: #15803d;
-  transform: translateY(-2px);
-  box-shadow: 0 5px 14px rgba(22, 163, 74, 0.25);
+.register-nav-btn .btn-arrow {
+  color: #6ee7b7;
+  font-size: 14px;
+  line-height: 1;
 }
 
-/* Login / Signup - Secondary Button */
+.register-nav-btn:hover {
+  background: #033d2b;
+  border-color: #033d2b;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(4, 78, 55, 0.2);
+}
+
+/* Login Button - Secondary White Outline */
 .login-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: #ffffff;
-  color: #16a34a;
-  border: 2px solid #16a34a;
-  padding: 10px 18px;
-  border-radius: 8px;
+  color: #1f2937;
+  border: 1px solid #e5e7eb;
+  padding: 11px 20px;
+  border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
   white-space: nowrap;
 }
 
 .login-nav-btn:hover {
-  background: #f0fdf4;
-  color: #15803d;
-  border-color: #15803d;
+  background: #f9fafb;
+  border-color: #d1d5db;
+  color: #111827;
   transform: translateY(-1px);
 }
-/* Tablet & Mobile Responsive */
-@media (max-width: 768px) {
+
+.register-nav-btn:focus-visible,
+.login-nav-btn:focus-visible,
+.nav-link:focus-visible,
+.menu-toggle:focus-visible {
+  outline: 2px solid #008a5c;
+  outline-offset: 2px;
+}
+
+/* Hamburger Button (hidden on desktop) */
+.menu-toggle {
+  display: none;
+}
+
+/* Tablet Adjustments */
+@media (max-width: 1024px) {
   .navbar {
-    padding: 10px 4%;
-  }
-
-  .brand {
-    font-size: 18px;
-  }
-
-  .brand-icon {
-    width: 27px;
-    height: 27px;
-    font-size: 15px;
+    padding: 12px 3.5%;
   }
 
   .nav-links {
-    gap: 12px;
+    margin-left: 20px;
   }
 
-  .nav-links a {
-    font-size: 13px;
+  .nav-menu-group {
+    gap: 20px;
   }
 
-  .register-nav-btn {
-    padding: 11px 17px;
-    font-size: 14px;
-  }
-
+  .register-nav-btn,
   .login-nav-btn {
-    padding: 9px 12px;
-    font-size: 12px;
+    padding: 10px 16px;
+    font-size: 13.5px;
+  }
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+  .navbar {
+    padding: 12px 18px;
+  }
+
+  .brand {
+    font-size: 20px;
+    gap: 8px;
+  }
+
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+
+  .menu-toggle {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    width: 42px;
+    height: 42px;
+    padding: 8px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    cursor: pointer;
+    z-index: 1002;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .menu-toggle:hover {
+    border-color: #008a5c;
+    background: #f9fafb;
+  }
+
+  .menu-toggle span {
+    display: block;
+    width: 22px;
+    height: 2.5px;
+    background: #183b32;
+    border-radius: 4px;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+
+  .menu-toggle.active span:first-child {
+    transform: translateY(7.5px) rotate(45deg);
+  }
+
+  .menu-toggle.active span:nth-child(2) {
+    opacity: 0;
+  }
+
+  .menu-toggle.active span:last-child {
+    transform: translateY(-7.5px) rotate(-45deg);
+  }
+
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin-left: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 14px 18px 18px;
+    background: #ffffff;
+    border-top: 1px solid #f0f2f1;
+    border-bottom: 1px solid #e5e7eb;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08);
+    z-index: 1001;
+  }
+
+  .nav-links.show-menu {
+    display: flex;
+  }
+
+  .nav-menu-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+  }
+
+  .pill-active-dot,
+  .pill-circle,
+  .pill-label-hover {
+    display: none;
+  }
+
+  .nav-link.pill-nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 16px;
+    box-sizing: border-box;
+  }
+
+  .nav-link.pill-nav-item:hover .pill-label-default,
+  .nav-link.pill-nav-item:focus-visible .pill-label-default {
+    transform: none;
+    opacity: 1;
+  }
+
+  .nav-link.pill-nav-item:hover,
+  .nav-link.pill-nav-item.active-nav-link {
+    background: #f0fdf4;
+    color: #008a5c;
+    box-shadow: none;
+  }
+
+  .nav-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid #f0f2f1;
+  }
+
+  .register-nav-btn,
+  .login-nav-btn {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px 16px;
+    font-size: 15px;
+    text-align: center;
+    justify-content: center;
   }
 }
 
 /* Small Mobile Screens */
 @media (max-width: 480px) {
   .navbar {
-    padding: 10px 3%;
+    padding: 10px 14px;
   }
 
   .brand {
-    font-size: 16px;
-    gap: 6px;
+    font-size: 19px;
   }
 
   .brand-icon {
-    width: 25px;
-    height: 25px;
+    width: 28px;
+    height: 28px;
+    font-size: 15px;
+  }
+
+  .menu-toggle {
+    width: 39px;
+    height: 39px;
   }
 
   .nav-links {
-    gap: 8px;
+    padding: 12px 14px 16px;
   }
-
-  .nav-links a {
-    font-size: 11px;
-  }
-
-  .register-nav-btn {
-    padding: 9px 12px;
-    font-size: 12px;
-    border-radius: 6px;
-  }
-
-  .login-nav-btn {
-    padding: 8px 10px;
-    font-size: 11px;
-    border-radius: 6px;
-  }
-}
-
-/* =====================================
-   RESPONSIVE NAVBAR
-===================================== */
-
-.menu-toggle {
-    display: none;
-}
-
-@media (max-width: 768px) {
-
-    .navbar {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        width: 100%;
-        padding: 12px 18px;
-    }
-
-    /* Keep logo on the left */
-    .brand {
-        display: flex;
-        align-items: center;
-        position: relative;
-        z-index: 1002;
-    }
-
-    /* Three-line hamburger on the right */
-    .menu-toggle {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        gap: 6px;
-        width: 42px;
-        height: 42px;
-        padding: 8px;
-        background: transparent;
-        border: 1px solid #e5e7eb;
-        border-radius: 7px;
-        cursor: pointer;
-        z-index: 1002;
-    }
-
-    .menu-toggle span {
-        display: block;
-        width: 23px;
-        height: 2.5px;
-        background: #183b32;
-        border-radius: 5px;
-        transition: 0.3s ease;
-    }
-
-    /* Hamburger animation */
-    .menu-toggle.active span:first-child {
-        transform: translateY(8.5px) rotate(45deg);
-    }
-
-    .menu-toggle.active span:nth-child(2) {
-        opacity: 0;
-    }
-
-    .menu-toggle.active span:last-child {
-        transform: translateY(-8.5px) rotate(-45deg);
-    }
-
-    /* Vertical navigation menu */
-    .nav-links {
-        display: none;
-        flex-direction: column;
-        align-items: stretch;
-        width: 100%;
-        gap: 0;
-        padding: 12px 0;
-        margin-top: 12px;
-        background: #ffffff;
-        border-top: 1px solid #eeeeee;
-    }
-
-    .nav-links.show-menu {
-        display: flex;
-    }
-
-    .nav-links a,
-    .nav-links button {
-        display: flex;
-        align-items: center;
-        justify-content: flex-start;
-        width: 100%;
-        min-height: 48px;
-        padding: 12px 15px;
-        text-align: left;
-        box-sizing: border-box;
-    }
-
-    .nav-links a {
-        text-decoration: none;
-    }
-
-    .nav-links .register-nav-btn,
-    .nav-links .login-nav-btn {
-        margin: 5px 0;
-    }
-}
-
-/* Smaller mobile screens */
-@media (max-width: 480px) {
-    .navbar {
-        padding: 10px 14px;
-    }
-
-    .brand {
-        font-size: 21px;
-    }
-
-    .menu-toggle {
-        width: 39px;
-        height: 39px;
-    }
 }

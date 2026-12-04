@@ -26,13 +26,15 @@
     margin: 0 0 24px;
     padding: 8px 10px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+    overflow-x: auto;
+    white-space: nowrap;
     background: #ffffff;
     border: 1px solid #e2ece7;
     border-radius: 16px;
     box-shadow: 0 6px 18px rgba(4, 78, 55, 0.06);
+    scrollbar-width: thin;
 }
 
 .account-tabs button {
@@ -42,8 +44,8 @@
     align-items: center;
     gap: 9px;
     padding: 9px 14px;
-    border: 1px solid #111827;
-    border-radius: 8px;
+    border: 1px solid transparent;
+    border-radius: 11px;
     background: transparent;
     color: #64748b;
     font-family: "Outfit", "Plus Jakarta Sans", sans-serif;

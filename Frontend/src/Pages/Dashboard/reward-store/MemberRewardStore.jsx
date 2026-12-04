@@ -8,6 +8,7 @@ import { useMemberRewards } from './useMemberRewards';
 import RewardProductCard from './RewardProductCard';
 import RewardReviewDialog from './RewardReviewDialog';
 import './member-reward-store.css';
+import './home-member-rewards.css';
 
 export default function MemberRewardStore({ accountId }) {
   const {
@@ -46,10 +47,17 @@ export default function MemberRewardStore({ accountId }) {
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
-    const updateEdges = () => setEdges({
-      start: track.scrollLeft < 2,
-      end: track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
-    });
+    const updateEdges = () => {
+      setEdges({
+        start: track.scrollLeft < 2,
+        end: track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
+      });
+      const bounds = track.getBoundingClientRect();
+      for (const card of track.querySelectorAll('.reward-card')) {
+        const rect = card.getBoundingClientRect();
+        card.classList.toggle('reward-peek', rect.left < bounds.left - 2 || rect.right > bounds.right + 2);
+      }
+    };
     const observer = new ResizeObserver(updateEdges);
     observer.observe(track);
     track.addEventListener('scroll', updateEdges, { passive: true });
@@ -62,8 +70,10 @@ export default function MemberRewardStore({ accountId }) {
 
   function move(direction) {
     const track = trackRef.current;
-    const step = (track?.firstElementChild?.getBoundingClientRect().width || 220) + 12;
-    track?.scrollBy({
+    if (!track?.firstElementChild) return;
+    const gap = parseFloat(getComputedStyle(track).columnGap || '12') || 12;
+    const step = track.firstElementChild.getBoundingClientRect().width + gap;
+    track.scrollBy({
       left: direction * step,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
@@ -84,31 +94,34 @@ export default function MemberRewardStore({ accountId }) {
   return (
     <>
       {!isFullyRedeemed && (
-        <section className="reward-store" aria-labelledby={titleId}>
+        <section className="reward-store reward-home" aria-labelledby={titleId}>
           <div className="reward-banner">
             <div className="reward-intro">
               <span className="reward-eyebrow">
-                <Gift size={16} aria-hidden="true" /> Exclusive Member Rewards <span className="reward-demo">DEMO</span>
+                <Gift size={15} aria-hidden="true" /> Exclusive Member Rewards <span className="reward-demo">DEMO</span>
               </span>
               <h2 id={titleId}>Your rewards. Your choice.</h2>
-              <p>Mix and match your favourite products.</p>
+              <p>Mix and match your favourites. Mock benefit only.</p>
             </div>
             <div className="reward-budget">
               <div className="reward-allowance">
-                <strong>₹599</strong>
-                <span>reward allowance<small>Separate mock benefit</small></span>
+                <strong>{money(remaining / 100)}</strong>
+                <span>
+                  available balance
+
+                </span>
               </div>
               <div className="reward-values" role="status" aria-live="polite" aria-atomic="true">
-                {claimedTotal > 0 && <span><b>{money(claimedTotal / 100)}</b> claimed</span>}
-                <span><b>{money(availableAllowance / 100)}</b> available</span>
-                {total > 0 && <span><b>{money(total / 100)}</b> in basket</span>}
+                <span>Selected: <b>{money(total / 100)}</b></span>
+                <span>Allowance: <b>{money(ALLOWANCE / 100)}</b></span>
+                {claimedTotal > 0 && <span>Claimed: <b>{money(claimedTotal / 100)}</b></span>}
               </div>
               <div
                 className="reward-progress"
                 role="progressbar"
-                aria-label="Reward allowance used"
+                aria-label="Reward allowance selected"
                 aria-valuemin={0}
-                aria-valuemax={599}
+                aria-valuemax={ALLOWANCE / 100}
                 aria-valuenow={(claimedTotal + total) / 100}
               >
                 {claimedTotal > 0 && (
@@ -187,7 +200,7 @@ export default function MemberRewardStore({ accountId }) {
                   exactMatch={exactMatch}
                   remaining={remaining}
                   describeId={`${titleId}-${product.id}-rail`}
-                  className="af-product"
+                  className=""
                   onToggle={toggle}
                 />
               );
@@ -224,6 +237,8 @@ export default function MemberRewardStore({ accountId }) {
               </button>
             </div>
           )}
+
+          <p className="reward-home-disclosure">Separate from membership payment and affiliate earnings.</p>
 
           {!saved && (
             <p role="status">Selections cannot be saved on this device. Keep this page open to finish.</p>

@@ -1,0 +1,60 @@
+/* Home-only shelf. Shared rewards page and review dialog retain their styles. */
+.reward-home .reward-banner{grid-template-columns:minmax(0,1fr) minmax(240px,320px);min-height:112px;padding:14px 18px;gap:20px}
+.reward-home .reward-eyebrow{font-size:12px;letter-spacing:0}
+.reward-home .reward-demo{font-size:10px}
+.reward-home .reward-banner h2{font-size:25px;margin:6px 0;line-height:1.2}
+.reward-home .reward-banner p{font-size:12px;max-width:none}
+.reward-home .reward-allowance>strong{font-size:30px}
+.reward-home .reward-allowance>span{font-size:12px}
+.reward-home .reward-values{font-size:11px;margin-top:8px}
+.reward-home .reward-toolbar{margin:8px 0 6px;gap:8px}
+.reward-home .reward-filters button,.reward-home .reward-view-all,.reward-home .reward-nav button{min-height:44px}
+.reward-home .reward-filters{gap:4px}
+.reward-home .reward-filters button{font-size:11px;padding:4px 9px}
+.reward-home .reward-view-all{font-size:12px;padding:6px 10px}
+.reward-home .reward-nav button{width:44px;height:44px}
+/* Size from this section's content box, including the 12px card gaps.
+   Each breakpoint admits another complete 200px card; cap growth at 232px. */
+.reward-home .reward-track{--shelf-columns:1;--shelf-card:min(232px,100%);width:100%;padding:2px 0 8px;scroll-snap-type:x mandatory;scroll-padding-inline:0;gap:12px;scrollbar-width:thin;scrollbar-color:#8bb9a6 #e8f1eb}
+.reward-home .reward-track::-webkit-scrollbar{height:6px}
+.reward-home .reward-track::-webkit-scrollbar-track{background:#e8f1eb;border-radius:999px}
+.reward-home .reward-track::-webkit-scrollbar-thumb{background:#8bb9a6;border-radius:999px}
+.reward-home .reward-track>.reward-card{flex:0 0 var(--shelf-card);width:var(--shelf-card);max-width:232px;min-height:250px;scroll-snap-align:start;scroll-snap-stop:always}
+.reward-home .reward-image{height:124px}
+.reward-home .reward-card-body{padding:12px;min-height:124px}
+.reward-home .reward-card-body>small{font-size:11px;line-height:13px}
+.reward-home .reward-card h3{font-size:13px;line-height:17px;min-height:34px;margin:3px 0 4px}
+.reward-home .reward-card-action strong{font-size:19px}
+.reward-home .reward-card-action button{font-size:11.5px;min-width:68px;min-height:44px;padding:6px 10px;background:#fff;color:#007c59}
+.reward-home .reward-selected .reward-card-action button{background:#e4f2e9}
+.reward-home .reward-check{font-size:10px;padding:4px 7px}
+.reward-home .reward-peek .reward-card-action{visibility:hidden}
+.reward-home .reward-fit{min-height:26px}
+.reward-home .reward-context{font-size:12px;min-height:28px;margin-top:4px;flex-wrap:wrap}
+.reward-home .reward-basket{margin-top:6px;padding:9px 12px;min-height:62px}
+.reward-home .reward-basket small{font-size:11px}
+.reward-home .reward-home-disclosure{font-size:10px;color:#52665c;margin:9px 0 0;line-height:1.5}
+.reward-home a:focus-visible{outline:3px solid #006644;outline-offset:2px}
+@container rewards (max-width:719px){
+ .reward-home .reward-banner{grid-template-columns:1fr;gap:12px;padding:14px}
+ .reward-home .reward-budget{border-top:1px solid #bdd7c6;padding-top:10px}
+ .reward-home .reward-toolbar .reward-filters{flex-basis:100%;order:2}
+}
+@container rewards (max-width:459px){
+ .reward-home .reward-banner h2{font-size:22px}
+ .reward-home .reward-eyebrow{font-size:11px}
+ .reward-home .reward-basket{flex-wrap:wrap;gap:8px}
+ .reward-home .reward-basket>button{width:100%;font-size:12px}
+ .reward-home .reward-context{align-items:flex-start}
+}
+/* Full cards on non-mobile shelves; unused remainder is always less than a card. */
+@container rewards (min-width:412px){
+ .reward-home .reward-track{--shelf-columns:2;--shelf-card:calc((100% - (var(--shelf-columns) - 1)*12px)/var(--shelf-columns));width:min(100%,calc(var(--shelf-columns)*232px + (var(--shelf-columns) - 1)*12px))}
+}
+@container rewards (min-width:624px){.reward-home .reward-track{--shelf-columns:3}}
+@container rewards (min-width:836px){.reward-home .reward-track{--shelf-columns:4}}
+@container rewards (min-width:1048px){.reward-home .reward-track{--shelf-columns:5}}
+@container rewards (min-width:1260px){.reward-home .reward-track{--shelf-columns:6}}
+/* Balance explanations occupy the artwork footer without shifting names or actions. */
+.reward-home .reward-card{position:relative}
+.reward-home .reward-card .reward-fit{position:absolute;top:92px;left:8px;right:8px;min-height:0;margin:0;padding:4px 6px;border-radius:5px;background:#fff9ed;font-size:10px;line-height:13px}

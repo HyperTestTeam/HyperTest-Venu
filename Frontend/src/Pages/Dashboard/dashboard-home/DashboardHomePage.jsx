@@ -3,10 +3,17 @@ import CampaignCalendar from '../promotions/components/CampaignCalendar';
 import PromotionCarousel from '../promotions/components/PromotionCarousel';
 import TutorialCarousel from '../tutorials/components/TutorialCarousel';
 import MemberRewardStore from '../reward-store/MemberRewardStore';
+import { DASHBOARD_SECTION_PRODUCT_IDS, getProductsByIds } from '../mocks/productCatalogMockData';
 
 const DealAlert = lazy(() => import('../promotions/components/DealAlert'));
 
 export default function DashboardHomePage({ catalog, modalBlocked, mockContentEnabled = false, catalogUnavailable = false, productSection, rewardAccountId }) {
+  const trendingProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.trending, catalog);
+  const flashDealProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.flashDeals, catalog);
+  const mostSharedProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.mostShared, catalog);
+  const topDealProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.topDeals, catalog);
+  const bestSellerProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.bestSellers, catalog);
+  const pickedProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.pickedForShare, catalog);
 
   return (
     <>
@@ -19,20 +26,16 @@ export default function DashboardHomePage({ catalog, modalBlocked, mockContentEn
           <p>Product discovery is unavailable because no catalog service is connected yet. Your account and dashboard navigation remain available.</p>
         </section>
       )}
-      {productSection('Trending Zaylo products', catalog)}
+      {productSection('Trending Zaylo products', trendingProducts.length ? trendingProducts : catalog)}
       {mockContentEnabled && (
         <Suspense fallback={<div style={{ minHeight: 160 }} aria-hidden="true" />}>
           <DealAlert />
         </Suspense>
       )}
       {mockContentEnabled && <CampaignCalendar />}
-      {productSection('Top-selling flash deals', catalog.slice(1, 5), 'flash-deals', 'af-flash')}
-      {productSection('Most shared deals', catalog.slice(0, 4), 'most-shared')}
-      {productSection(
-        'Today’s top deals',
-        [catalog[2], catalog[0], catalog[4]].filter(Boolean),
-        'top-deals',
-      )}
+      {productSection('Top-selling flash deals', flashDealProducts, 'flash-deals', 'af-flash')}
+      {productSection('Most shared deals', mostSharedProducts, 'most-shared')}
+      {productSection('Today’s top deals', topDealProducts, 'top-deals')}
       {[...new Set(catalog.map(product => product.category))].map(category => (
         <div key={category}>
           {productSection(
@@ -42,8 +45,8 @@ export default function DashboardHomePage({ catalog, modalBlocked, mockContentEn
           )}
         </div>
       ))}
-      {productSection('Sample best sellers', catalog.slice(2), 'store')}
-      {productSection('Picked for your next share', [...catalog].reverse(), 'smart-affiliate')}
+      {productSection('Sample best sellers', bestSellerProducts, 'store')}
+      {productSection('Picked for your next share', pickedProducts, 'smart-affiliate')}
     </>
   );
 }

@@ -6,7 +6,7 @@ const prices = [299, 299, 300, 199, 99, 399];
 export const rewards = prices.map((price, index) => ({
   ...products[index],
   id: `reward-${index + 1}`,
-  assetId: products[index].id,
+  assetId: products[index].assetId || products[index].legacyId || products[index].id,
   pricePaise: price * 100,
 }));
 

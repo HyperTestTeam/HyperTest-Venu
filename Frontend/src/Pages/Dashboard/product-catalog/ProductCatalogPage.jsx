@@ -73,7 +73,7 @@ export default function ProductCatalogPage({
         {filtered.length} sample products{' '}
         {selectedProduct && <button onClick={() => setParams({})}>Show all</button>}
       </p>
-      <div className="af-product-grid">{filtered.map(product => card(product, page === 'most-shared'))}</div>
+      <div className="af-product-grid">{filtered.map(product => card(product, page === 'most-shared', false))}</div>
       {!filtered.length && (
         <div className="af-empty">
           <Search size={36} />

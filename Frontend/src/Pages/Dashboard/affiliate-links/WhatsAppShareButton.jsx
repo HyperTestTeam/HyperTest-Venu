@@ -1,11 +1,83 @@
-import { demoLink } from '../services/productCatalogService';
+import { useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { buildWhatsAppShareUrl } from './whatsappSharing';
 
-export default function WhatsAppShareButton({ product, className = '', label = 'Share on WhatsApp' }) {
+export default function WhatsAppShareButton({
+  product,
+  affiliateUrl = '',
+  isDemo = true,
+  linkStatus = 'ready',
+  disabled = false,
+  preparing = false,
+  onEnsurePrepared,
+  onFallbackShare,
+  className = '',
+  label = 'WhatsApp',
+}) {
+  const [opening, setOpening] = useState(false);
+  const openingRef = useRef(false);
+
+  const hasUrl = typeof affiliateUrl === 'string' && affiliateUrl.trim().length > 0;
+  const isIdle = linkStatus === 'idle';
+  const isPreparing = preparing || opening;
+  const isDisabled = disabled || isPreparing || !product?.name || (!hasUrl && !isIdle);
+
+  const handleOnDemandShare = async () => {
+    if (openingRef.current || isDisabled || typeof onEnsurePrepared !== 'function') return;
+    openingRef.current = true;
+    setOpening(true);
+    try {
+      const resolved = await onEnsurePrepared();
+      if (resolved?.status === 'ready' && resolved?.url) {
+        const waUrl = buildWhatsAppShareUrl(product, resolved.url, {
+          isDemo: Boolean(resolved.isDemo),
+        });
+        const popup = typeof window !== 'undefined'
+          ? window.open(waUrl, '_blank', 'noopener,noreferrer')
+          : null;
+        if (!popup && typeof onFallbackShare === 'function') {
+          onFallbackShare(product, resolved);
+        }
+      }
+    } finally {
+      setOpening(false);
+      openingRef.current = false;
+    }
+  };
+
+  if (isDisabled) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-busy={isPreparing}
+        className={`af-whatsapp-share ${className}`.trim()}
+        aria-label={isPreparing ? `Preparing WhatsApp link for ${product?.name || 'product'}` : `WhatsApp share unavailable for ${product?.name || 'product'}`}
+      >
+        {isPreparing ? <Loader2 size={18} aria-hidden="true" className="zp-spin" /> : <WhatsAppIcon />}
+        <span>{isPreparing ? 'Preparing...' : label}</span>
+      </button>
+    );
+  }
+
+  if (!hasUrl && isIdle) {
+    return (
+      <button
+        type="button"
+        onClick={handleOnDemandShare}
+        className={`af-whatsapp-share ${className}`.trim()}
+        aria-label={`Share ${product.name} on WhatsApp`}
+      >
+        <WhatsAppIcon />
+        <span>{label}</span>
+      </button>
+    );
+  }
+
   return (
     <a
       className={`af-whatsapp-share ${className}`.trim()}
-      href={buildWhatsAppShareUrl(product, demoLink(product))}
+      href={buildWhatsAppShareUrl(product, affiliateUrl, { isDemo })}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Share ${product.name} on WhatsApp`}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import ProductDetailsDialog, { ProductDialog, DemoProductLink } from '../product-catalog/components/ProductDetailsDialog';
 import AffiliateDialog from '../components/AffiliateDialog';
@@ -19,9 +19,10 @@ import MarketingToolsPage from '../promotions/MarketingToolsPage';
 import SupportPage from '../support/SupportPage';
 import TutorialsPage from '../tutorials/TutorialsPage';
 import MemberRewardsPage from '../reward-store/MemberRewardsPage';
-import { campaigns, campaignStatus, money } from '../mocks/productCatalogMockData';
-import { demoLink, loadCatalog, validateStoreUrl } from '../services/productCatalogService';
-import { affiliatePath, environment } from '../DashboardCompat';
+import { campaigns, campaignStatus, money, resolveCatalogProduct } from '../mocks/productCatalogMockData';
+import { loadCatalog, validateStoreUrl } from '../services/productCatalogService';
+import { affiliateLinkService } from '../services/affiliateLinkService';
+import { affiliatePath, environment, getAuthToken } from '../DashboardCompat';
 
 function Section({ title, to, children, className = '' }) {
   return (
@@ -37,6 +38,14 @@ export default function AffiliateDashboardPage() {
   const { copyText, notify, notifications, setNotifications, name, membership, demoMode = false } = context;
   const mockCatalogEnabled = Boolean(context.mockContentEnabled ?? environment.mockCatalogEnabled);
   const catalogMode = demoMode || mockCatalogEnabled;
+  const authContext = {
+    userId: context.userId || context.email?.trim().toLowerCase() || '',
+    isAuthenticated: Boolean(
+      context.isAuthenticated ?? (demoMode || (getAuthToken(sessionStorage) && context.email?.trim())),
+    ),
+    authResolved: Boolean(context.authResolved ?? true),
+    demoMode: catalogMode,
+  };
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const routeSegment = location.pathname.split('/')[2] || '';
@@ -80,27 +89,58 @@ export default function AffiliateDashboardPage() {
     };
   }, [demoMode, catalogMode, mockCatalogEnabled]);
 
-  const selectedProduct = catalog.find(product => product.id === params.get('product'));
-  const share = async product => {
-    const text = `${product.name} — ${money(product.price)}. Demonstration only: this link does not track commissions. ${demoLink(product)}`;
+  useLayoutEffect(() => {
+    affiliateLinkService.setAuthContext({
+      userId: authContext.isAuthenticated ? authContext.userId : '',
+      isAuthenticated: authContext.isAuthenticated,
+      authResolved: authContext.authResolved,
+      demoMode: authContext.demoMode,
+    });
+  }, [authContext.isAuthenticated, authContext.userId, authContext.authResolved, authContext.demoMode]);
+
+  const selectedProduct = resolveCatalogProduct(params.get('product'), catalog);
+  const share = async (product, resolvedLink = null) => {
+    const linkState = resolvedLink?.status === 'ready' && resolvedLink?.url
+      ? resolvedLink
+      : await affiliateLinkService.getOrCreateLink(product.id, {
+          userId: authContext.userId,
+          product,
+          isAuthenticated: authContext.isAuthenticated,
+          authResolved: authContext.authResolved,
+          demoMode: authContext.demoMode,
+        });
+
+    if (linkState.status !== 'ready' || !linkState.url) {
+      notify(linkState.reason || 'Affiliate link is unavailable for this product.');
+      return;
+    }
+
+    const priceLine = Number.isFinite(product.price)
+      ? product.priceVerified === true
+        ? ` — ${money(product.price)}`
+        : ` — Sample price ${money(product.price)}`
+      : '';
+    const text = linkState.isDemo
+      ? `${product.name}${priceLine}. Demo link (no live commission tracking): ${linkState.url}`
+      : `${product.name}${priceLine}. ${linkState.url}`;
+
     if (navigator.share) {
       try {
-        await navigator.share({ title: product.name, text, url: demoLink(product) });
+        await navigator.share({ title: product.name, text, url: linkState.url });
         return;
       } catch (error) {
         if (error.name === 'AbortError') return;
       }
     }
-    setSharing(product);
+    setSharing({ product, linkState });
   };
-  const copy = product => copyText(demoLink(product));
   const card = (product, popular = false, compact = false) => (
     <ProductCard
       key={product.id}
       product={product}
+      authContext={authContext}
       onShare={share}
       onPreview={setPreview}
-      copy={copy}
       popular={popular}
       compact={compact}
     />
@@ -111,7 +151,11 @@ export default function AffiliateDashboardPage() {
         <ProductCarousel
           title={title}
           products={products}
-          renderCard={product => card(product, to === 'most-shared', title === 'Trending Zaylo products')}
+          renderCard={product => card(
+            product,
+            to === 'most-shared',
+            title === 'Trending Zaylo products',
+          )}
         />
       ) : !catalogMode ? (
         <p className="af-empty" role="status">This catalogue service is not connected yet.</p>
@@ -146,7 +190,7 @@ export default function AffiliateDashboardPage() {
     try {
       validateStoreUrl(url);
       const slug = new URL(url).pathname.split('/').filter(Boolean).pop();
-      const product = catalog.find(item => item.id === slug);
+      const product = resolveCatalogProduct(slug, catalog);
       if (!product) {
         throw new Error('This product is not in the demonstration catalog. Choose a sample product to preview sharing.');
       }
@@ -203,8 +247,9 @@ export default function AffiliateDashboardPage() {
           convert,
           setHistory,
           setPreview,
-          copy,
+          onShare: share,
           history,
+          authContext,
         }}
       />
     );
@@ -247,7 +292,7 @@ export default function AffiliateDashboardPage() {
       />
     );
   } else if (page === 'marketing-tools') {
-    content = <MarketingToolsPage catalog={catalog} copyText={copyText} demoLink={demoLink} />;
+    content = <MarketingToolsPage catalog={catalog} authContext={authContext} />;
   } else if (['telegram', 'instagram'].includes(page)) {
     content = <SocialDraftPage page={page} message={url} setMessage={setUrl} copyText={copyText} />;
   } else if (page === 'contests') {
@@ -273,6 +318,7 @@ export default function AffiliateDashboardPage() {
       {(preview || selectedProduct) && !sharing && !context.modalBlocked && (
         <ProductDetailsDialog
           product={preview || selectedProduct}
+          authContext={authContext}
           onShare={share}
           onClose={() => {
             setPreview(null);
@@ -285,22 +331,57 @@ export default function AffiliateDashboardPage() {
         />
       )}
       {sharing && !context.modalBlocked && (
-        <ProductDialog title="Share a little inspiration" subtitle="Choose how to share this demo product." onClose={() => setSharing(null)} footer={<WhatsAppShareButton product={sharing} />}>
-          <p>{sharing.name}</p>
-          <p>Demonstration link · no live commission tracking.</p>
-          <DemoProductLink key={sharing.id} product={sharing} />
-          <div className="af-chips">
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              href={`https://t.me/share/url?url=${encodeURIComponent(demoLink(sharing))}&text=${encodeURIComponent(`Demo product: ${sharing.name}. No commission tracking.`)}`}
-            >
-              Telegram ↗
-            </a>
-            <button onClick={() => copyText(`Demo product: ${sharing.name} — ${money(sharing.price)}. No live commission tracking. ${demoLink(sharing)}`)}>
-              Copy promotional message
-            </button>
-          </div>
+        <ProductDialog
+          title="Share a little inspiration"
+          subtitle={sharing.linkState?.isDemo ? 'Choose how to share this demo product.' : 'Choose how to share this product.'}
+          onClose={() => setSharing(null)}
+          footer={(
+            <WhatsAppShareButton
+              product={sharing.product}
+              affiliateUrl={sharing.linkState?.url || ''}
+              isDemo={Boolean(sharing.linkState?.isDemo)}
+              disabled={!sharing.linkState?.url}
+              label="Share on WhatsApp"
+            />
+          )}
+        >
+          <p>{sharing.product.name}</p>
+          <p>
+            {sharing.linkState?.isDemo
+              ? 'Demonstration link · no live commission tracking.'
+              : 'Share your affiliate link across channels.'}
+          </p>
+          <DemoProductLink
+            key={`${authContext.userId || 'guest'}::${sharing.product.id}`}
+            product={sharing.product}
+            linkState={sharing.linkState}
+            userId={authContext.userId}
+          />
+          {sharing.linkState?.url && (
+            <div className="af-chips">
+              <a
+                target="_blank"
+                rel="noopener noreferrer"
+                href={`https://t.me/share/url?url=${encodeURIComponent(sharing.linkState.url)}&text=${encodeURIComponent(
+                  sharing.linkState.isDemo
+                    ? `Demo product: ${sharing.product.name}. No commission tracking.`
+                    : sharing.product.name,
+                )}`}
+              >
+                Telegram ↗
+              </a>
+              <button
+                type="button"
+                onClick={() => copyText(
+                  sharing.linkState.isDemo
+                    ? `Demo product: ${sharing.product.name} — ${money(sharing.product.price)}. No live commission tracking. ${sharing.linkState.url}`
+                    : `${sharing.product.name} — ${money(sharing.product.price)}. ${sharing.linkState.url}`,
+                )}
+              >
+                Copy promotional message
+              </button>
+            </div>
+          )}
         </ProductDialog>
       )}
       {lesson && !context.modalBlocked && (

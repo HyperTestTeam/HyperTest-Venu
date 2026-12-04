@@ -2,11 +2,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px;
-  margin-bottom: 24px;
+  padding: 0;
+  margin-bottom: 22px;
   border-radius: 12px;
-  background: #f3f7f4;
-  border: 1px solid var(--af-border, #e3e9e5);
+  background: transparent;
+  border: 0;
 }
 
 .af-links-tool-tabs button {
@@ -30,11 +30,76 @@
 }
 
 .af-links-tool-tabs button.active {
-  background: #fff;
-  border-color: #111827;
-  color: var(--af-green, #007c59);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  background: linear-gradient(135deg, #f2fbf6 0%, #ffffff 72%);
+  border: 1px solid #cce7d8;
+  border-left: 4px solid var(--af-green, #007c59);
+  border-radius: 12px;
+  color: #083d31;
+  padding: 14px 18px;
+  text-align: left;
+  box-shadow: 0 4px 14px rgba(0, 124, 89, 0.06);
+}
+
+.af-tab-title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.af-tab-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: var(--af-green, #007c59);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(0, 124, 89, 0.2);
+}
+
+.af-tab-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+
+.af-tab-title {
+  font-family: var(--zp-font-heading);
+  font-size: 25px;
   font-weight: 700;
-  box-shadow: 0 2px 6px rgba(16, 44, 36, 0.06);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: #083d31;
+}
+
+.af-tab-caption {
+  font-size: 13px;
+  font-weight: 400;
+  color: #52665c;
+  line-height: 1.35;
+}
+
+.af-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e3f5eb;
+  border: 1px solid #bfe4cf;
+  color: #006644;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .af-link-workbench-grid {
@@ -462,6 +527,19 @@
     font-size: 13px;
     white-space: normal;
     text-align: center;
+  }
+
+  .af-links-tool-tabs button.active {
+    padding: 12px 14px;
+    text-align: left;
+  }
+
+  .af-tab-title {
+    font-size: 20px;
+  }
+
+  .af-tab-pill {
+    display: none;
   }
 
   .af-links-form .af-input-row button.af-primary {

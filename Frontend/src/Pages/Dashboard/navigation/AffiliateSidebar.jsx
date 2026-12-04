@@ -8,7 +8,7 @@ export default function AffiliateSidebar({ name, isActiveMember = false, onNavig
   return (
     <>
       <div className="af-welcome">
-        <div className="af-avatar" aria-hidden="true" style={{ overflow: 'hidden', padding: 0 }}>
+        <div className="af-avatar" aria-hidden="true" style={{ overflow: 'hidden', padding: 0, display: 'block' }}>
           <UserAvatar />
         </div>
         <div className="af-welcome-copy">

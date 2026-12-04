@@ -1,17 +1,62 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Camera, X } from "lucide-react";
 import API from "../../Services/api";
+import UserAvatar from "../../Components/UserAvatar/UserAvatar";
+import {
+    getSavedAvatar,
+    resizeImageFile,
+    setSavedAvatar,
+    setSavedGender
+} from "../../Components/UserAvatar/avatarStorage";
 import "./MyAccount.css";
 
-export default function MyAccount() {
+export default function MyAccount({ demoMode = false }) {
     const [activeTab, setActiveTab] = useState("Profile");
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+    const avatarInputRef = useRef(null);
+    const [hasCustomAvatar, setHasCustomAvatar] = useState(() => Boolean(getSavedAvatar()));
+
+    const cachedAccount = (() => {
+        try {
+            const raw = sessionStorage.getItem("zaylopeAccountCache");
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            const currentEmail = sessionStorage.getItem("zaylopeEmail") || "";
+            return !currentEmail || parsed.email === currentEmail ? parsed : null;
+        } catch {
+            return null;
+        }
+    })();
+
+    const handleAvatarUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const dataUrl = await resizeImageFile(file);
+            setSavedAvatar(dataUrl);
+            setHasCustomAvatar(true);
+            setMessage("Profile picture updated.");
+            setError("");
+        } catch (err) {
+            setError(err.message || "Could not update profile picture.");
+        } finally {
+            e.target.value = "";
+        }
+    };
+
+    const handleAvatarRemove = () => {
+        setSavedAvatar("");
+        setHasCustomAvatar(false);
+        setMessage("Reverted to default profile picture.");
+        setError("");
+    };
 
     // PROFILE STATE
-    const [profile, setProfile] = useState({
+    const [profile, setProfile] = useState(() => cachedAccount?.profile || {
         membershipId: "",
         name: sessionStorage.getItem("zaylopeUserName") || "",
         email: sessionStorage.getItem("zaylopeEmail") || "",
@@ -25,7 +70,7 @@ export default function MyAccount() {
     });
 
     // ADDRESS STATE
-    const [address, setAddress] = useState({
+    const [address, setAddress] = useState(() => cachedAccount?.address || {
         house: "",
         area: "",
         landmark: "",
@@ -43,7 +88,7 @@ export default function MyAccount() {
     });
 
     // NOTIFICATION STATE
-    const [notifications, setNotifications] = useState({
+    const [notifications, setNotifications] = useState(() => cachedAccount?.notifications || {
         email: true,
         sms: false,
         whatsapp: false
@@ -134,35 +179,35 @@ export default function MyAccount() {
     useEffect(() => {
         let isMounted = true;
 
-        const loadAccountData = async () => {
-            setLoading(true);
+        if (demoMode || !sessionStorage.getItem("zaylopeToken")) {
+            setLoading(false);
+            return () => {
+                isMounted = false;
+            };
+        }
+
+        const loadAccountData = async (attempt = 0) => {
             setError("");
 
             try {
-                const results = await Promise.allSettled([
-                    API.get("applicants/my-account/"),
-                    API.get("applicants/address/"),
-                    API.get("applicants/notifications/")
-                ]);
+                const saveToCache = (updates) => {
+                    try {
+                        const existing = JSON.parse(sessionStorage.getItem("zaylopeAccountCache") || "{}");
+                        sessionStorage.setItem("zaylopeAccountCache", JSON.stringify({
+                            email: updates.profile?.email || existing.email || sessionStorage.getItem("zaylopeEmail") || "",
+                            profile: updates.profile || existing.profile || profile,
+                            address: updates.address || existing.address || address,
+                            notifications: updates.notifications || existing.notifications || notifications
+                        }));
+                    } catch {
+                        // ignore storage quota errors
+                    }
+                };
 
-                if (!isMounted) return;
-
-                // PROFILE DATA
-                if (results[0].status === "fulfilled") {
-                    const data = results[0].value.data;
-
-                    // TEMPORARY DEBUG LOG
-                    console.log(
-                        "MY ACCOUNT API RESPONSE:",
-                        JSON.stringify(data, null, 2)
-                    );
-
-                    console.log(
-                        "MEMBERSHIP ID RECEIVED:",
-                        data.membership_id
-                    );
-
-                    setProfile({
+                const profileReq = API.get("applicants/my-account/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextProfile = {
                         membershipId: data.membership_id || "",
                         name: data.full_name || "",
                         email: data.email || "",
@@ -173,21 +218,16 @@ export default function MyAccount() {
                         panName: data.pan_name || "",
                         pan: data.pan_number || "",
                         gst: data.gst_applicable ? "Yes" : "No"
-                    });
-                } else {
-                    console.error(
-                        "MY ACCOUNT API ERROR:",
-                        results[0].reason
-                    );
+                    };
+                    setProfile(nextProfile);
+                    setSavedGender(nextProfile.gender);
+                    saveToCache({ profile: nextProfile });
+                });
 
-                    setError(getErrorMessage(results[0].reason));
-                }
-
-                // ADDRESS DATA
-                if (results[1].status === "fulfilled") {
-                    const data = results[1].value.data;
-
-                    setAddress({
+                const addressReq = API.get("applicants/address/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextAddress = {
                         house: data.house || "",
                         area: data.area || "",
                         landmark: data.landmark || "",
@@ -195,23 +235,41 @@ export default function MyAccount() {
                         locality: data.locality || "",
                         city: data.city || "",
                         state: data.state || ""
-                    });
-                }
+                    };
+                    setAddress(nextAddress);
+                    saveToCache({ address: nextAddress });
+                });
 
-                // NOTIFICATION DATA
-                if (results[2].status === "fulfilled") {
-                    const data = results[2].value.data;
-
-                    setNotifications({
+                const notifReq = API.get("applicants/notifications/").then((res) => {
+                    if (!isMounted) return;
+                    const data = res.data;
+                    const nextNotifications = {
                         email: data.email_notifications ?? true,
                         sms: data.sms_notifications ?? false,
                         whatsapp: data.whatsapp_notifications ?? false
-                    });
+                    };
+                    setNotifications(nextNotifications);
+                    saveToCache({ notifications: nextNotifications });
+                });
+
+                const results = await Promise.allSettled([profileReq, addressReq, notifReq]);
+
+                if (!isMounted) return;
+
+                if (
+                    results[0].status === "rejected" &&
+                    results[0].reason?.code === "ECONNABORTED" &&
+                    attempt < 1
+                ) {
+                    return loadAccountData(attempt + 1);
+                }
+
+                if (results[0].status === "rejected" && !cachedAccount) {
+                    setError(getErrorMessage(results[0].reason));
                 }
 
             } catch (err) {
                 if (isMounted) {
-                    console.error("ACCOUNT LOADING ERROR:", err);
                     setError(getErrorMessage(err));
                 }
             } finally {
@@ -226,7 +284,7 @@ export default function MyAccount() {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [demoMode]);
 
     // COPY MEMBERSHIP ID
     const handleCopyMembershipId = async () => {
@@ -250,6 +308,10 @@ export default function MyAccount() {
     // PROFILE INPUT HANDLER
     const handleChange = (e) => {
         const { name, value } = e.target;
+
+        if (name === "gender") {
+            setSavedGender(value);
+        }
 
         setProfile((prev) => ({
             ...prev,
@@ -567,11 +629,46 @@ export default function MyAccount() {
                             className="account-profile-form"
                             onSubmit={handleSave}
                         >
-                            <div
-                                className="account-avatar"
-                                aria-label="Profile avatar"
-                            >
-                                👤
+                            <div className="account-avatar-wrap">
+                                <input
+                                    ref={avatarInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleAvatarUpload}
+                                    style={{ display: "none" }}
+                                    aria-label="Choose profile picture from gallery"
+                                />
+                                <button
+                                    type="button"
+                                    className="account-avatar account-avatar-trigger"
+                                    onClick={() => avatarInputRef.current?.click()}
+                                    title="Change profile picture"
+                                    aria-label="Change profile picture"
+                                >
+                                    <UserAvatar genderOverride={profile.gender} alt={profile.name || "Profile avatar"} />
+                                </button>
+                                <div className="account-avatar-badges">
+                                    <button
+                                        type="button"
+                                        className="account-avatar-camera"
+                                        onClick={() => avatarInputRef.current?.click()}
+                                        title="Choose from gallery"
+                                        aria-label="Choose from gallery"
+                                    >
+                                        <Camera size={14} aria-hidden="true" />
+                                    </button>
+                                    {hasCustomAvatar && (
+                                        <button
+                                            type="button"
+                                            className="account-avatar-clear"
+                                            onClick={handleAvatarRemove}
+                                            title="Use default avatar"
+                                            aria-label="Use default avatar"
+                                        >
+                                            <X size={13} aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
                             </div>
 
                             {/* MEMBERSHIP ID */}

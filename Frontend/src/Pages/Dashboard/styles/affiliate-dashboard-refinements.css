@@ -108,7 +108,7 @@
 @media(max-width:1023px) {
   .af-dashboard-body { grid-template-columns: minmax(0,1fr); }
   .af-sidebar { display: none; }
-  .af-main { grid-column: 1; padding: 18px 20px 0; }
+  .af-app .af-main { grid-column: 1; padding: 18px 20px 0; }
   .af-menu-toggle { display: grid!important; place-items: center; padding: 7px!important; border: 0!important; }
   .af-header .brand { width: auto; margin-right: 8px; }
   .af-search { max-width: none; }
@@ -464,7 +464,7 @@
 /* ==========================================================================
    Dashboard Layout, Sidebar, Header & Carousel Refinements
    ========================================================================== */
-@media (min-width: 951px) {
+@media (min-width: 1024px) {
   .af-dashboard-body {
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);
@@ -607,7 +607,8 @@
 .af-header .af-quick,
 .af-header .af-header-pill-btn {
   height: 44px;
-  border-radius: 999px;
+  border: 1px solid #111827;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -626,11 +627,11 @@
   position: relative;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--af-border, #e3e9e5);
+  border: 1px solid #111827;
   background: #ffffff;
   color: #142820;
   cursor: pointer;
@@ -832,7 +833,7 @@
 /* ==========================================================================
    Final Banner Layout, 270px Sidebar, Compact Pagination & 16:9 Tutorials
    ========================================================================== */
-@media (min-width: 951px) {
+@media (min-width: 1024px) {
   .af-dashboard-body {
     grid-template-columns: 270px minmax(0, 1fr);
     gap: 26px;
@@ -939,7 +940,7 @@
 /* ==========================================================================
    Sidebar & Profile Card Improvements (280px, 80px silhouette avatar, 48px rows)
    ========================================================================== */
-@media (min-width: 951px) {
+@media (min-width: 1024px) {
   .af-dashboard-body {
     grid-template-columns: 280px minmax(0, 1fr);
     gap: 24px;
@@ -1350,4 +1351,24 @@
 .af-app .af-panel {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Ensure interactive links, accordions, and card title buttons meet >=24px touch target minimum */
+.af-app .af-product h3 button {
+  min-height: 28px;
+  padding: 2px 0;
+  text-align: left;
+}
+
+.af-app summary {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.af-app .af-support-grid a,
+.af-app .af-calendar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
 }

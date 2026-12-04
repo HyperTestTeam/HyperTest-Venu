@@ -334,6 +334,9 @@
 }
 
 .auth-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
     color: #008a5c;
     text-decoration: none;
     font-weight: 600;

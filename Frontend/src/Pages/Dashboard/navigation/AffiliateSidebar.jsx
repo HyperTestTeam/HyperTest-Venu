@@ -10,7 +10,7 @@ export default function AffiliateSidebar({ name, isActiveMember = false, onNavig
     <>
       {showBrand && <BrandLogo onClick={onNavigate} />}
       <div className="af-welcome">
-        <div className="af-avatar" aria-hidden="true" style={{ overflow: 'hidden', padding: 0, display: 'block' }}>
+        <div className="af-avatar" aria-hidden="true" style={{ overflow: 'hidden', padding: 0 }}>
           <UserAvatar />
         </div>
         <div className="af-welcome-copy">

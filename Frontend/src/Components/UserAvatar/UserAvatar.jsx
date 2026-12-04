@@ -48,9 +48,6 @@ export default function UserAvatar({ genderOverride, alt = 'Profile avatar' }) {
         style={{
           width: '100%',
           height: '100%',
-          minWidth: '100%',
-          minHeight: '100%',
-          aspectRatio: '1 / 1',
           objectFit: 'cover',
           borderRadius: '50%',
           display: 'block',

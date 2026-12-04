@@ -13,6 +13,9 @@ import { environment } from '../DashboardCompat';
 import { ROUTES, affiliatePath } from '../DashboardCompat';
 import { clearAuthSession, getAuthToken } from '../DashboardCompat';
 import { affiliateLinkService, clearAffiliateLinkSessionState } from '../services/affiliateLinkService';
+import { accountSessionStore, clearAccountSessionState, prefetchAccountSession } from '../../MyAccount/accountSessionStore';
+import { clearEarningsSessionState, earningsSessionStore, prefetchEarningsSession } from '../services/earningsSessionStore';
+import { getInitialEarningsSummary } from '../services/earningsSummaryService';
 
 export default function AffiliateDashboardLayout() {
   const navigate = useNavigate(); const location = useLocation();
@@ -20,10 +23,21 @@ export default function AffiliateDashboardLayout() {
   const [auth] = useState(() => {
     if (!environment.demoDashboardEnabled || !getAuthToken(sessionStorage)) return null;
     return {
+      token: getAuthToken(sessionStorage) || '',
       name: sessionStorage.getItem('zaylopeUserName')?.trim() || '',
       email: sessionStorage.getItem('zaylopeEmail')?.trim() || '',
     };
   });
+  const [accountProfile, setAccountProfile] = useState(() =>
+    auth?.token && auth?.email
+      ? accountSessionStore.peekDisplayProfile({ token: auth.token, email: auth.email })?.data || null
+      : null,
+  );
+  const [earningsState, setEarningsState] = useState(() =>
+    auth?.token && auth?.email
+      ? earningsSessionStore.getEarningsState({ token: auth.token, email: auth.email })
+      : { summary: getInitialEarningsSummary(), loading: false, refreshing: false, error: '', hasLoaded: false, lastUpdatedAt: null },
+  );
   const [hasToken] = useState(() => Boolean(getAuthToken(sessionStorage)));
   const [menu, setMenu] = useState(false); const [panel, setPanel] = useState(''); const [search, setSearch] = useState('');
   const [notifications, setNotifications] = useState([]); const [toast, setToast] = useState('');
@@ -99,10 +113,30 @@ export default function AffiliateDashboardLayout() {
   const dismissIntro = () => setOnboard(null);
   const copyText = async text => { try { await navigator.clipboard.writeText(text); setToast('Copied to clipboard'); } catch {setToast('Copy unavailable. Select and copy the link from its preview.');} };
   const logout = () => {
+    clearAccountSessionState();
+    clearEarningsSessionState();
     clearAffiliateLinkSessionState();
     clearAuthSession(sessionStorage);
     navigate(ROUTES.login,{replace:true});
   };
+  useLayoutEffect(() => {
+    if (!auth?.token || !auth?.email?.trim()) return;
+    prefetchAccountSession({ token: auth.token, email: auth.email });
+    prefetchEarningsSession({ token: auth.token, email: auth.email });
+  }, [auth]);
+  useEffect(() => {
+    if (!auth?.token || !auth?.email?.trim()) return undefined;
+    const unsubProfile = accountSessionStore.subscribe(() => {
+      setAccountProfile(accountSessionStore.peekDisplayProfile({ token: auth.token, email: auth.email })?.data || null);
+    });
+    const unsubEarnings = earningsSessionStore.subscribe(() => {
+      setEarningsState(earningsSessionStore.getEarningsState({ token: auth.token, email: auth.email }));
+    });
+    return () => {
+      unsubProfile();
+      unsubEarnings();
+    };
+  }, [auth]);
   useEffect(() => {
     affiliateLinkService.setAuthContext({
       userId: auth?.email || '',
@@ -114,15 +148,24 @@ export default function AffiliateDashboardLayout() {
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
   const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};
   if (!auth) return <div className="af-gate"><BrandLogo/><h1>{error ? 'Dashboard unavailable' : 'Opening your affiliate space…'}</h1><p role="status">{error || 'Checking your sign-in…'}</p><Link to={ROUTES.login}>Back to login</Link></div>;
-  const name = auth.name || 'Member'; const email = auth.email; const unread = notifications.filter(n => !n.read).length;
-  const nav = <AffiliateSidebar name={name} onNavigate={go}/>;
+  const name = (typeof accountProfile?.full_name === 'string' && accountProfile.full_name.trim()) || auth.name || 'Member';
+  const email = auth.email; const unread = notifications.filter(n => !n.read).length;
+  const membership = (accountProfile?.membership_id || accountProfile?.membership_status || accountProfile?.membership_type)
+    ? {
+        id: accountProfile.membership_id || '',
+        status: accountProfile.membership_status || '',
+        type: accountProfile.membership_type || '',
+      }
+    : null;
+  const membershipStatus = membership?.status ? String(membership.status).trim().toUpperCase() : null;
+  const nav = <AffiliateSidebar name={name} isActiveMember={membershipStatus === 'ACTIVE'} onNavigate={go}/>;
   const outletContext = {
     name,
     email,
     userId: email.trim().toLowerCase(),
     isAuthenticated: Boolean(auth && getAuthToken(sessionStorage) && email.trim()),
     authResolved: Boolean(auth),
-    membership: null,
+    membership,
     notifications,
     setNotifications,
     copyText,
@@ -141,7 +184,12 @@ export default function AffiliateDashboardLayout() {
       <a className="af-skip" href="#affiliate-main">Skip to content</a>
       <AffiliateHeader
         headerRef={header}
-        {...{ name, email, membershipStatus: null, menu, setMenu, search, setSearch, panel, setPanel, navigate, go, togglePanel, unread, notifications, setNotifications, logout }}
+        {...{ name, email, membershipStatus, menu, setMenu, search, setSearch, panel, setPanel, navigate, go, togglePanel, unread, notifications, setNotifications, logout, earningsState }}
+        onRefreshEarnings={() =>
+          auth?.token && auth?.email
+            ? earningsSessionStore.loadEarnings({ token: auth.token, email: auth.email, force: true }).catch(() => null)
+            : Promise.resolve(null)
+        }
       />
       <div className="af-dashboard-scroll" ref={dashboardScroll}>
         <div className="af-dashboard-body">

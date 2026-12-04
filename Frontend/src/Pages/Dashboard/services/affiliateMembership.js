@@ -1,4 +1,5 @@
 import API from '../../../Services/api.js';
+import { accountSessionStore, readAuthSession } from '../../MyAccount/accountSessionStore.js';
 
 export const MY_ACCOUNT_ENDPOINT = 'applicants/my-account/';
 export function isValidMembershipId(value) {
@@ -21,7 +22,19 @@ export function describeMembershipError(error) {
 // Same authenticated endpoint and field as My Account; no caller-supplied member identity.
 export async function loadAffiliateMembership(userId, apiClient = API) {
   let data;
-  try { ({ data } = await apiClient.get(MY_ACCOUNT_ENDPOINT)); }
+  try {
+    if (apiClient === API) {
+      const session = readAuthSession();
+      const targetEmail = session.email || userId || '';
+      if (session.token && targetEmail.trim()) {
+        data = await accountSessionStore.loadProfile({ token: session.token, email: targetEmail });
+      } else {
+        ({ data } = await apiClient.get(MY_ACCOUNT_ENDPOINT));
+      }
+    } else {
+      ({ data } = await apiClient.get(MY_ACCOUNT_ENDPOINT));
+    }
+  }
   catch (error) { throw describeMembershipError(error); }
   if (typeof data?.email === 'string' && data.email.trim().toLowerCase() !== userId.trim().toLowerCase()) {
     throw membershipError('membership_identity_mismatch', 'Account profile does not match the signed-in member. Please sign in again.');

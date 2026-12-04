@@ -29,7 +29,7 @@ body {
     }
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle),
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle),
 .hero-btn {
     position: relative;
     isolation: isolate;
@@ -41,7 +41,7 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle),
         filter 0.22s ease;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled)::before,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled)::before,
 .hero-btn::before {
     content: "";
     position: absolute;
@@ -69,15 +69,15 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:d
     z-index: 2;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):hover::before,
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):focus-visible::before,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):hover::before,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):focus-visible::before,
 .hero-btn:hover::before,
 .hero-btn:focus-visible::before {
     opacity: 1;
     animation: fuseRimBurn 1.4s linear infinite;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):active,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):active,
 .hero-btn:active {
     transform: translateY(0) scale(0.975);
 }
@@ -121,7 +121,7 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:d
 }
 
 @media (prefers-reduced-motion: reduce) {
-    button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(:disabled):hover::before,
+    button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):hover::before,
     .hero-btn:hover::before {
         animation: none;
     }

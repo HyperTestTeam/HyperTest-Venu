@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import API from '../../Services/api';
 export const ROUTES={home:'/',about:'/about',howItWorks:'/how-it-works',membership:'/membership',register:'/register',login:'/login',privacyPolicy:'/privacy-policy'};
 export const affiliatePath=(segment='')=>{
@@ -19,5 +18,5 @@ export const clearAuthSession=session=>{session.removeItem('zaylopeToken');sessi
 export const createInFlightRequest=()=> (key,fn)=>fn();
 export const apiClient=API;
 export const supportContact={email:'support@zaylope.com',phone:'+91 87546 49852'};
-export function BrandLogo(){return <Link to="/" className="brand"><span className="brand-mark" aria-hidden="true">Z</span><span>Zaylo<span className="brand-green">Pe</span></span></Link>}
-export default BrandLogo;
+export { default as BrandLogo } from '../../Components/BrandLogo/BrandLogo';
+export { default } from '../../Components/BrandLogo/BrandLogo';

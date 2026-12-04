@@ -2,7 +2,7 @@ import { BadgeCheck, BadgeIndianRupee, ClipboardCheck, CreditCard, Info, Link as
 import { Link } from 'react-router-dom';
 import affiliateArt from '../../assets/ecosystem-affiliate.webp';
 import affiliateArtSmall from '../../assets/ecosystem-affiliate-384.webp';
-import { BrandMark } from './MembershipIcons';
+import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 import { FaqAccordion } from '../About/ClarityFaq';
 import Icon from '../Howitworkspage/HowIcon';
 const currency = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value);
@@ -179,8 +179,7 @@ export default function MembershipPage() {
             />
             <article className="member-pass" aria-label={`ZayloPe membership card, ${fee}, membership access`}>
               <div className="member-pass-brand">
-                <BrandMark />
-                <span>ZayloPe</span>
+                <BrandLogo linked={false} />
                 <small>MEMBERSHIP</small>
               </div>
               <div className="member-pass-terms">

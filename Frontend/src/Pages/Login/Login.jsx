@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
-import DepthText from "../../Components/DepthText/DepthText";
+import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 import "./Login.css";
 
 const API_BASE_URL =
@@ -130,10 +130,7 @@ function Login() {
                 {/* LEFT SHOWCASE PANEL */}
                 <aside className="auth-showcase-panel">
                     <div className="auth-showcase-top">
-                        <Link to="/" className="zaylope-auth-logo">
-                            <span className="auth-logo-icon" aria-hidden="true">Z</span>
-                            <DepthText prefix="Zaylo" accent="Pe" className="depth-text-light" />
-                        </Link>
+                        <BrandLogo className="zaylope-auth-logo" />
 
                         <span className="auth-badge-pill">Partner Rewards Platform</span>
 

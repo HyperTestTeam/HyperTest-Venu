@@ -169,7 +169,7 @@ export default function AffiliateDashboardLayout() {
           </aside>
           {menu && (
             <AffiliateDialog title="Explore ZayloPe" className="af-navigation-dialog" onClose={() => setMenu(false)}>
-              <div className="af-drawer">{nav}</div>
+              <div className="af-drawer"><AffiliateSidebar name={name} onNavigate={go} showBrand /></div>
             </AffiliateDialog>
           )}
           <main id="affiliate-main" className="af-main" tabIndex={-1} ref={main}>

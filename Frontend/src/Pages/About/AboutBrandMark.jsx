@@ -1,3 +1,4 @@
+import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 export default function AboutBrandMark() {
-  return <span className="about-brand-mark" aria-hidden="true">Z</span>;
+  return <BrandLogo variant="icon" linked={false} alt="" className="about-brand-mark" />;
 }

@@ -262,7 +262,7 @@ export default function AffiliateLinksPage({
                         }}
                       >
                         <img
-                          src={`/affiliate/products/${product.id}.svg`}
+                          src={product.image || `/affiliate/products/${product.id}.svg`}
                           alt=""
                           width="40"
                           height="40"
@@ -288,7 +288,7 @@ export default function AffiliateLinksPage({
                 <div className="af-live-preview-body">
                   <div className="af-live-preview-top">
                     <img
-                      src={`/affiliate/products/${livePreviewProduct.id}.svg`}
+                      src={livePreviewProduct.image || `/affiliate/products/${livePreviewProduct.id}.svg`}
                       alt={livePreviewProduct.name}
                       width="68"
                       height="68"

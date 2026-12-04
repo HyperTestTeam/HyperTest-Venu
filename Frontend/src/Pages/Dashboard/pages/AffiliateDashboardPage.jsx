@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Copy } from 'lucide-react';
+import ProductDetailsDialog, { ProductDialog, DemoProductLink } from '../product-catalog/components/ProductDetailsDialog';
 import AffiliateDialog from '../components/AffiliateDialog';
 import ProductCard from '../product-catalog/components/ProductCard';
 import WhatsAppShareButton from '../affiliate-links/WhatsAppShareButton';
@@ -18,6 +18,7 @@ import ContestPreviewPage from '../promotions/ContestPreviewPage';
 import MarketingToolsPage from '../promotions/MarketingToolsPage';
 import SupportPage from '../support/SupportPage';
 import TutorialsPage from '../tutorials/TutorialsPage';
+import MemberRewardsPage from '../reward-store/MemberRewardsPage';
 import { campaigns, campaignStatus, money } from '../mocks/productCatalogMockData';
 import { demoLink, loadCatalog, validateStoreUrl } from '../services/productCatalogService';
 import { affiliatePath, environment } from '../DashboardCompat';
@@ -93,7 +94,7 @@ export default function AffiliateDashboardPage() {
     setSharing(product);
   };
   const copy = product => copyText(demoLink(product));
-  const card = (product, popular = false) => (
+  const card = (product, popular = false, compact = false) => (
     <ProductCard
       key={product.id}
       product={product}
@@ -101,15 +102,16 @@ export default function AffiliateDashboardPage() {
       onPreview={setPreview}
       copy={copy}
       popular={popular}
+      compact={compact}
     />
   );
   const productSection = (title, products, to = 'store', className = '') => (
-    <Section title={title} to={to} className={className}>
+    <Section title={title} to={to} className={`${className} ${title === 'Trending Zaylo products' ? 'zp-trending-section' : ''}`}>
       {products.length ? (
         <ProductCarousel
           title={title}
           products={products}
-          renderCard={product => card(product, to === 'most-shared')}
+          renderCard={product => card(product, to === 'most-shared', title === 'Trending Zaylo products')}
         />
       ) : !catalogMode ? (
         <p className="af-empty" role="status">This catalogue service is not connected yet.</p>
@@ -163,6 +165,7 @@ export default function AffiliateDashboardPage() {
     content = (
       <DashboardHomePage
         catalog={catalog}
+        rewardAccountId={context.email?.trim().toLowerCase()}
         modalBlocked={context.modalBlocked}
         productSection={productSection}
         mockContentEnabled={catalogMode}
@@ -204,6 +207,17 @@ export default function AffiliateDashboardPage() {
           history,
         }}
       />
+    );
+  } else if (page === 'member-rewards') {
+    const rewardAccountId = context.email?.trim().toLowerCase();
+    content = catalogMode && rewardAccountId ? (
+      <MemberRewardsPage key={rewardAccountId} accountId={rewardAccountId} />
+    ) : (
+      <section className="af-empty" role="status">
+        <h1>Member rewards unavailable</h1>
+        <p>Demo member rewards are only available when the sample catalog is enabled.</p>
+        <Link to={affiliatePath('dashboard')}>Back to dashboard</Link>
+      </section>
     );
   } else if (page === 'sale-calendar') {
     content = (
@@ -257,8 +271,9 @@ export default function AffiliateDashboardPage() {
           ? <p role="alert">{loadError}</p>
           : content}
       {(preview || selectedProduct) && !sharing && !context.modalBlocked && (
-        <AffiliateDialog
-          title={(preview || selectedProduct).name}
+        <ProductDetailsDialog
+          product={preview || selectedProduct}
+          onShare={share}
           onClose={() => {
             setPreview(null);
             if (selectedProduct) {
@@ -267,58 +282,14 @@ export default function AffiliateDashboardPage() {
               setParams(next, { replace: true });
             }
           }}
-        >
-          {(() => {
-            const product = preview || selectedProduct;
-            return (
-              <>
-                <img
-                  className="af-preview-image"
-                  src={`/affiliate/products/${product.id}.svg`}
-                  alt={product.name}
-                  width="260"
-                  height="260"
-                />
-                <p>{product.category} · Original demonstration product</p>
-                <h3>{money(product.price)} · Sample commission {product.rate}%</h3>
-                <p>No live inventory or commission tracking is connected.</p>
-                <label htmlFor="af-demo-link">Demo link preview</label>
-                <input
-                  id="af-demo-link"
-                  readOnly
-                  value={demoLink(product)}
-                  onFocus={event => event.target.select()}
-                />
-                <div className="af-share-row">
-                  <WhatsAppShareButton product={product} />
-                  <button onClick={() => copy(product)}><Copy size={16} /> Copy demo link</button>
-                  <button
-                    className="af-primary"
-                    onClick={() => {
-                      setPreview(null);
-                      setSharing(product);
-                    }}
-                  >
-                    Share options
-                  </button>
-                </div>
-              </>
-            );
-          })()}
-        </AffiliateDialog>
+        />
       )}
       {sharing && !context.modalBlocked && (
-        <AffiliateDialog title="Share a little inspiration" onClose={() => setSharing(null)}>
+        <ProductDialog title="Share a little inspiration" subtitle="Choose how to share this demo product." onClose={() => setSharing(null)} footer={<WhatsAppShareButton product={sharing} />}>
           <p>{sharing.name}</p>
           <p>Demonstration link · no live commission tracking.</p>
-          <input
-            aria-label="Share link preview"
-            value={demoLink(sharing)}
-            readOnly
-            onFocus={event => event.target.select()}
-          />
+          <DemoProductLink key={sharing.id} product={sharing} />
           <div className="af-chips">
-            <WhatsAppShareButton product={sharing} />
             <a
               target="_blank"
               rel="noopener noreferrer"
@@ -326,12 +297,11 @@ export default function AffiliateDashboardPage() {
             >
               Telegram ↗
             </a>
-            <button onClick={() => copy(sharing)}>Copy link</button>
             <button onClick={() => copyText(`Demo product: ${sharing.name} — ${money(sharing.price)}. No live commission tracking. ${demoLink(sharing)}`)}>
               Copy promotional message
             </button>
           </div>
-        </AffiliateDialog>
+        </ProductDialog>
       )}
       {lesson && !context.modalBlocked && (
         <AffiliateDialog title={lesson.title} onClose={() => setLesson(null)}>

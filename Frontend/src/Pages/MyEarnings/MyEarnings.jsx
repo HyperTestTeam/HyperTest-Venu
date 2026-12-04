@@ -51,9 +51,6 @@ function MyEarnings({ demoMode = false }) {
 
     // Fetch Coupon Coins, affiliate earnings and withdrawals
     const fetchAllData = async (attempt = 0) => {
-        if (!cachedEarnings) {
-            setLoading(true);
-        }
         setRefreshing(true);
         setError("");
 
@@ -92,7 +89,7 @@ function MyEarnings({ demoMode = false }) {
                     results[0].reason?.code === "ECONNABORTED"
                         ? "Request timed out. The server is waking up — please click Refresh."
                         : results[0].reason?.response?.data?.message ||
-                          "Unable to load Coupon Coin details."
+                        "Unable to load Coupon Coin details."
                 );
             }
 
@@ -377,7 +374,7 @@ function MyEarnings({ demoMode = false }) {
             <section className="z-earnings-section">
                 <h3>Earnings Overview</h3>
 
-               <div className="z-earnings-overview">
+                <div className="z-earnings-overview">
                     <div className="z-overview-card">
                         <div className="z-overview-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -388,8 +385,8 @@ function MyEarnings({ demoMode = false }) {
                         <div className="z-overview-meta">
                             <span>Total Earnings</span>
                             <strong>
-                            ₹{formatAmount(earnings.total_earnings)}
-                        </strong>
+                                ₹{formatAmount(earnings.total_earnings)}
+                            </strong>
                         </div>
                     </div>
 
@@ -403,9 +400,9 @@ function MyEarnings({ demoMode = false }) {
                         <div className="z-overview-meta">
                             <span>Available Balance</span>
                             <strong>
-                            ₹{formatAmount(
-                                earnings.available_balance
-                            )}</strong>
+                                ₹{formatAmount(
+                                    earnings.available_balance
+                                )}</strong>
                         </div>
                     </div>
 
@@ -418,8 +415,8 @@ function MyEarnings({ demoMode = false }) {
                         </div>
                         <div className="z-overview-meta">
                             <span>Pending Earnings</span>
-                           <strong>
-                            ₹{formatAmount(earnings.pending_withdrawal)}</strong>
+                            <strong>
+                                ₹{formatAmount(earnings.pending_withdrawal)}</strong>
                         </div>
                     </div>
 
@@ -433,12 +430,12 @@ function MyEarnings({ demoMode = false }) {
                         </div>
                         <div className="z-overview-meta">
                             <span>Withdrawn</span>
-                             <strong>
-                            ₹{formatAmount(earnings.withdrawn_balance)}
-                        </strong>
+                            <strong>
+                                ₹{formatAmount(earnings.withdrawn_balance)}
+                            </strong>
                         </div>
                     </div>
-            
+
 
                 </div>
 

@@ -10,6 +10,7 @@ import SectionHeader from '../components/AffiliateSectionHeader';
 import AffiliateLinksPage from '../affiliate-links/AffiliateLinksPage';
 import SocialDraftPage from '../affiliate-links/SocialDraftPage';
 import DashboardHomePage from '../dashboard-home/DashboardHomePage';
+import MyActivityPage from '../activity/MyActivityPage';
 import EarningsHistoryPage from '../../MyEarnings/MyEarnings';
 import NotificationsPage from '../notifications/NotificationsPage';
 import ProductCatalogPage from '../product-catalog/ProductCatalogPage';
@@ -285,7 +286,13 @@ export default function AffiliateDashboardPage() {
     content = <NotificationsPage notifications={notifications} setNotifications={setNotifications} />;
   } else if (page === 'account') {
     content = <ProfileSummaryPage context={context} name={name} membership={membership} demoMode={demoMode} />;
-  } else if (['earnings', 'activity', 'traffic-sources'].includes(page)) {
+  } else if (page === 'activity') {
+    content = (
+      <MyActivityPage
+        {...{ channel, setChannel, period, setPeriod, history, demoMode }}
+      />
+    );
+  } else if (['earnings', 'traffic-sources'].includes(page)) {
     content = (
       <EarningsHistoryPage
         {...{ page, channel, setChannel, period, setPeriod, demoMode }}

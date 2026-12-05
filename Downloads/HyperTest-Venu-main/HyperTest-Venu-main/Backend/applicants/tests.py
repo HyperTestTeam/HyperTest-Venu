@@ -1,0 +1,307 @@
+from datetime import timedelta
+from unittest.mock import MagicMock, patch
+
+import requests
+from django.test import override_settings
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from .models import Applicant, ApplicantOTP
+from .otp_service import hash_otp
+
+
+BREVO_TEST_SETTINGS = {
+    "BREVO_API_KEY": "xkeysib-test-api-key",
+    "BREVO_SENDER_EMAIL": "verified-sender@gmail.com",
+    "BREVO_SENDER_NAME": "ZayloPe",
+    "BREVO_API_TIMEOUT": 15,
+}
+
+
+def _mock_response(status_code, json_data):
+    resp = MagicMock()
+    resp.status_code = status_code
+    resp.json.return_value = json_data
+    return resp
+
+
+@override_settings(**BREVO_TEST_SETTINGS)
+class ApplicantOTPFlowTests(APITestCase):
+    def setUp(self):
+        self.register_url = reverse("applicant-registration")
+        self.otp_request_url = reverse("otp-request")
+        self.otp_verify_url = reverse("otp-verify")
+        self.otp_resend_url = reverse("otp-resend")
+
+    def test_applicant_registration_success(self):
+        res = self.client.post(
+            self.register_url,
+            {
+                "full_name": "Test Applicant",
+                "mobile_number": "9876543210",
+                "email": "testuser@gmail.com",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Applicant.objects.count(), 1)
+        self.assertEqual(res.data["email"], "testuser@gmail.com")
+
+    @patch("applicants.brevo_service.requests.post")
+    def test_otp_email_delivery_via_brevo_api(self, mock_post):
+        applicant = Applicant.objects.create(
+            full_name="Test Applicant",
+            mobile_number="9876543210",
+            email="testuser@gmail.com",
+        )
+        mock_post.return_value = _mock_response(201, {"messageId": "<msg-123@smtp-relay.mailin.fr>"})
+
+        res = self.client.post(
+            self.otp_request_url,
+            {"applicant_id": applicant.id, "verification_type": "email"},
+            format="json",
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["delivery_configured"])
+        self.assertEqual(ApplicantOTP.objects.filter(applicant=applicant).count(), 1)
+        self.assertEqual(mock_post.call_count, 1)
+
+        call_args = mock_post.call_args
+        self.assertEqual(call_args.args[0], "https://api.brevo.com/v3/smtp/email")
+        self.assertEqual(call_args.kwargs["headers"]["api-key"], "xkeysib-test-api-key")
+        payload = call_args.kwargs["json"]
+        self.assertEqual(
+            payload["sender"],
+            {"name": "ZayloPe", "email": "verified-sender@gmail.com"},
+        )
+        self.assertEqual(
+            payload["to"],
+            [{"email": "testuser@gmail.com", "name": "Test Applicant"}],
+        )
+        self.assertEqual(payload["subject"], "ZayloPe Email Verification")
+        self.assertIn("verification code is:", payload["textContent"])
+
+    @patch("applicants.brevo_service.requests.post")
+    def test_otp_delivery_auth_failure_cleans_otp_and_reuses_applicant(self, mock_post):
+        reg_res = self.client.post(
+            self.register_url,
+            {
+                "full_name": "Test Applicant",
+                "mobile_number": "9876543210",
+                "email": "retry@gmail.com",
+            },
+            format="json",
+        )
+        applicant_id = reg_res.data["id"]
+
+        mock_post.return_value = _mock_response(
+            401, {"code": "unauthorized", "message": "Key not found"}
+        )
+
+        otp_res = self.client.post(
+            self.otp_request_url,
+            {"applicant_id": applicant_id, "verification_type": "email"},
+            format="json",
+        )
+        self.assertEqual(otp_res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(otp_res.data["stage"], "brevo_api_send")
+        self.assertEqual(otp_res.data["error_code"], "unauthorized")
+        self.assertEqual(otp_res.data["upstream_status"], 401)
+        self.assertEqual(ApplicantOTP.objects.count(), 0)
+
+        retry_res = self.client.post(
+            self.register_url,
+            {
+                "full_name": "Test Applicant Updated",
+                "mobile_number": "9876543211",
+                "email": "retry@gmail.com",
+            },
+            format="json",
+        )
+        self.assertEqual(retry_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(retry_res.data["id"], applicant_id)
+        self.assertEqual(Applicant.objects.count(), 1)
+
+    @patch("applicants.brevo_service.requests.post")
+    def test_otp_delivery_rate_limit_and_network_error(self, mock_post):
+        applicant = Applicant.objects.create(
+            full_name="Test Applicant",
+            mobile_number="9876543210",
+            email="ratelimit@gmail.com",
+        )
+
+        mock_post.return_value = _mock_response(429, {"message": "Rate limit exceeded"})
+        rate_res = self.client.post(
+            self.otp_request_url,
+            {"applicant_id": applicant.id, "verification_type": "email"},
+            format="json",
+        )
+        self.assertEqual(rate_res.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(ApplicantOTP.objects.count(), 0)
+
+        mock_post.side_effect = requests.Timeout("timed out")
+        net_res = self.client.post(
+            self.otp_request_url,
+            {"applicant_id": applicant.id, "verification_type": "email"},
+            format="json",
+        )
+        self.assertEqual(net_res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(net_res.data["error_code"], "timeout")
+        self.assertEqual(ApplicantOTP.objects.count(), 0)
+
+    def test_otp_verification_success(self):
+        applicant = Applicant.objects.create(
+            full_name="Test Applicant",
+            mobile_number="9876543210",
+            email="verify@gmail.com",
+        )
+        ApplicantOTP.objects.create(
+            applicant=applicant,
+            verification_type="email",
+            otp_hash=hash_otp("123456"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+
+        res = self.client.post(
+            self.otp_verify_url,
+            {
+                "applicant_id": applicant.id,
+                "verification_type": "email",
+                "otp": "123456",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["verified"])
+        applicant.refresh_from_db()
+        self.assertTrue(applicant.email_verified)
+
+    @patch("applicants.brevo_service.requests.post")
+    def test_resend_otp_cooldown_and_success(self, mock_post):
+        applicant = Applicant.objects.create(
+            full_name="Test Applicant",
+            mobile_number="9876543210",
+            email="resend@gmail.com",
+        )
+        old_otp = ApplicantOTP.objects.create(
+            applicant=applicant,
+            verification_type="email",
+            otp_hash=hash_otp("111111"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+
+        cooldown_res = self.client.post(
+            self.otp_resend_url,
+            {"applicant_id": applicant.id, "verification_type": "email"},
+            format="json",
+        )
+        self.assertEqual(cooldown_res.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        ApplicantOTP.objects.filter(id=old_otp.id).update(
+            created_at=timezone.now() - timedelta(seconds=65)
+        )
+        mock_post.return_value = _mock_response(201, {"messageId": "<msg-456>"})
+        resend_res = self.client.post(
+            self.otp_resend_url,
+            {"applicant_id": applicant.id, "verification_type": "email"},
+            format="json",
+        )
+        self.assertEqual(resend_res.status_code, status.HTTP_200_OK)
+
+    def test_invalid_otp_and_expired_otp(self):
+        applicant = Applicant.objects.create(
+            full_name="Test Applicant",
+            mobile_number="9876543210",
+            email="invalid@gmail.com",
+        )
+        record = ApplicantOTP.objects.create(
+            applicant=applicant,
+            verification_type="email",
+            otp_hash=hash_otp("654321"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+
+        bad_res = self.client.post(
+            self.otp_verify_url,
+            {
+                "applicant_id": applicant.id,
+                "verification_type": "email",
+                "otp": "000000",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+        record.refresh_from_db()
+        self.assertEqual(record.attempts, 1)
+
+        record.expires_at = timezone.now() - timedelta(minutes=1)
+        record.save(update_fields=["expires_at"])
+        exp_res = self.client.post(
+            self.otp_verify_url,
+            {
+                "applicant_id": applicant.id,
+                "verification_type": "email",
+                "otp": "654321",
+            },
+            format="json",
+        )
+        self.assertEqual(exp_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("expired", exp_res.data["error"].lower())
+
+    def test_duplicate_verified_email_rejected(self):
+        Applicant.objects.create(
+            full_name="Verified User",
+            mobile_number="9876543210",
+            email="verified@gmail.com",
+            email_verified=True,
+        )
+        res = self.client.post(
+            self.register_url,
+            {
+                "full_name": "Another User",
+                "mobile_number": "9999999999",
+                "email": "verified@gmail.com",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Applicant.objects.count(), 1)
+
+    @patch("applicants.brevo_service.requests.post")
+    def test_cors_options_preflight_allows_vercel_without_sending_email(self, mock_post):
+        for url in (self.register_url, self.otp_request_url):
+            res = self.client.options(
+                url,
+                HTTP_ORIGIN="https://hyper-test-venu.vercel.app",
+                HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+                HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type",
+            )
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            self.assertEqual(
+                res["Access-Control-Allow-Origin"],
+                "https://hyper-test-venu.vercel.app",
+            )
+            self.assertNotIn("Access-Control-Allow-Credentials", res)
+
+        preview_res = self.client.options(
+            self.register_url,
+            HTTP_ORIGIN="https://hyper-test-venu-git-main-team.vercel.app",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type",
+        )
+        self.assertEqual(preview_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            preview_res["Access-Control-Allow-Origin"],
+            "https://hyper-test-venu-git-main-team.vercel.app",
+        )
+
+        disallowed_res = self.client.options(
+            self.register_url,
+            HTTP_ORIGIN="https://evil.example.com",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+        )
+        self.assertNotIn("Access-Control-Allow-Origin", disallowed_res)
+        mock_post.assert_not_called()

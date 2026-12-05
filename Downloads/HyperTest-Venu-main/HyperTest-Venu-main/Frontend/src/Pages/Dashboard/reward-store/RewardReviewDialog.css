@@ -1,0 +1,607 @@
+/* Scoped centered Review Rewards modal styles: beats index.css button specificity without affecting other dialogs. */
+dialog.af-dialog.reward-drawer.reward-review-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(600px, calc(100vw - 32px));
+  max-width: 640px;
+  height: auto;
+  max-height: 90dvh;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d5e5dc;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #123d31;
+  box-shadow: 0 22px 60px rgba(8, 61, 49, 0.18);
+  animation: reward-modal-enter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+dialog.af-dialog.reward-drawer.reward-review-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.af-dialog.reward-drawer.reward-review-modal::backdrop {
+  background: rgba(16, 44, 36, 0.38);
+  backdrop-filter: none;
+  animation: reward-modal-backdrop 160ms ease-out;
+}
+
+/* Higher specificity than index.css button:not(...) { position: relative } */
+dialog.af-dialog.reward-drawer.reward-review-modal > button.af-close {
+  position: absolute;
+  inset: 14px 16px auto auto;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid #d5e5dc;
+  border-radius: 10px;
+  background: #f5faf7;
+  color: #123d31;
+  font-size: 22px;
+  line-height: 1;
+  transform: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+dialog.af-dialog.reward-drawer.reward-review-modal > button.af-close:hover {
+  background: #e4f2e9;
+  border-color: #9ec5b0;
+}
+
+.reward-review-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.reward-review-header {
+  flex: 0 0 auto;
+  padding: 16px 64px 14px 22px;
+  border-bottom: 1px solid #e3ece6;
+  background: #ffffff;
+}
+
+.reward-review-title-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.reward-review-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  background: #e8f5ed;
+  color: #007c59;
+}
+
+.reward-review-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+dialog.af-dialog.reward-review-modal .reward-review-heading h2 {
+  margin: 0;
+  max-width: none;
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #083d31;
+}
+
+.reward-review-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #496454;
+}
+
+.reward-review-badges .reward-demo {
+  margin-left: 0;
+  color: #006644;
+}
+
+.reward-review-body {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 16px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: #b7c9bc transparent;
+}
+
+.reward-review-allowance {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #d5e5dc;
+  background: linear-gradient(120deg, #e7f4ec, #f4f6e8);
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-review-allowance-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12.5px;
+  color: #123d31;
+}
+
+.reward-review-allowance .reward-progress {
+  margin-top: 8px;
+}
+
+.reward-review-context {
+  margin: 7px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #006644;
+  font-weight: 600;
+}
+
+.reward-review-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.reward-review-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e3ece6;
+  animation: reward-row-in 160ms ease-out;
+}
+
+.reward-review-item:first-child {
+  padding-top: 2px;
+}
+
+.reward-review-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.reward-review-thumb {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 10px;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e3ece6;
+}
+
+.reward-review-thumb-sm {
+  width: 52px;
+  height: 52px;
+  padding: 5px;
+}
+
+.reward-review-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.reward-review-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reward-review-meta small {
+  font-size: 11px;
+  color: #52665c;
+  line-height: 1.3;
+}
+
+.reward-review-meta strong {
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: #123d31;
+  overflow-wrap: anywhere;
+}
+
+.reward-review-qty {
+  font-size: 11.5px;
+  color: #52665c;
+}
+
+.reward-review-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-review-end strong {
+  font-size: 15px;
+  color: #083d31;
+}
+
+.reward-review-modal .reward-review-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid #d5e5dc;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #496454;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.reward-review-modal .reward-review-remove:hover {
+  background: #fef2f2;
+  border-color: #f3c4c4;
+  color: #991b1b;
+}
+
+.reward-review-empty {
+  margin: 4px 0;
+  padding: 18px 14px;
+  border-radius: 10px;
+  background: #f6faf7;
+  border: 1px dashed #c5d9cd;
+  font-size: 13px;
+  color: #496454;
+  text-align: center;
+}
+
+.reward-review-suggestion {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #cbe2d4;
+  background: #f3faf6;
+  animation: reward-row-in 160ms ease-out;
+}
+
+.reward-review-suggestion-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #006644;
+  margin-bottom: 8px;
+}
+
+.reward-review-suggestion-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reward-review-combo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reward-review-combo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reward-review-combo .reward-review-add-btn {
+  align-self: flex-end;
+}
+
+.reward-review-modal .reward-review-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-height: 40px;
+  padding: 7px 14px;
+  border: 1px solid #007c59;
+  border-radius: 9px;
+  background: #007c59;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background-color 150ms ease;
+}
+
+.reward-review-modal .reward-review-add-btn:hover {
+  background: #005c43;
+}
+
+.reward-review-summary {
+  padding: 14px;
+  border-radius: 12px;
+  background: #f8fbf9;
+  border: 1px solid #e3ece6;
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-review-summary dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reward-review-summary dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #355245;
+}
+
+.reward-review-summary dt {
+  margin: 0;
+}
+
+.reward-review-summary dd {
+  margin: 0;
+  font-weight: 600;
+  color: #123d31;
+}
+
+.reward-review-summary .reward-review-total {
+  padding-top: 8px;
+  border-top: 1px solid #dce7de;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #083d31;
+}
+
+.reward-review-summary .reward-review-total dd {
+  color: #006644;
+  font-weight: 700;
+}
+
+.reward-review-disclaimer {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #52665c;
+}
+
+.reward-review-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 22px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid #e3ece6;
+  background: #ffffff;
+}
+
+.reward-review-modal .reward-review-footer > button,
+.reward-review-modal .reward-review-footer > a {
+  flex: 1;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+
+.reward-review-modal .reward-review-secondary {
+  border: 1px solid #c5d9cd;
+  background: #ffffff;
+  color: #123d31;
+}
+
+.reward-review-modal .reward-review-secondary:hover {
+  background: #f2f8f4;
+}
+
+.reward-review-success-body {
+  justify-content: center;
+}
+
+.reward-review-success-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 24px 18px;
+  border-radius: 14px;
+  border: 1px solid #cfe1d7;
+  background: #f2f9f4;
+}
+
+.reward-review-success-mark {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #e0f2e7;
+  color: #007c59;
+  animation: reward-success-pop 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reward-review-remaining-note {
+  font-size: 13px !important;
+  font-weight: 600;
+  color: #006644 !important;
+}
+
+.reward-review-success-card h3 {
+  margin: 6px 0 0;
+  font-size: 19px;
+  color: #083d31;
+}
+
+.reward-review-success-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #273e33;
+}
+
+.reward-review-demo-note {
+  font-size: 12px !important;
+  color: #52665c !important;
+}
+
+.reward-review-modal :is(a, button):focus-visible {
+  outline: 3px solid #007c59;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  dialog.af-dialog.reward-drawer.reward-review-modal {
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    animation-name: reward-modal-sheet;
+  }
+
+  .reward-review-header {
+    padding: max(14px, env(safe-area-inset-top)) 60px 12px 16px;
+  }
+
+  dialog.af-dialog.reward-drawer.reward-review-modal > button.af-close {
+    inset: max(12px, env(safe-area-inset-top)) 14px auto auto;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .reward-review-body {
+    padding: 14px 16px;
+  }
+
+  .reward-review-footer {
+    flex-direction: column-reverse;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .reward-review-modal .reward-review-footer > button,
+  .reward-review-modal .reward-review-footer > a {
+    width: 100%;
+    flex: none;
+  }
+
+  .reward-review-modal .reward-review-remove {
+    min-height: 40px;
+  }
+}
+
+@media (max-height: 540px) {
+  .reward-review-header {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .reward-review-body {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    gap: 10px;
+  }
+
+  .reward-review-footer {
+    padding-top: 9px;
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes reward-modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes reward-modal-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes reward-modal-backdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes reward-row-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes reward-success-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.af-dialog.reward-drawer.reward-review-modal,
+  dialog.af-dialog.reward-drawer.reward-review-modal::backdrop,
+  .reward-review-modal * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

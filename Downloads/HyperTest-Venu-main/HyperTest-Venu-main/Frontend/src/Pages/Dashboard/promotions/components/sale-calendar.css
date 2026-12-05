@@ -1,0 +1,447 @@
+/* Scoped ZAYLOPe Sale Calendar redesign. */
+.af-app .af-calendar.zp-sale-calendar {
+  position: relative;
+  overflow: hidden;
+  padding: 24px;
+  margin: 22px 0;
+  border-radius: 20px;
+  color: #ffffff;
+  background-color: #0d5e47;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.04) 0,
+      rgba(255, 255, 255, 0.04) 24px,
+      transparent 24px,
+      transparent 48px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.035) 0,
+      rgba(255, 255, 255, 0.035) 24px,
+      transparent 24px,
+      transparent 48px
+    ),
+    linear-gradient(135deg, #0a4937 0%, #0f684e 55%, #137c5e 100%);
+  box-shadow: 0 10px 28px rgba(8, 61, 49, 0.14);
+}
+
+.zp-cal-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  color: #b7f1d7;
+}
+
+.zp-cal-decor-left {
+  position: absolute;
+  left: -14px;
+  bottom: -12px;
+  width: 112px;
+  height: 112px;
+}
+
+.zp-cal-decor-right {
+  position: absolute;
+  right: -14px;
+  top: 72px;
+  width: 116px;
+  height: 116px;
+}
+
+.zp-cal-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.zp-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.zp-cal-heading {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.af-app .zp-sale-calendar .zp-cal-heading h2 {
+  margin: 0 0 4px;
+  font-size: clamp(26px, 2.3vw, 31px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.zp-cal-heading p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #daf0e5;
+}
+
+.zp-cal-pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.zp-cal-page-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(6, 36, 27, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.af-app .zp-sale-calendar .zp-cal-nav-btn {
+  width: 46px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0;
+  border-radius: 12px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.7);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.af-app .zp-sale-calendar .zp-cal-nav-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.af-app .zp-sale-calendar .zp-cal-nav-btn.is-active {
+  background: #f4cb5e;
+  border-color: #f4cb5e;
+  color: #083d31;
+  box-shadow: 0 4px 12px rgba(6, 36, 27, 0.2);
+}
+
+.af-app .zp-sale-calendar .zp-cal-nav-btn.is-active:hover {
+  background: #f8d87b;
+  border-color: #f8d87b;
+}
+
+.af-app .zp-sale-calendar .zp-cal-nav-btn:focus-visible,
+.af-app .zp-sale-calendar .zp-cal-view-link:focus-visible {
+  outline: 3px solid #f8d87b;
+  outline-offset: 2px;
+}
+
+.zp-cal-table-wrap {
+  background: #ffffff;
+  color: #142820;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(6, 36, 27, 0.16);
+}
+
+.af-app .zp-sale-calendar .zp-cal-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: #ffffff;
+  border-radius: 0;
+}
+
+.af-app .zp-sale-calendar .zp-cal-table thead th {
+  height: 50px;
+  padding: 12px 18px;
+  background: #e8f4ed;
+  color: #142820;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  border-bottom: 1px solid #d7e7dd;
+}
+
+.zp-cal-th-campaign {
+  width: 60%;
+  border-right: 1px solid #d7e7dd;
+}
+
+.zp-cal-th-period {
+  width: 40%;
+}
+
+.af-app .zp-sale-calendar .zp-cal-table tbody td {
+  padding: 10px 18px;
+  border-top: 1px solid #eaf1ec;
+  vertical-align: middle;
+}
+
+.af-app .zp-sale-calendar .zp-cal-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+/* Override legacy .af-calendar td:first-child flex rule so nested flexbox owns cell alignment. */
+.af-app .zp-sale-calendar .zp-cal-table td:first-child {
+  display: table-cell;
+}
+
+.zp-cal-col-campaign {
+  border-right: 1px solid #eaf1ec;
+}
+
+.zp-cal-row,
+.zp-cal-spacer-row {
+  height: 78px;
+}
+
+.zp-cal-campaign-cell {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.zp-cal-art {
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgba(20, 40, 32, 0.06);
+}
+
+.zp-cal-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.zp-cal-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.zp-cal-text strong {
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: #142820;
+  overflow-wrap: anywhere;
+}
+
+.zp-cal-text span {
+  font-size: 13px;
+  line-height: 1.3;
+  color: #52665c;
+}
+
+.zp-cal-period-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.zp-cal-period-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.zp-cal-dates {
+  font-size: 14px;
+  font-weight: 600;
+  color: #142820;
+  font-variant-numeric: tabular-nums;
+}
+
+.zp-cal-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.zp-cal-status-live {
+  color: #007c59;
+}
+
+.zp-cal-status-upcoming {
+  color: #9a5b00;
+}
+
+.zp-cal-status-ended {
+  color: #52665c;
+}
+
+.af-app .zp-sale-calendar .zp-cal-view-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #006644;
+  background: #f2f9f5;
+  border: 1px solid #d5e8dd;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.af-app .zp-sale-calendar .zp-cal-view-link:hover {
+  background: #e1f3ea;
+  border-color: #9ecbb3;
+}
+
+.zp-cal-state {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 20px;
+  text-align: center;
+  color: #52665c;
+}
+
+.zp-cal-state p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.zp-cal-footnote {
+  margin: 12px 2px 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #cfeadf;
+}
+
+@media (max-width: 900px) {
+  .zp-cal-th-campaign {
+    width: 55%;
+  }
+
+  .zp-cal-th-period {
+    width: 45%;
+  }
+
+  .af-app .zp-sale-calendar .zp-cal-table thead th,
+  .af-app .zp-sale-calendar .zp-cal-table tbody td {
+    padding: 10px 14px;
+  }
+
+  .zp-cal-art {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+@media (max-width: 640px) {
+  .af-app .af-calendar.zp-sale-calendar {
+    padding: 16px 14px;
+    border-radius: 16px;
+  }
+
+  .zp-cal-decor {
+    opacity: 0.45;
+  }
+
+  .zp-cal-header {
+    margin-bottom: 14px;
+    gap: 12px;
+  }
+
+  .af-app .zp-sale-calendar .zp-cal-table,
+  .af-app .zp-sale-calendar .zp-cal-table tbody,
+  .af-app .zp-sale-calendar .zp-cal-table tr,
+  .af-app .zp-sale-calendar .zp-cal-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .af-app .zp-sale-calendar .zp-cal-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .zp-cal-row {
+    height: auto;
+    border-top: 1px solid #eaf1ec;
+  }
+
+  .zp-cal-row:first-child {
+    border-top: 0;
+  }
+
+  .zp-cal-spacer-row {
+    display: none;
+  }
+
+  .af-app .zp-sale-calendar .zp-cal-table td:first-child {
+    display: block;
+    border-right: 0;
+    border-top: 0;
+    padding: 12px 14px 6px;
+  }
+
+  .af-app .zp-sale-calendar .zp-cal-table tbody td.zp-cal-col-period {
+    border-top: 0;
+    padding: 4px 14px 12px;
+  }
+
+  .zp-cal-art {
+    width: 52px;
+    height: 52px;
+  }
+
+  .zp-cal-period-cell {
+    padding-left: 66px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 359px) {
+  .zp-cal-period-cell {
+    padding-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-app .zp-sale-calendar .zp-cal-nav-btn,
+  .af-app .zp-sale-calendar .zp-cal-view-link {
+    transition: none;
+  }
+}

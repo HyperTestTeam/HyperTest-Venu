@@ -5,6 +5,7 @@ from .views import (
     CouponCoinWalletView,
     AffiliateEarningsWalletView,
     WithdrawalView,
+    RazorpayXWebhookView,
 )
 
 urlpatterns = [
@@ -24,5 +25,11 @@ urlpatterns = [
         'withdrawals/',
         WithdrawalView.as_view(),
         name='withdrawal-list-create'
+    ),
+
+    path(
+        'withdrawals/webhook/',
+        RazorpayXWebhookView.as_view(),
+        name='razorpayx-withdrawal-webhook'
     ),
 ]

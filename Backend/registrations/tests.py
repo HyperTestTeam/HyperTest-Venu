@@ -1,3 +1,271 @@
-from django.test import TestCase
+import hashlib
+import hmac
+import json
+from decimal import Decimal
+from unittest.mock import MagicMock, patch
 
-# Create your tests here.
+from cryptography.fernet import Fernet
+from django.contrib.auth.models import User
+from django.test import override_settings
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from applicants.encryption import encrypt_account_number
+from applicants.models import Applicant, ApplicantBankDetails
+
+from .models import AffiliateEarningsWallet, Withdrawal
+
+
+TEST_FERNET_KEY = Fernet.generate_key().decode()
+
+RAZORPAYX_TEST_SETTINGS = {
+    "RAZORPAYX_KEY_ID": "rzp_test_x_key",
+    "RAZORPAYX_KEY_SECRET": "rzp_test_x_secret",
+    "RAZORPAYX_ACCOUNT_NUMBER": "2323230041626905",
+    "RAZORPAYX_WEBHOOK_SECRET": "whsec_test_secret_123",
+    "RAZORPAYX_API_TIMEOUT": 15,
+    "BANK_ENCRYPTION_KEY": TEST_FERNET_KEY,
+}
+
+
+def _mock_response(status_code, json_data):
+    resp = MagicMock()
+    resp.status_code = status_code
+    resp.json.return_value = json_data
+    return resp
+
+
+@override_settings(**RAZORPAYX_TEST_SETTINGS)
+class RazorpayXWithdrawalTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="affiliate@example.com",
+            email="affiliate@example.com",
+            password="StrongPassword123!",
+        )
+        self.applicant = Applicant.objects.create(
+            full_name="Affiliate User",
+            mobile_number="9876543210",
+            email="affiliate@example.com",
+            email_verified=True,
+        )
+        self.wallet = AffiliateEarningsWallet.objects.create(
+            applicant=self.applicant,
+            total_earnings=Decimal("1000.00"),
+            available_balance=Decimal("1000.00"),
+            pending_withdrawal=Decimal("0.00"),
+            withdrawn_balance=Decimal("0.00"),
+        )
+        self.client.force_authenticate(user=self.user)
+        self.withdrawals_url = reverse("withdrawal-list-create")
+        self.webhook_url = reverse("razorpayx-withdrawal-webhook")
+
+    @patch("registrations.razorpayx_service.requests.request")
+    def test_upi_withdrawal_creates_razorpayx_payout_and_sets_processing(self, mock_request):
+        mock_request.side_effect = [
+            _mock_response(200, {"id": "cont_upi_1"}),
+            _mock_response(200, {"id": "fa_upi_1"}),
+            _mock_response(200, {"id": "pout_upi_1", "status": "processing"}),
+        ]
+
+        res = self.client.post(
+            self.withdrawals_url,
+            {
+                "amount": "250.00",
+                "payment_method": "UPI",
+                "upi_id": "affiliate@okaxis",
+            },
+            format="json",
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(res.data["success"])
+        self.assertEqual(res.data["withdrawal"]["status"], "PROCESSING")
+        self.assertEqual(res.data["withdrawal"]["payout_reference"], "pout_upi_1")
+        self.assertEqual(res.data["available_balance"], "750.00")
+        self.assertEqual(res.data["pending_withdrawal"], "250.00")
+
+        self.assertEqual(mock_request.call_count, 3)
+        payout_call = mock_request.call_args_list[2]
+        self.assertEqual(payout_call.args[1], "https://api.razorpay.com/v1/payouts")
+        self.assertEqual(payout_call.kwargs["json"]["amount"], 25000)
+        self.assertEqual(payout_call.kwargs["json"]["mode"], "UPI")
+        self.assertEqual(payout_call.kwargs["json"]["account_number"], "2323230041626905")
+
+    @patch("registrations.razorpayx_service.requests.request")
+    def test_bank_withdrawal_decrypts_account_number_and_creates_imps_payout(self, mock_request):
+        ApplicantBankDetails.objects.create(
+            applicant=self.applicant,
+            account_holder_name="Affiliate User",
+            bank_name="HDFC Bank",
+            account_number=encrypt_account_number("123456789012"),
+            account_number_is_encrypted=True,
+            ifsc_code="HDFC0001234",
+        )
+        mock_request.side_effect = [
+            _mock_response(200, {"id": "cont_bank_1"}),
+            _mock_response(200, {"id": "fa_bank_1"}),
+            _mock_response(200, {"id": "pout_bank_1", "status": "queued"}),
+        ]
+
+        res = self.client.post(
+            self.withdrawals_url,
+            {
+                "amount": "400.00",
+                "payment_method": "BANK",
+            },
+            format="json",
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["withdrawal"]["status"], "PROCESSING")
+        fund_account_call = mock_request.call_args_list[1]
+        self.assertEqual(
+            fund_account_call.kwargs["json"]["bank_account"]["account_number"],
+            "123456789012",
+        )
+        payout_call = mock_request.call_args_list[2]
+        self.assertEqual(payout_call.kwargs["json"]["mode"], "IMPS")
+
+    @patch("registrations.razorpayx_service.requests.request")
+    def test_razorpayx_error_marks_withdrawal_failed_and_refunds_balance(self, mock_request):
+        mock_request.side_effect = [
+            _mock_response(200, {"id": "cont_err_1"}),
+            _mock_response(200, {"id": "fa_err_1"}),
+            _mock_response(400, {"error": {"code": "BAD_REQUEST_ERROR", "description": "Insufficient balance in RazorpayX"}}),
+        ]
+
+        res = self.client.post(
+            self.withdrawals_url,
+            {
+                "amount": "150.00",
+                "payment_method": "UPI",
+                "upi_id": "affiliate@okaxis",
+            },
+            format="json",
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertFalse(res.data["success"])
+        self.assertEqual(res.data["withdrawal"]["status"], "FAILED")
+        self.assertIn("Insufficient balance", res.data["withdrawal"]["failure_reason"])
+
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available_balance, Decimal("1000.00"))
+        self.assertEqual(self.wallet.pending_withdrawal, Decimal("0.00"))
+
+    @patch("registrations.razorpayx_service.requests.request")
+    def test_get_withdrawals_syncs_processing_payout_to_success(self, mock_request):
+        self.wallet.available_balance = Decimal("700.00")
+        self.wallet.pending_withdrawal = Decimal("300.00")
+        self.wallet.save()
+        withdrawal = Withdrawal.objects.create(
+            wallet=self.wallet,
+            amount=Decimal("300.00"),
+            payment_method="UPI",
+            upi_id="affiliate@okaxis",
+            status="PROCESSING",
+            payout_reference="pout_sync_1",
+        )
+
+        mock_request.return_value = _mock_response(
+            200,
+            {"id": "pout_sync_1", "status": "processed"},
+        )
+
+        res = self.client.get(self.withdrawals_url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["withdrawals"][0]["status"], "SUCCESS")
+
+        withdrawal.refresh_from_db()
+        self.wallet.refresh_from_db()
+        self.assertEqual(withdrawal.status, "SUCCESS")
+        self.assertIsNotNone(withdrawal.completed_at)
+        self.assertEqual(self.wallet.pending_withdrawal, Decimal("0.00"))
+        self.assertEqual(self.wallet.withdrawn_balance, Decimal("300.00"))
+
+    def test_razorpayx_webhook_processed_and_reversed_updates_status_and_wallet(self):
+        self.wallet.available_balance = Decimal("800.00")
+        self.wallet.pending_withdrawal = Decimal("200.00")
+        self.wallet.save()
+        withdrawal = Withdrawal.objects.create(
+            wallet=self.wallet,
+            amount=Decimal("200.00"),
+            payment_method="UPI",
+            upi_id="affiliate@okaxis",
+            status="PROCESSING",
+            payout_reference="pout_wh_1",
+        )
+
+        processed_body = json.dumps({
+            "event": "payout.processed",
+            "payload": {
+                "payout": {
+                    "entity": {
+                        "id": "pout_wh_1",
+                        "status": "processed",
+                        "reference_id": f"withdrawal_{withdrawal.id}",
+                    }
+                }
+            },
+        }).encode("utf-8")
+        bad_res = self.client.post(
+            self.webhook_url,
+            data=processed_body,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE="invalid_sig",
+        )
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        valid_sig = hmac.new(
+            b"whsec_test_secret_123",
+            processed_body,
+            hashlib.sha256,
+        ).hexdigest()
+        ok_res = self.client.post(
+            self.webhook_url,
+            data=processed_body,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE=valid_sig,
+        )
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+
+        withdrawal.refresh_from_db()
+        self.wallet.refresh_from_db()
+        self.assertEqual(withdrawal.status, "SUCCESS")
+        self.assertEqual(self.wallet.pending_withdrawal, Decimal("0.00"))
+        self.assertEqual(self.wallet.withdrawn_balance, Decimal("200.00"))
+
+        reversed_body = json.dumps({
+            "event": "payout.reversed",
+            "payload": {
+                "payout": {
+                    "entity": {
+                        "id": "pout_wh_1",
+                        "status": "reversed",
+                        "failure_reason": "Beneficiary bank reversed payout",
+                        "reference_id": f"withdrawal_{withdrawal.id}",
+                    }
+                }
+            },
+        }).encode("utf-8")
+        rev_sig = hmac.new(
+            b"whsec_test_secret_123",
+            reversed_body,
+            hashlib.sha256,
+        ).hexdigest()
+        rev_res = self.client.post(
+            self.webhook_url,
+            data=reversed_body,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE=rev_sig,
+        )
+        self.assertEqual(rev_res.status_code, status.HTTP_200_OK)
+
+        withdrawal.refresh_from_db()
+        self.wallet.refresh_from_db()
+        self.assertEqual(withdrawal.status, "FAILED")
+        self.assertEqual(withdrawal.failure_reason, "Beneficiary bank reversed payout")
+        self.assertEqual(self.wallet.withdrawn_balance, Decimal("0.00"))
+        self.assertEqual(self.wallet.available_balance, Decimal("1000.00"))

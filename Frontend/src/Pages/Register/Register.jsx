@@ -4,6 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import SlideCommit from "../../Components/SlideCommit/SlideCommit";
 import rewardsBoxImg from "../../assets/zaylope-rewards-box.jpg";
+import { clearAccountSessionState, prefetchAccountSession } from "../MyAccount/accountSessionStore";
+import { clearEarningsSessionState, prefetchEarningsSession } from "../Dashboard/services/earningsSessionStore";
 import "./Register.css";
 import API from "../../Services/api";
 
@@ -168,6 +170,65 @@ export default function Register() {
             } else {
                 setError(err.message || "Unable to send OTP. Please try again.");
             }
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleGoogleSignIn = async (credentialResponse) => {
+        const credential = credentialResponse?.credential;
+        setSuccess("");
+        setError("");
+
+        if (!credential) {
+            setError("Google sign-in did not return a credential token.");
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const response = await API.post("applicants/login/google/", {
+                credential,
+            });
+            const data = response.data;
+            if (!data?.token) {
+                throw new Error("Authentication token was not received.");
+            }
+            const cleanEmail = (data.email || data.user?.email || "").trim().toLowerCase();
+            const preferredName =
+                data.user?.full_name?.trim() ||
+                data.user?.name?.trim() ||
+                data.user?.first_name?.trim() ||
+                cleanEmail.split("@")[0];
+
+            clearAccountSessionState();
+            clearEarningsSessionState();
+            sessionStorage.setItem("zaylopeToken", data.token);
+            sessionStorage.setItem("zaylopeEmail", cleanEmail);
+            sessionStorage.setItem("zaylopeUserName", preferredName);
+            prefetchAccountSession({ token: data.token, email: cleanEmail });
+            prefetchEarningsSession({ token: data.token, email: cleanEmail });
+            navigate("/dashboard", { replace: true });
+        } catch (err) {
+            const data = err.response?.data;
+            if (err.response?.status === 404 && data?.needs_registration) {
+                const cleanName = String(data.name || "").replace(/[^a-zA-Z\s]/g, "").trim();
+                const cleanEmail = String(data.email || "").trim().toLowerCase();
+                setFormData((prev) => ({
+                    ...prev,
+                    full_name: cleanName || prev.full_name,
+                    email: cleanEmail || prev.email,
+                }));
+                setCurrentStep(1);
+                setSuccess("Google account verified. Enter your 10-digit mobile number below to complete registration.");
+                return;
+            }
+            setError(
+                data?.error ||
+                data?.message ||
+                err.message ||
+                "Google sign-in was unsuccessful."
+            );
         } finally {
             setLoading(false);
         }
@@ -695,12 +756,7 @@ export default function Register() {
 
                     <div className="register-google-wrapper">
                         <GoogleLogin
-                            onSuccess={() => {
-                                setSuccess("");
-                                setError(
-                                    "Google registration is not connected to the backend yet. Please complete the form above."
-                                );
-                            }}
+                            onSuccess={handleGoogleSignIn}
                             onError={() => {
                                 setSuccess("");
                                 setError("Google sign-in was unsuccessful.");

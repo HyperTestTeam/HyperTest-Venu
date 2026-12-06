@@ -1,11 +1,14 @@
 
 from decimal import Decimal, InvalidOperation
+import json
+import logging
 
 from django.db import transaction
+from django.utils import timezone
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework import status
 
 from applicants.models import Applicant, ApplicantBankDetails
@@ -16,6 +19,17 @@ from .models import (
     AffiliateEarningsWallet,
     Withdrawal,
 )
+from .razorpayx_service import (
+    RazorpayXConfigurationError,
+    RazorpayXError,
+    create_razorpayx_payout,
+    extract_payout_failure_reason,
+    fetch_razorpayx_payout,
+    map_razorpayx_status,
+    verify_razorpayx_webhook_signature,
+)
+
+logger = logging.getLogger(__name__)
 
 
 # ==========================================
@@ -106,6 +120,150 @@ class AffiliateEarningsWalletView(APIView):
 
 
 # ==========================================
+# WITHDRAWAL PAYOUT STATUS TRANSITION
+# ==========================================
+
+def apply_payout_status_to_withdrawal(withdrawal_id, payout_data):
+    """Apply a RazorpayX payout status update atomically to Withdrawal and wallet."""
+    raw_status = str((payout_data or {}).get("status") or "").strip().lower()
+    target_status = map_razorpayx_status(raw_status)
+    payout_id = str((payout_data or {}).get("id") or "").strip()
+
+    with transaction.atomic():
+        withdrawal = Withdrawal.objects.select_for_update().get(pk=withdrawal_id)
+        wallet = AffiliateEarningsWallet.objects.select_for_update().get(pk=withdrawal.wallet_id)
+
+        if payout_id and not withdrawal.payout_reference:
+            withdrawal.payout_reference = payout_id
+
+        if target_status == "PROCESSING":
+            if withdrawal.status in ("PENDING", "APPROVED", "PROCESSING"):
+                withdrawal.status = "PROCESSING"
+                withdrawal.failure_reason = ""
+                withdrawal.save(update_fields=[
+                    "payout_reference",
+                    "status",
+                    "failure_reason",
+                    "updated_at",
+                ])
+
+        elif target_status == "SUCCESS":
+            if withdrawal.status in ("PENDING", "APPROVED", "PROCESSING"):
+                wallet.pending_withdrawal = max(
+                    Decimal("0.00"),
+                    wallet.pending_withdrawal - withdrawal.amount,
+                )
+                wallet.withdrawn_balance += withdrawal.amount
+                wallet.save(update_fields=[
+                    "pending_withdrawal",
+                    "withdrawn_balance",
+                    "updated_at",
+                ])
+
+                withdrawal.status = "SUCCESS"
+                withdrawal.failure_reason = ""
+                withdrawal.completed_at = withdrawal.completed_at or timezone.now()
+                withdrawal.save(update_fields=[
+                    "payout_reference",
+                    "status",
+                    "failure_reason",
+                    "completed_at",
+                    "updated_at",
+                ])
+
+        elif target_status == "FAILED":
+            failure_reason = extract_payout_failure_reason(payout_data)
+            if withdrawal.status in ("PENDING", "APPROVED", "PROCESSING"):
+                wallet.pending_withdrawal = max(
+                    Decimal("0.00"),
+                    wallet.pending_withdrawal - withdrawal.amount,
+                )
+                wallet.available_balance += withdrawal.amount
+                wallet.save(update_fields=[
+                    "available_balance",
+                    "pending_withdrawal",
+                    "updated_at",
+                ])
+
+                withdrawal.status = "FAILED"
+                withdrawal.failure_reason = failure_reason
+                withdrawal.completed_at = withdrawal.completed_at or timezone.now()
+                withdrawal.save(update_fields=[
+                    "payout_reference",
+                    "status",
+                    "failure_reason",
+                    "completed_at",
+                    "updated_at",
+                ])
+
+            elif withdrawal.status == "SUCCESS" and raw_status == "reversed":
+                wallet.withdrawn_balance = max(
+                    Decimal("0.00"),
+                    wallet.withdrawn_balance - withdrawal.amount,
+                )
+                wallet.available_balance += withdrawal.amount
+                wallet.save(update_fields=[
+                    "available_balance",
+                    "withdrawn_balance",
+                    "updated_at",
+                ])
+
+                withdrawal.status = "FAILED"
+                withdrawal.failure_reason = failure_reason
+                withdrawal.completed_at = timezone.now()
+                withdrawal.save(update_fields=[
+                    "payout_reference",
+                    "status",
+                    "failure_reason",
+                    "completed_at",
+                    "updated_at",
+                ])
+
+        return withdrawal, wallet
+
+
+def _serialize_withdrawal(item):
+    return {
+        "id": item.id,
+        "amount": str(item.amount),
+        "payment_method": item.payment_method,
+        "status": item.status,
+        "payout_reference": item.payout_reference,
+        "failure_reason": item.failure_reason,
+        "created_at": item.created_at,
+        "updated_at": item.updated_at,
+        "completed_at": item.completed_at,
+    }
+
+
+def _sync_processing_withdrawals(wallet):
+    """Best-effort sync of in-flight RazorpayX payouts when listing withdrawals."""
+    processing_items = Withdrawal.objects.filter(
+        wallet=wallet,
+        status="PROCESSING",
+    ).exclude(payout_reference="")
+
+    for item in processing_items:
+        try:
+            payout_data = fetch_razorpayx_payout(item.payout_reference)
+            apply_payout_status_to_withdrawal(item.id, payout_data)
+        except RazorpayXError as exc:
+            logger.warning(
+                "Unable to sync RazorpayX payout %s for withdrawal %s: %s",
+                item.payout_reference,
+                item.id,
+                exc,
+            )
+        except Exception as exc:
+            logger.warning(
+                "Unexpected error syncing payout %s for withdrawal %s: %s",
+                item.payout_reference,
+                item.id,
+                exc,
+            )
+
+
+# ==========================================
 # WITHDRAWAL REQUEST AND HISTORY API
 # ==========================================
 
@@ -130,24 +288,13 @@ class WithdrawalView(APIView):
             applicant=applicant
         )
 
+        _sync_processing_withdrawals(wallet)
+
         withdrawals = Withdrawal.objects.filter(
             wallet=wallet
         ).order_by('-created_at')
 
-        history = []
-
-        for item in withdrawals:
-            history.append({
-                "id": item.id,
-                "amount": str(item.amount),
-                "payment_method": item.payment_method,
-                "status": item.status,
-                "payout_reference": item.payout_reference,
-                "failure_reason": item.failure_reason,
-                "created_at": item.created_at,
-                "updated_at": item.updated_at,
-                "completed_at": item.completed_at,
-            })
+        history = [_serialize_withdrawal(item) for item in withdrawals]
 
         return Response({
             "success": True,
@@ -199,14 +346,13 @@ class WithdrawalView(APIView):
                 "message": "Select Bank Account or UPI."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # Validate bank details
+        bank_details = None
         if payment_method == "BANK":
-
-            bank_exists = ApplicantBankDetails.objects.filter(
+            bank_details = ApplicantBankDetails.objects.filter(
                 applicant=applicant
-            ).exists()
+            ).first()
 
-            if not bank_exists:
+            if not bank_details:
                 return Response({
                     "success": False,
                     "message": "Please add your bank details before requesting withdrawal."
@@ -227,7 +373,6 @@ class WithdrawalView(APIView):
                 }, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-
             with transaction.atomic():
 
                 # Create or retrieve only this applicant's wallet.
@@ -273,31 +418,141 @@ class WithdrawalView(APIView):
                     status="PENDING",
                 )
 
-            return Response({
-                "success": True,
-                "message": "Withdrawal request submitted successfully.",
-                "withdrawal": {
-                    "id": withdrawal.id,
-                    "amount": str(withdrawal.amount),
-                    "payment_method": withdrawal.payment_method,
-                    "status": withdrawal.status,
-                    "created_at": withdrawal.created_at,
-                },
-                "total_earnings": str(locked_wallet.total_earnings),
-                "available_balance": str(locked_wallet.available_balance),
-                "pending_withdrawal": str(
-                    locked_wallet.pending_withdrawal
-                ),
-                "withdrawn_balance": str(
-                    locked_wallet.withdrawn_balance
-                ),
-            }, status=status.HTTP_201_CREATED)
-
         except Exception as error:
-
-            print("WITHDRAWAL REQUEST ERROR:", repr(error))
-
+            logger.exception("WITHDRAWAL RESERVATION ERROR: %r", error)
             return Response({
                 "success": False,
                 "message": "Unable to submit withdrawal request. Please try again."
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        # Initiate RazorpayX payout outside the wallet row lock.
+        try:
+            payout_data = create_razorpayx_payout(
+                withdrawal=withdrawal,
+                applicant=applicant,
+                upi_id=upi_id,
+                bank_details=bank_details,
+            )
+            withdrawal, locked_wallet = apply_payout_status_to_withdrawal(
+                withdrawal.id,
+                payout_data,
+            )
+
+        except RazorpayXError as error:
+            logger.warning(
+                "RAZORPAYX PAYOUT ERROR for withdrawal %s: %s",
+                withdrawal.id,
+                error,
+            )
+            withdrawal, locked_wallet = apply_payout_status_to_withdrawal(
+                withdrawal.id,
+                {"status": "failed", "failure_reason": str(error)},
+            )
+            http_status = (
+                status.HTTP_503_SERVICE_UNAVAILABLE
+                if isinstance(error, RazorpayXConfigurationError)
+                else status.HTTP_502_BAD_GATEWAY
+            )
+            return Response({
+                "success": False,
+                "message": str(error),
+                "withdrawal": _serialize_withdrawal(withdrawal),
+                "total_earnings": str(locked_wallet.total_earnings),
+                "available_balance": str(locked_wallet.available_balance),
+                "pending_withdrawal": str(locked_wallet.pending_withdrawal),
+                "withdrawn_balance": str(locked_wallet.withdrawn_balance),
+            }, status=http_status)
+
+        except Exception as error:
+            logger.exception(
+                "UNEXPECTED RAZORPAYX PAYOUT ERROR for withdrawal %s: %r",
+                withdrawal.id,
+                error,
+            )
+            withdrawal, locked_wallet = apply_payout_status_to_withdrawal(
+                withdrawal.id,
+                {
+                    "status": "failed",
+                    "failure_reason": "Unexpected error while initiating payout.",
+                },
+            )
+            return Response({
+                "success": False,
+                "message": "Unable to initiate RazorpayX payout. Please try again.",
+                "withdrawal": _serialize_withdrawal(withdrawal),
+                "total_earnings": str(locked_wallet.total_earnings),
+                "available_balance": str(locked_wallet.available_balance),
+                "pending_withdrawal": str(locked_wallet.pending_withdrawal),
+                "withdrawn_balance": str(locked_wallet.withdrawn_balance),
+            }, status=status.HTTP_502_BAD_GATEWAY)
+
+        if withdrawal.status == "SUCCESS":
+            response_message = "Withdrawal completed successfully via RazorpayX."
+        elif withdrawal.status == "FAILED":
+            response_message = (
+                withdrawal.failure_reason
+                or "Withdrawal failed in RazorpayX. The amount has been returned to your available balance."
+            )
+        else:
+            response_message = "Withdrawal initiated with RazorpayX and is processing."
+
+        return Response({
+            "success": withdrawal.status != "FAILED",
+            "message": response_message,
+            "withdrawal": _serialize_withdrawal(withdrawal),
+            "total_earnings": str(locked_wallet.total_earnings),
+            "available_balance": str(locked_wallet.available_balance),
+            "pending_withdrawal": str(locked_wallet.pending_withdrawal),
+            "withdrawn_balance": str(locked_wallet.withdrawn_balance),
+        }, status=status.HTTP_201_CREATED)
+
+
+# ==========================================
+# RAZORPAYX PAYOUT WEBHOOK API
+# ==========================================
+
+class RazorpayXWebhookView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        signature = request.headers.get("X-Razorpay-Signature", "")
+        if not verify_razorpayx_webhook_signature(request.body, signature):
+            return Response(
+                {"success": False, "message": "Invalid webhook signature."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            payload = json.loads(request.body.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return Response(
+                {"success": False, "message": "Invalid JSON payload."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        payout_entity = (
+            payload.get("payload", {})
+            .get("payout", {})
+            .get("entity", {})
+        )
+        if not isinstance(payout_entity, dict) or not payout_entity:
+            return Response({"success": True, "ignored": True})
+
+        payout_id = str(payout_entity.get("id") or "").strip()
+        reference_id = str(payout_entity.get("reference_id") or "").strip()
+
+        withdrawal = None
+        if payout_id:
+            withdrawal = Withdrawal.objects.filter(payout_reference=payout_id).first()
+
+        if withdrawal is None and reference_id.startswith("withdrawal_"):
+            raw_id = reference_id.replace("withdrawal_", "", 1)
+            if raw_id.isdigit():
+                withdrawal = Withdrawal.objects.filter(pk=int(raw_id)).first()
+
+        if withdrawal is None:
+            return Response({"success": True, "matched": False})
+
+        apply_payout_status_to_withdrawal(withdrawal.id, payout_entity)
+        return Response({"success": True, "matched": True})

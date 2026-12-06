@@ -2,13 +2,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
+import API from "../../Services/api";
 import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 import { clearAccountSessionState, prefetchAccountSession } from "../MyAccount/accountSessionStore";
 import { clearEarningsSessionState, prefetchEarningsSession } from "../Dashboard/services/earningsSessionStore";
 import "./Login.css";
-
-const API_BASE_URL =
-    "https://hypertest-venu.onrender.com/api/v1/applicants/";
 
 function Login() {
     const [email, setEmail] = useState("");
@@ -18,6 +16,29 @@ function Login() {
     const [message, setMessage] = useState("");
 
     const navigate = useNavigate();
+
+    const completeAuthSession = (data, fallbackEmail = "") => {
+        if (!data?.token) {
+            throw new Error("Authentication token was not received.");
+        }
+
+        const cleanEmail = (data.email || data.user?.email || fallbackEmail).trim().toLowerCase();
+        const preferredName =
+            data.user?.full_name?.trim() ||
+            data.user?.name?.trim() ||
+            data.user?.first_name?.trim() ||
+            cleanEmail.split("@")[0];
+
+        clearAccountSessionState();
+        clearEarningsSessionState();
+        sessionStorage.setItem("zaylopeToken", data.token);
+        sessionStorage.setItem("zaylopeEmail", cleanEmail);
+        sessionStorage.setItem("zaylopeUserName", preferredName);
+        prefetchAccountSession({ token: data.token, email: cleanEmail });
+        prefetchEarningsSession({ token: data.token, email: cleanEmail });
+
+        navigate("/dashboard", { replace: true });
+    };
 
     // SEND LOGIN OTP
     const handleSendOTP = async (e) => {
@@ -34,35 +55,22 @@ function Login() {
         setLoading(true);
 
         try {
-            const response = await fetch(
-                `${API_BASE_URL}login/otp/request/`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        email: cleanEmail,
-                    }),
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.error ||
-                    data.message ||
-                    "Unable to send OTP."
-                );
-            }
+            await API.post("applicants/login/otp/request/", {
+                email: cleanEmail,
+            });
 
             setEmail(cleanEmail);
             setOtpSent(true);
             setMessage("OTP sent successfully to your email.");
 
         } catch (error) {
-            setMessage(error.message);
+            const data = error.response?.data;
+            setMessage(
+                data?.error ||
+                data?.message ||
+                error.message ||
+                "Unable to send OTP."
+            );
         } finally {
             setLoading(false);
         }
@@ -81,53 +89,51 @@ function Login() {
         setLoading(true);
 
         try {
-            const response = await fetch(
-                `${API_BASE_URL}login/otp/verify/`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        email: email.trim().toLowerCase(),
-                        otp: otp.trim(),
-                    }),
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.error ||
-                    data.message ||
-                    "OTP verification failed."
-                );
-            }
-
-            if (!data.token) {
-                throw new Error("Authentication token was not received.");
-            }
-
             const cleanEmail = email.trim().toLowerCase();
-            const preferredName =
-                data.user?.full_name?.trim() ||
-                data.user?.name?.trim() ||
-                data.user?.first_name?.trim() ||
-                cleanEmail.split("@")[0];
+            const response = await API.post("applicants/login/otp/verify/", {
+                email: cleanEmail,
+                otp: otp.trim(),
+            });
 
-            clearAccountSessionState();
-            clearEarningsSessionState();
-            sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", cleanEmail);
-            sessionStorage.setItem("zaylopeUserName", preferredName);
-            prefetchAccountSession({ token: data.token, email: cleanEmail });
-            prefetchEarningsSession({ token: data.token, email: cleanEmail });
-
-            navigate("/dashboard", { replace: true });
+            completeAuthSession(response.data, cleanEmail);
 
         } catch (error) {
-            setMessage(error.message);
+            const data = error.response?.data;
+            setMessage(
+                data?.error ||
+                data?.message ||
+                error.message ||
+                "OTP verification failed."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // GOOGLE LOGIN
+    const handleGoogleSuccess = async (credentialResponse) => {
+        const credential = credentialResponse?.credential;
+        if (!credential) {
+            setMessage("Google sign-in did not return a credential token.");
+            return;
+        }
+
+        setMessage("");
+        setLoading(true);
+
+        try {
+            const response = await API.post("applicants/login/google/", {
+                credential,
+            });
+            completeAuthSession(response.data);
+        } catch (error) {
+            const data = error.response?.data;
+            setMessage(
+                data?.error ||
+                data?.message ||
+                error.message ||
+                "Google login failed. Please try again."
+            );
         } finally {
             setLoading(false);
         }
@@ -187,119 +193,115 @@ function Login() {
 
                     <p className="auth-subtitle">Sign in to your ZayloPe account to continue</p>
 
-                <form onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}>
+                    <form onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}>
 
-                    <label htmlFor="login-email">Email Address</label>
+                        <label htmlFor="login-email">Email Address</label>
 
-                    <input
-                        id="login-email"
-                        type="email"
-                        name="email"
-                        autoComplete="email"
-                        placeholder="Enter your email address"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        disabled={otpSent || loading}
-                        required
-                    />
+                        <input
+                            id="login-email"
+                            type="email"
+                            name="email"
+                            autoComplete="email"
+                            placeholder="Enter your email address"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            disabled={otpSent || loading}
+                            required
+                        />
 
-                    {otpSent && (
-                        <>
-                            <label htmlFor="login-otp">Enter OTP</label>
+                        {otpSent && (
+                            <>
+                                <label htmlFor="login-otp">Enter OTP</label>
 
-                            <input
-                                id="login-otp"
-                                className="otp-input"
-                                type="text"
-                                name="otp"
-                                placeholder="Enter the 6-digit OTP"
-                                value={otp}
-                                onChange={(e) =>
-                                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                                }
-                                inputMode="numeric"
-                                maxLength={6}
-                                autoComplete="one-time-code"
-                                required
-                            />
-                        </>
-                    )}
-
-                    <button
-                        type="submit"
-                        className="continue-btn"
-                        disabled={loading}
-                    >
-                        {loading ? (
-                            <span className="z-btn-loading">
-                                <span className="z-inline-spinner" aria-hidden="true" />
-                                Please wait...
-                            </span>
-                        ) : otpSent ? (
-                            "Verify OTP"
-                        ) : (
-                            "Send OTP"
+                                <input
+                                    id="login-otp"
+                                    className="otp-input"
+                                    type="text"
+                                    name="otp"
+                                    placeholder="Enter the 6-digit OTP"
+                                    value={otp}
+                                    onChange={(e) =>
+                                        setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                                    }
+                                    inputMode="numeric"
+                                    maxLength={6}
+                                    autoComplete="one-time-code"
+                                    required
+                                />
+                            </>
                         )}
-                    </button>
 
-                    {otpSent && (
                         <button
-                            type="button"
-                            className="login-back-btn"
-                            onClick={() => {
-                                setOtpSent(false);
-                                setOtp("");
-                                setMessage("");
-                            }}
+                            type="submit"
+                            className="continue-btn"
+                            disabled={loading}
                         >
-                            Change Email Address
+                            {loading ? (
+                                <span className="z-btn-loading">
+                                    <span className="z-inline-spinner" aria-hidden="true" />
+                                    Please wait...
+                                </span>
+                            ) : otpSent ? (
+                                "Verify OTP"
+                            ) : (
+                                "Send OTP"
+                            )}
                         </button>
+
+                        {otpSent && (
+                            <button
+                                type="button"
+                                className="login-back-btn"
+                                onClick={() => {
+                                    setOtpSent(false);
+                                    setOtp("");
+                                    setMessage("");
+                                }}
+                            >
+                                Change Email Address
+                            </button>
+                        )}
+
+                    </form>
+
+                    <div className="login-or-divider">
+                        <span></span>
+                        <p>OR</p>
+                        <span></span>
+                    </div>
+
+                    <div className="google-login-wrapper">
+                        <GoogleLogin
+                            onSuccess={handleGoogleSuccess}
+                            onError={() =>
+                                setMessage("Google login was unsuccessful.")
+                            }
+                            useOneTap={false}
+                            auto_select={false}
+                            text="continue_with"
+                            shape="pill"
+                            size="large"
+                            theme="outline"
+                            width="100%"
+                        />
+                    </div>
+
+                    {message && (
+                        <p
+                            className="login-message"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            {message}
+                        </p>
                     )}
 
-                </form>
-
-                <div className="login-or-divider">
-                    <span></span>
-                    <p>OR</p>
-                    <span></span>
-                </div>
-
-                <div className="google-login-wrapper">
-                    <GoogleLogin
-                        onSuccess={() =>
-                            setMessage(
-                                "Google login is not connected to the backend yet. Please use Email OTP."
-                            )
-                        }
-                        onError={() =>
-                            setMessage("Google login was unsuccessful.")
-                        }
-                        useOneTap={false}
-                        auto_select={false}
-                        text="continue_with"
-                        shape="pill"
-                        size="large"
-                        theme="outline"
-                        width="100%"
-                    />
-                </div>
-
-                {message && (
-                    <p
-                        className="login-message"
-                        role="status"
-                        aria-live="polite"
-                    >
-                        {message}
-                    </p>
-                )}
-
-                <div className="auth-footer">
-                    By continuing, you agree to ZAYLOPE's
-                    <br />
-                    <a href="#terms">Terms of Service</a> and{" "}
-                    <Link to="/privacy-policy">Privacy Policy</Link>.
-                </div>
+                    <div className="auth-footer">
+                        By continuing, you agree to ZAYLOPE's
+                        <br />
+                        <a href="#terms">Terms of Service</a> and{" "}
+                        <Link to="/privacy-policy">Privacy Policy</Link>.
+                    </div>
 
                     <p className="auth-switch">
                         <span>Want to start earning?</span>{" "}

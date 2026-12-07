@@ -172,10 +172,10 @@
 .z-earnings-section {
     margin-bottom: 24px;
     padding: 26px;
-    border: 1px solid #e2ece7;
+    border: 1px solid #cbd5d0;
     border-radius: 18px;
     background: #ffffff;
-    box-shadow: 0 10px 28px rgba(4, 78, 55, 0.05);
+    box-shadow: 0 6px 20px rgba(4, 78, 55, 0.04);
 }
 
 .z-earnings-section h3 {
@@ -275,7 +275,24 @@
 ===================================== */
 
 .z-coin-history-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
     margin-bottom: 18px;
+}
+
+.z-table-count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #f2fbf6;
+    border: 1px solid #cce7d8;
+    color: #006644;
+    font-size: 12px;
+    font-weight: 700;
 }
 
 .z-coin-history-heading h3 {
@@ -291,14 +308,197 @@
 .z-coin-table-wrapper {
     width: 100%;
     overflow-x: auto;
-    border: 1px solid #e2ece7;
+    border: 1px solid #cbd5d0;
     border-radius: 14px;
+    background: #ffffff;
 }
 
 .z-coin-table {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
+}
+
+.z-structured-table th,
+.z-structured-table td {
+    border-right: 1px solid #edf2ef;
+}
+
+.z-structured-table th:last-child,
+.z-structured-table td:last-child {
+    border-right: none;
+}
+
+.z-structured-table tbody tr:nth-child(even) {
+    background: #fafdfb;
+}
+
+.z-method-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 8px;
+    background: #f3f7f4;
+    border: 1px solid #dce6e0;
+    color: #1e293b;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+@keyframes zFadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes zRowIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.z-my-earnings .z-earnings-cards {
+    animation: zFadeSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.z-my-earnings .z-earnings-section {
+    animation: zFadeSlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.z-my-earnings .z-earnings-section:nth-of-type(2) {
+    animation-delay: 50ms;
+}
+
+.z-my-earnings .z-earnings-section:nth-of-type(3) {
+    animation-delay: 100ms;
+}
+
+.z-my-earnings .z-earnings-section:nth-of-type(4) {
+    animation-delay: 150ms;
+}
+
+.z-earnings-card {
+    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.z-earnings-card:hover {
+    transform: translateY(-2px);
+}
+
+.z-structured-table tbody tr {
+    animation: zRowIn 220ms ease both;
+    transition: background-color 140ms ease;
+}
+
+.z-quick-chip:active:not(:disabled),
+.z-withdraw-submit:active:not(:disabled),
+.z-page-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .z-my-earnings .z-earnings-cards,
+    .z-my-earnings .z-earnings-section,
+    .z-structured-table tbody tr {
+        animation: none !important;
+    }
+
+    .z-earnings-card,
+    .z-quick-chip,
+    .z-withdraw-submit,
+    .z-page-btn {
+        transition: none !important;
+    }
+}
+
+.z-table-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #edf2ef;
+}
+
+.z-pagination-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: #52665c;
+}
+
+.z-pagination-info strong {
+    color: #0f172a;
+}
+
+.z-page-size-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: #52665c;
+}
+
+.z-page-size-label select {
+    min-height: 32px !important;
+    padding: 4px 8px !important;
+    border: 1px solid #cbd5d0 !important;
+    border-radius: 8px !important;
+    background: #fff !important;
+    color: #0f172a;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.z-pagination-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.z-page-btn {
+    min-height: 32px !important;
+    min-width: 34px;
+    padding: 4px 10px !important;
+    border: 1px solid #cbd5d0 !important;
+    border-radius: 8px !important;
+    background: #fff !important;
+    color: #1e293b !important;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 150ms ease, border-color 150ms ease;
+}
+
+.z-page-btn:hover:not(:disabled) {
+    background: #f2fbf6 !important;
+    border-color: #007c59 !important;
+}
+
+.z-page-btn.active {
+    background: #007c59 !important;
+    border-color: #007c59 !important;
+    color: #fff !important;
+}
+
+.z-page-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .z-coin-table th {
@@ -372,11 +572,59 @@
    WITHDRAWAL FORM & STATUS BADGES
 ===================================== */
 
+.z-withdraw-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.z-withdraw-header h3 {
+    margin-bottom: 6px;
+}
+
+.z-withdraw-sub {
+    margin: 0;
+    color: #52665c;
+    font-size: 14px;
+}
+
+.z-withdraw-sub strong {
+    color: #044e37;
+    font-size: 15px;
+}
+
+.z-quick-amounts {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.z-quick-chip {
+    min-height: 32px !important;
+    padding: 5px 12px !important;
+    border-radius: 999px !important;
+    border: 1px solid #bfe4cf !important;
+    background: #f2fbf6 !important;
+    color: #006644 !important;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 150ms ease, border-color 150ms ease;
+}
+
+.z-quick-chip:hover:not(:disabled) {
+    background: #dcf4e7 !important;
+    border-color: #007c59 !important;
+}
+
 .z-withdrawal-form {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-    gap: 16px;
-    margin-top: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) auto;
+    gap: 14px;
+    margin-top: 8px;
     align-items: end;
 }
 
@@ -388,7 +636,7 @@
 }
 
 .z-withdrawal-form label {
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     color: #1e293b;
 }
@@ -398,12 +646,12 @@
     width: 100%;
     height: 46px;
     padding: 0 14px;
-    border: 1.5px solid #e2e8f0;
+    border: 1px solid #bfd0c7;
     border-radius: 10px;
     background: #f8fafc;
     color: #0f172a;
     font-family: inherit;
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 500;
     outline: none;
     transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
@@ -412,8 +660,14 @@
 .z-withdrawal-form input:focus,
 .z-withdrawal-form select:focus {
     background: #ffffff;
-    border-color: #008a5c;
-    box-shadow: 0 0 0 3px rgba(0, 138, 92, 0.12);
+    border-color: #007c59;
+    box-shadow: 0 0 0 3px rgba(0, 124, 89, 0.14);
+}
+
+.z-withdrawal-form input:disabled,
+.z-withdrawal-form select:disabled {
+    background: #f3f6f4;
+    cursor: not-allowed;
 }
 
 .z-withdrawal-form .z-earnings-error,
@@ -421,9 +675,40 @@
     grid-column: 1 / -1;
 }
 
-.z-withdrawal-form button[type="submit"] {
+.z-withdraw-submit {
     height: 46px;
+    padding: 0 22px !important;
+    border: 1px solid #007c59 !important;
+    border-radius: 10px !important;
+    background: #007c59 !important;
+    color: #ffffff !important;
+    font-weight: 700;
+    font-size: 14px;
     white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 124, 89, 0.2);
+    transition: background 150ms ease, transform 150ms ease;
+}
+
+.z-withdraw-submit:hover:not(:disabled) {
+    background: #006644 !important;
+    transform: translateY(-1px);
+}
+
+.z-withdraw-submit:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+@media (max-width: 720px) {
+    .z-withdrawal-form {
+        grid-template-columns: 1fr;
+    }
+
+    .z-withdraw-submit {
+        width: 100%;
+    }
 }
 
 .z-withdrawal-success,
@@ -667,128 +952,5 @@
 
     .z-earnings-overview {
         grid-template-columns: 1fr;
-    }
-}
-
-/* =====================================
-   WITHDRAWAL FORM
-===================================== */
-
-.z-withdrawal-form {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    margin-top: 20px;
-    max-width: 550px;
-}
-
-.z-withdrawal-form > div {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.z-withdrawal-form label {
-    font-size: 14px;
-    font-weight: 600;
-    color: #34443f;
-}
-
-.z-withdrawal-form input,
-.z-withdrawal-form select {
-    width: 100%;
-    padding: 12px 14px;
-    border: 1px solid #d8e2dd;
-    border-radius: 8px;
-    outline: none;
-    background: #ffffff;
-    color: #263b33;
-    font-size: 14px;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.z-withdrawal-form input:focus,
-.z-withdrawal-form select:focus {
-    border-color: #548d7c;
-    box-shadow: 0 0 0 3px rgba(84, 141, 124, 0.12);
-}
-
-.z-withdrawal-form input:disabled,
-.z-withdrawal-form select:disabled {
-    background: #f3f6f4;
-    cursor: not-allowed;
-}
-
-.z-withdrawal-form button {
-    width: fit-content;
-    min-width: 180px;
-    margin-top: 4px;
-}
-
-/* =====================================
-   WITHDRAWAL HISTORY
-===================================== */
-
-.z-withdrawal-pending,
-.z-withdrawal-success,
-.z-withdrawal-failed {
-    display: inline-block;
-    padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.z-withdrawal-pending {
-    color: #a66a00;
-    background: #fff4d6;
-}
-
-.z-withdrawal-success {
-    color: #16834b;
-    background: #e4f6eb;
-}
-
-.z-withdrawal-failed {
-    color: #c0392b;
-    background: #fde9e7;
-}
-
-/* =====================================
-   WITHDRAWAL RESPONSIVENESS
-===================================== */
-
-@media (max-width: 768px) {
-    .z-withdrawal-form {
-        max-width: 100%;
-    }
-
-    .z-withdrawal-form button {
-        width: 100%;
-    }
-
-    .z-coin-table-wrapper {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    .z-coin-table {
-        min-width: 650px;
-    }
-}
-
-@media (max-width: 480px) {
-    .z-withdrawal-form input,
-    .z-withdrawal-form select {
-        padding: 11px 12px;
-        font-size: 13px;
-    }
-
-    .z-withdrawal-pending,
-    .z-withdrawal-success,
-    .z-withdrawal-failed {
-        padding: 5px 9px;
-        font-size: 11px;
     }
 }

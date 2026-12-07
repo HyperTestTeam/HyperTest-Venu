@@ -3,7 +3,6 @@ import "./App.css";
 
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import { GoogleOAuthProvider } from "@react-oauth/google";
 import ScrollToTop from "./Components/ScrollToTop";
 
 // Pages
@@ -244,7 +243,5 @@ export default function App() {
         </BrowserRouter>
     );
 
-    return GOOGLE_CLIENT_ID
-        ? <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{routes}</GoogleOAuthProvider>
-        : routes;
+    return routes;
 }

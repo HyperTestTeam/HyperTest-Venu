@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Clock, Lightbulb } from 'lucide-react';
+import { Lightbulb } from 'lucide-react';
 import AffiliateDialog from '../../components/AffiliateDialog';
 import './TutorialGuideDialog.css';
 
@@ -111,11 +111,6 @@ export default function TutorialGuideDialog({ tutorial, onClose }) {
           </div>
 
           <footer className="tutorial-guide-footer">
-            {!tutorial.videoUrl && (
-              <span className="tutorial-guide-coming-soon">
-                <Clock size={15} aria-hidden="true" /> Video tutorial coming soon
-              </span>
-            )}
             <button type="button" className="af-primary tutorial-guide-done" onClick={onClose}>
               Got it
             </button>

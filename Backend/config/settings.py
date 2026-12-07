@@ -15,7 +15,7 @@ ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv(
         "ALLOWED_HOSTS",
-        "localhost,127.0.0.1,hypertest-venu.onrender.com"
+        "localhost,127.0.0.1,hypertest-venu.onrender.com,ecommerce-version1-8.onrender.com",
     ).split(",")
 ]
 CSRF_TRUSTED_ORIGINS = [

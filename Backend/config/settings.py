@@ -12,10 +12,11 @@ BANK_ENCRYPTION_KEY = os.getenv("BANK_ENCRYPTION_KEY")
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 
 ALLOWED_HOSTS = [
-    "localhost",
-    "127.0.0.1",
-    "hypertest-venu.onrender.com",
-    "ecommerce-version1-8.onrender.com",
+    host.strip()
+    for host in os.getenv(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,hypertest-venu.onrender.com"
+    ).split(",")
 ]
 CSRF_TRUSTED_ORIGINS = [
     "https://hyper-test-venu.vercel.app",
@@ -143,11 +144,7 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL',EMAIL_HOST_USER)
 
 
 # CORS Configuration
-CORS_ALLOWED_ORIGINS = [
-    "https://hyper-test-venu.vercel.app",
-    "https://hypertest-venu.onrender.com",
-    "https://ecommerce-version1-8.onrender.com",
-]
+CORS_ALLOW_ALL_ORIGINS = True
 
 
 # Django REST Framework Configuration

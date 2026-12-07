@@ -71,9 +71,19 @@ export default function AffiliateDashboardPage() {
     loadCatalog({ demoMode, mockMode: mockCatalogEnabled })
       .then(data => {
         if (active) {
-          setCatalog(data);
-          setLoading(false);
-          setCatalogUnavailable(!catalogMode && data.length === 0);
+          setCatalog(formattedProducts);
+          setCatalogUnavailable(formattedProducts.length === 0);
+        }
+
+      } catch (error) {
+        console.error('Product API Error:', error);
+
+        if (active) {
+          setLoadError(
+            'Unable to load products. Please try again later..'
+          );
+
+          setCatalogUnavailable(true);
         }
       })
       .catch(() => {

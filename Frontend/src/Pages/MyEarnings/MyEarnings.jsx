@@ -37,6 +37,191 @@ function writeWalletCache(email, patch) {
 }
 
 const PAGE_SIZE_OPTIONS = [5, 10, 20];
+const DATE_PRESETS = [
+    { value: "all", label: "All" },
+    { value: "today", label: "Today" },
+    { value: "yesterday", label: "Yesterday" },
+    { value: "7d", label: "Last 7 days" },
+    { value: "30d", label: "Last 30 days" },
+];
+const SORT_OPTIONS = [
+    { value: "newest", label: "Newest first" },
+    { value: "oldest", label: "Oldest first" },
+    { value: "amount_desc", label: "Amount: High to Low" },
+    { value: "amount_asc", label: "Amount: Low to High" },
+];
+
+const INITIAL_HISTORY_FILTERS = {
+    preset: "all",
+    fromDate: "",
+    toDate: "",
+    sortOrder: "newest",
+};
+
+function parseLocalDateBound(dateStr, endOfDay = false) {
+    if (!dateStr) return null;
+    const [y, m, d] = dateStr.split("-").map(Number);
+    if (!y || !m || !d) return null;
+    return endOfDay
+        ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime()
+        : new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+}
+
+function getPresetBounds(preset, fromDate, toDate) {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    if (preset === "today") {
+        return { startMs: startOfToday.getTime(), endMs: endOfToday.getTime() };
+    }
+    if (preset === "yesterday") {
+        const start = new Date(startOfToday);
+        start.setDate(start.getDate() - 1);
+        const end = new Date(endOfToday);
+        end.setDate(end.getDate() - 1);
+        return { startMs: start.getTime(), endMs: end.getTime() };
+    }
+    if (preset === "7d") {
+        const start = new Date(startOfToday);
+        start.setDate(start.getDate() - 6);
+        return { startMs: start.getTime(), endMs: endOfToday.getTime() };
+    }
+    if (preset === "30d") {
+        const start = new Date(startOfToday);
+        start.setDate(start.getDate() - 29);
+        return { startMs: start.getTime(), endMs: endOfToday.getTime() };
+    }
+    if (preset === "custom" || fromDate || toDate) {
+        return {
+            startMs: parseLocalDateBound(fromDate, false),
+            endMs: parseLocalDateBound(toDate, true),
+        };
+    }
+    return { startMs: null, endMs: null };
+}
+
+function filterAndSortRecords(items, filters) {
+    const { preset, fromDate, toDate, sortOrder } = filters;
+    const { startMs, endMs } = getPresetBounds(preset, fromDate, toDate);
+
+    const filtered = items.filter((item) => {
+        if (startMs === null && endMs === null) return true;
+        const ts = new Date(item.created_at).getTime();
+        if (!Number.isFinite(ts)) return false;
+        if (startMs !== null && ts < startMs) return false;
+        if (endMs !== null && ts > endMs) return false;
+        return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+        if (sortOrder === "oldest") {
+            return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        }
+        if (sortOrder === "amount_desc") {
+            return Number(b.amount || 0) - Number(a.amount || 0);
+        }
+        if (sortOrder === "amount_asc") {
+            return Number(a.amount || 0) - Number(b.amount || 0);
+        }
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+}
+
+function HistoryFilterBar({ filters, onChange, onReset, label }) {
+    const hasActive =
+        filters.preset !== "all" ||
+        Boolean(filters.fromDate) ||
+        Boolean(filters.toDate) ||
+        filters.sortOrder !== "newest";
+
+    return (
+        <div className="z-history-filters" role="region" aria-label={label}>
+            <div className="z-preset-pills" role="group" aria-label={`${label} quick date presets`}>
+                {DATE_PRESETS.map((p) => (
+                    <button
+                        key={p.value}
+                        type="button"
+                        className={`z-preset-pill${filters.preset === p.value ? " active" : ""}`}
+                        onClick={() =>
+                            onChange({
+                                ...filters,
+                                preset: p.value,
+                                fromDate: "",
+                                toDate: "",
+                            })
+                        }
+                    >
+                        {p.label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="z-date-sort-controls">
+                <label className="z-date-field">
+                    <span>From</span>
+                    <input
+                        type="date"
+                        value={filters.fromDate}
+                        max={filters.toDate || undefined}
+                        onChange={(e) =>
+                            onChange({
+                                ...filters,
+                                preset: e.target.value || filters.toDate ? "custom" : "all",
+                                fromDate: e.target.value,
+                            })
+                        }
+                        aria-label={`${label} from date`}
+                    />
+                </label>
+
+                <label className="z-date-field">
+                    <span>To</span>
+                    <input
+                        type="date"
+                        value={filters.toDate}
+                        min={filters.fromDate || undefined}
+                        onChange={(e) =>
+                            onChange({
+                                ...filters,
+                                preset: filters.fromDate || e.target.value ? "custom" : "all",
+                                toDate: e.target.value,
+                            })
+                        }
+                        aria-label={`${label} to date`}
+                    />
+                </label>
+
+                <label className="z-sort-field">
+                    <span>Sort</span>
+                    <select
+                        value={filters.sortOrder}
+                        onChange={(e) =>
+                            onChange({ ...filters, sortOrder: e.target.value })
+                        }
+                        aria-label={`${label} sort order`}
+                    >
+                        {SORT_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+
+                {hasActive && (
+                    <button
+                        type="button"
+                        className="z-filter-reset-btn"
+                        onClick={onReset}
+                    >
+                        Reset
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+}
 
 function TablePagination({
     totalItems,
@@ -143,8 +328,10 @@ function MyEarnings({ demoMode = false }) {
     const [withdrawalError, setWithdrawalError] = useState("");
     const [coinPage, setCoinPage] = useState(1);
     const [coinPageSize, setCoinPageSize] = useState(5);
+    const [coinFilters, setCoinFilters] = useState(INITIAL_HISTORY_FILTERS);
     const [withdrawalPage, setWithdrawalPage] = useState(1);
     const [withdrawalPageSize, setWithdrawalPageSize] = useState(5);
+    const [withdrawalFilters, setWithdrawalFilters] = useState(INITIAL_HISTORY_FILTERS);
 
     useEffect(() => {
         if (demoMode || !token) return undefined;
@@ -664,78 +851,109 @@ function MyEarnings({ demoMode = false }) {
                         No Coupon Coin transactions found.
                     </div>
                 ) : (() => {
-                    const totalCoins = wallet.transactions.length;
+                    const filteredCoins = filterAndSortRecords(wallet.transactions, coinFilters);
+                    const totalCoins = filteredCoins.length;
                     const safeCoinPage = Math.min(coinPage, Math.max(1, Math.ceil(totalCoins / coinPageSize)));
-                    const coinSlice = wallet.transactions.slice(
+                    const coinSlice = filteredCoins.slice(
                         (safeCoinPage - 1) * coinPageSize,
                         safeCoinPage * coinPageSize
                     );
                     return (
                         <>
-                            <div className="z-coin-table-wrapper">
-                                <table className="z-coin-table z-structured-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Transaction</th>
-                                            <th>Date</th>
-                                            <th>Coins</th>
-                                            <th>Balance After</th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-                                        {coinSlice.map((item) => {
-                                            const isCredit = item.type === "CREDIT";
-                                            return (
-                                                <tr key={item.id}>
-                                                    <td>
-                                                        <div className="z-coin-transaction">
-                                                            <strong>
-                                                                {isCredit
-                                                                    ? "Coin Credit"
-                                                                    : "Coin Deduction"}
-                                                            </strong>
-
-                                                            <span>
-                                                                {item.description}
-                                                            </span>
-                                                        </div>
-                                                    </td>
-
-                                                    <td>
-                                                        {formatDate(item.created_at)}
-                                                    </td>
-
-                                                    <td>
-                                                        <span
-                                                            className={
-                                                                isCredit
-                                                                    ? "z-coin-credit"
-                                                                    : "z-coin-debit"
-                                                            }
-                                                        >
-                                                            {isCredit ? "+" : "-"}
-                                                            {formatAmount(item.amount)}
-                                                        </span>
-                                                    </td>
-
-                                                    <td>
-                                                        <strong>{formatAmount(item.balance_after)}</strong>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <TablePagination
-                                totalItems={totalCoins}
-                                page={safeCoinPage}
-                                pageSize={coinPageSize}
-                                onPageChange={setCoinPage}
-                                onPageSizeChange={setCoinPageSize}
-                                label="Coupon Coin History pagination"
+                            <HistoryFilterBar
+                                filters={coinFilters}
+                                onChange={(next) => {
+                                    setCoinFilters(next);
+                                    setCoinPage(1);
+                                }}
+                                onReset={() => {
+                                    setCoinFilters(INITIAL_HISTORY_FILTERS);
+                                    setCoinPage(1);
+                                }}
+                                label="Coupon Coin History filters"
                             />
+                            {totalCoins === 0 ? (
+                                <div className="z-earnings-message z-filter-empty">
+                                    <span>No Coupon Coin transactions match the selected date range.</span>
+                                    <button
+                                        type="button"
+                                        className="z-filter-reset-btn"
+                                        onClick={() => {
+                                            setCoinFilters(INITIAL_HISTORY_FILTERS);
+                                            setCoinPage(1);
+                                        }}
+                                    >
+                                        Reset filters
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="z-coin-table-wrapper">
+                                        <table className="z-coin-table z-structured-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Transaction</th>
+                                                    <th>Date</th>
+                                                    <th>Coins</th>
+                                                    <th>Balance After</th>
+                                                </tr>
+                                            </thead>
+
+                                            <tbody>
+                                                {coinSlice.map((item) => {
+                                                    const isCredit = item.type === "CREDIT";
+                                                    return (
+                                                        <tr key={item.id}>
+                                                            <td>
+                                                                <div className="z-coin-transaction">
+                                                                    <strong>
+                                                                        {isCredit
+                                                                            ? "Coin Credit"
+                                                                            : "Coin Deduction"}
+                                                                    </strong>
+
+                                                                    <span>
+                                                                        {item.description}
+                                                                    </span>
+                                                                </div>
+                                                            </td>
+
+                                                            <td>
+                                                                {formatDate(item.created_at)}
+                                                            </td>
+
+                                                            <td>
+                                                                <span
+                                                                    className={
+                                                                        isCredit
+                                                                            ? "z-coin-credit"
+                                                                            : "z-coin-debit"
+                                                                    }
+                                                                >
+                                                                    {isCredit ? "+" : "-"}
+                                                                    {formatAmount(item.amount)}
+                                                                </span>
+                                                            </td>
+
+                                                            <td>
+                                                                <strong>{formatAmount(item.balance_after)}</strong>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <TablePagination
+                                        totalItems={totalCoins}
+                                        page={safeCoinPage}
+                                        pageSize={coinPageSize}
+                                        onPageChange={setCoinPage}
+                                        onPageSizeChange={setCoinPageSize}
+                                        label="Coupon Coin History pagination"
+                                    />
+                                </>
+                            )}
                         </>
                     );
                 })()}
@@ -764,72 +982,103 @@ function MyEarnings({ demoMode = false }) {
                         No withdrawal requests found.
                     </div>
                 ) : (() => {
-                    const totalWithdrawals = withdrawals.length;
+                    const filteredWithdrawals = filterAndSortRecords(withdrawals, withdrawalFilters);
+                    const totalWithdrawals = filteredWithdrawals.length;
                     const safeWithdrawalPage = Math.min(
                         withdrawalPage,
                         Math.max(1, Math.ceil(totalWithdrawals / withdrawalPageSize))
                     );
-                    const withdrawalSlice = withdrawals.slice(
+                    const withdrawalSlice = filteredWithdrawals.slice(
                         (safeWithdrawalPage - 1) * withdrawalPageSize,
                         safeWithdrawalPage * withdrawalPageSize
                     );
                     return (
                         <>
-                            <div className="z-coin-table-wrapper">
-                                <table className="z-coin-table z-structured-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Request ID</th>
-                                            <th>Date</th>
-                                            <th>Method</th>
-                                            <th>Amount</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-                                        {withdrawalSlice.map((item) => (
-                                            <tr key={item.id}>
-                                                <td><strong>#{item.id}</strong></td>
-
-                                                <td>
-                                                    {formatDate(item.created_at)}
-                                                </td>
-
-                                                <td>
-                                                    <span className="z-method-pill">
-                                                        {item.payment_method === "BANK"
-                                                            ? "Bank Account"
-                                                            : "UPI"}
-                                                    </span>
-                                                </td>
-
-                                                <td>
-                                                    <strong>₹{formatAmount(item.amount)}</strong>
-                                                </td>
-
-                                                <td>
-                                                    <span
-                                                        className={getStatusClass(
-                                                            item.status
-                                                        )}
-                                                    >
-                                                        {item.status}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <TablePagination
-                                totalItems={totalWithdrawals}
-                                page={safeWithdrawalPage}
-                                pageSize={withdrawalPageSize}
-                                onPageChange={setWithdrawalPage}
-                                onPageSizeChange={setWithdrawalPageSize}
-                                label="Withdrawal History pagination"
+                            <HistoryFilterBar
+                                filters={withdrawalFilters}
+                                onChange={(next) => {
+                                    setWithdrawalFilters(next);
+                                    setWithdrawalPage(1);
+                                }}
+                                onReset={() => {
+                                    setWithdrawalFilters(INITIAL_HISTORY_FILTERS);
+                                    setWithdrawalPage(1);
+                                }}
+                                label="Withdrawal History filters"
                             />
+                            {totalWithdrawals === 0 ? (
+                                <div className="z-earnings-message z-filter-empty">
+                                    <span>No withdrawal requests match the selected date range.</span>
+                                    <button
+                                        type="button"
+                                        className="z-filter-reset-btn"
+                                        onClick={() => {
+                                            setWithdrawalFilters(INITIAL_HISTORY_FILTERS);
+                                            setWithdrawalPage(1);
+                                        }}
+                                    >
+                                        Reset filters
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="z-coin-table-wrapper">
+                                        <table className="z-coin-table z-structured-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Request ID</th>
+                                                    <th>Date</th>
+                                                    <th>Method</th>
+                                                    <th>Amount</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+
+                                            <tbody>
+                                                {withdrawalSlice.map((item) => (
+                                                    <tr key={item.id}>
+                                                        <td><strong>#{item.id}</strong></td>
+
+                                                        <td>
+                                                            {formatDate(item.created_at)}
+                                                        </td>
+
+                                                        <td>
+                                                            <span className="z-method-pill">
+                                                                {item.payment_method === "BANK"
+                                                                    ? "Bank Account"
+                                                                    : "UPI"}
+                                                            </span>
+                                                        </td>
+
+                                                        <td>
+                                                            <strong>₹{formatAmount(item.amount)}</strong>
+                                                        </td>
+
+                                                        <td>
+                                                            <span
+                                                                className={getStatusClass(
+                                                                    item.status
+                                                                )}
+                                                            >
+                                                                {item.status}
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <TablePagination
+                                        totalItems={totalWithdrawals}
+                                        page={safeWithdrawalPage}
+                                        pageSize={withdrawalPageSize}
+                                        onPageChange={setWithdrawalPage}
+                                        onPageSizeChange={setWithdrawalPageSize}
+                                        label="Withdrawal History pagination"
+                                    />
+                                </>
+                            )}
                         </>
                     );
                 })()}

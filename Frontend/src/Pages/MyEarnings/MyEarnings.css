@@ -305,6 +305,110 @@
     font-size: 13.5px;
 }
 
+.z-history-filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    border: 1px solid #d7e2dc;
+    background: #f8fbf9;
+}
+
+.z-preset-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.z-preset-pill {
+    min-height: 32px !important;
+    padding: 5px 12px !important;
+    border-radius: 999px !important;
+    border: 1px solid #cbd5d0 !important;
+    background: #ffffff !important;
+    color: #334155 !important;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.z-preset-pill:hover {
+    border-color: #007c59 !important;
+    color: #006644 !important;
+}
+
+.z-preset-pill.active {
+    background: #007c59 !important;
+    border-color: #007c59 !important;
+    color: #ffffff !important;
+}
+
+.z-date-sort-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.z-date-field,
+.z-sort-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.z-date-field input,
+.z-sort-field select {
+    min-height: 34px !important;
+    padding: 4px 10px !important;
+    border: 1px solid #cbd5d0 !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    color: #0f172a;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.z-date-field input:focus,
+.z-sort-field select:focus {
+    outline: none;
+    border-color: #007c59 !important;
+    box-shadow: 0 0 0 2px rgba(0, 124, 89, 0.14);
+}
+
+.z-filter-reset-btn {
+    min-height: 34px !important;
+    padding: 5px 12px !important;
+    border: 1px solid #cbd5d0 !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.z-filter-reset-btn:hover {
+    background: #f1f5f9 !important;
+}
+
+.z-filter-empty {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
 .z-coin-table-wrapper {
     width: 100%;
     overflow-x: auto;

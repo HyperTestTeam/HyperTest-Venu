@@ -1,1052 +1,892 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Calendar,
+  Landmark,
+  Lock,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  UserRound,
+  Users,
+} from 'lucide-react';
+import API from '../../Services/api';
+import MembershipCard from './MembershipCard';
+import AddressSection from './AddressSection';
+import ManagePasswordSection from './ManagePasswordSection';
+import BankDetails from './BankDetails';
+import {
+  AccountFormActions,
+  AccountInfoGrid,
+  AccountSectionHeader,
+  AccountVerificationBadge,
+} from './AccountPrimitives';
+import { formatProfilePhone } from './profileDisplay';
+import { buildProfilePatchPayload, getTodayIsoDate, validateProfileDraft } from './profileEditHelpers';
+import { ADDRESS_ENDPOINT, ADDRESS_TIMEOUT_MS, accountSessionStore, isAuthInvalidError } from './accountSessionStore';
+import {
+  EMPTY_ADDRESS,
+  getAccountErrorMessage,
+  hasAddressChanged,
+  hasSavedAddress,
+  mapAddress,
+  toBackendAddress,
+} from './addressHelpers';
+import { validatePasswordDraft } from './passwordHelpers';
+import { getSavedAvatar, resizeImageFile, setSavedAvatar, setSavedGender } from '../../Components/UserAvatar/avatarStorage';
+import './MyAccount.css';
 
-import { useState, useEffect } from "react";
-import API from "../../Services/api";
-import "./MyAccount.css";
+const resources = accountSessionStore.resources;
 
-export default function MyAccount() {
-    const [activeTab, setActiveTab] = useState("Profile");
+const tabs = [
+  { label: 'Profile', icon: UserRound },
+  { label: 'Address', icon: MapPin },
+  { label: 'Manage Password', icon: LockKeyhole },
+  { label: 'Bank Details', icon: Landmark },
+];
 
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
-    const [message, setMessage] = useState("");
-    const [error, setError] = useState("");
+const EMPTY_PASSWORD = { currentPassword: '', newPassword: '', confirmPassword: '' };
 
-    // PROFILE STATE
-    const [profile, setProfile] = useState({
-        membershipId: "",
-        name: sessionStorage.getItem("zaylopeUserName") || "",
-        email: sessionStorage.getItem("zaylopeEmail") || "",
-        phone: "",
-        dob: "",
-        gender: "Male",
-        whatsapp: "",
-        panName: "",
-        pan: "",
-        gst: "No"
+function mapProfile(data, fallback = {}) {
+  const apiFullName = typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : '';
+  return {
+    membershipId: 'membership_id' in data ? (data.membership_id ?? '') : (fallback.membershipId ?? ''),
+    membershipStatus: 'membership_status' in data ? (data.membership_status ?? '') : (fallback.membershipStatus ?? ''),
+    membershipType: 'membership_type' in data ? (data.membership_type ?? '') : (fallback.membershipType ?? ''),
+    name: apiFullName || (fallback.name ?? ''),
+    email: 'email' in data ? (data.email ?? '') : (fallback.email ?? ''),
+    phone: 'mobile_number' in data ? (data.mobile_number ?? '') : (fallback.phone ?? ''),
+    dob: 'date_of_birth' in data ? (data.date_of_birth ?? '') : (fallback.dob ?? ''),
+    gender: 'gender' in data ? (data.gender ?? '') : (fallback.gender ?? ''),
+    mobileVerified: typeof data.mobile_verified === 'boolean'
+      ? data.mobile_verified
+      : ('mobile_verified' in data && data.mobile_verified === null ? null : fallback.mobileVerified ?? null),
+    emailVerified: typeof data.email_verified === 'boolean'
+      ? data.email_verified
+      : ('email_verified' in data && data.email_verified === null ? null : fallback.emailVerified ?? null),
+    hasPassword: typeof data.has_password === 'boolean' ? data.has_password : fallback.hasPassword ?? null,
+  };
+}
+
+function toBackendProfile(p) {
+  return {
+    membership_id: p.membershipId,
+    membership_status: p.membershipStatus,
+    membership_type: p.membershipType,
+    full_name: p.name,
+    email: p.email,
+    mobile_number: p.phone,
+    date_of_birth: p.dob,
+    gender: p.gender,
+    mobile_verified: p.mobileVerified,
+    email_verified: p.emailVerified,
+    ...(typeof p.hasPassword === 'boolean' ? { has_password: p.hasPassword } : {}),
+  };
+}
+
+export default function MyAccount({ context = {} }) {
+  const email = sessionStorage.getItem('zaylopeEmail') || context.email || '';
+  const token = sessionStorage.getItem('zaylopeToken') || '';
+  const identity = `${token}:${email.trim().toLowerCase()}`;
+  return <AccountPortal key={identity} {...{ context, email, token, identity }} />;
+}
+
+function AccountPortal({ context, email, token, identity }) {
+  const [initialDisplay] = useState(() => accountSessionStore.peekDisplayProfile({ token, email }));
+  const initialProfileData = initialDisplay?.data;
+  const initialAuthoritative = Boolean(initialDisplay?.source === 'memory' && !initialDisplay?.needsRevalidation);
+  const [initialProfileError] = useState(() => (!initialAuthoritative ? accountSessionStore.getProfileError({ token, email }) : null));
+  const [seed] = useState(() =>
+    mapProfile(initialProfileData || {}, {
+      name: (context.email === email ? context.name : '') || sessionStorage.getItem('zaylopeUserName') || '',
+      email,
+    }),
+  );
+  const [initialCachedAddress] = useState(() => resources.peek(identity, ADDRESS_ENDPOINT));
+  const [initialAddress] = useState(() => (initialCachedAddress !== undefined ? mapAddress(initialCachedAddress) : EMPTY_ADDRESS));
+
+  const [activeTab, setActiveTab] = useState('Profile');
+  const [profile, setProfile] = useState(seed);
+  const [savedProfile, setSavedProfile] = useState(seed);
+  const [loading, setLoading] = useState(Boolean(token) && !initialAuthoritative && !initialProfileError);
+  const [loadError, setLoadError] = useState(
+    token
+      ? (initialProfileError ? getAccountErrorMessage(initialProfileError, 'account') : '')
+      : 'Sign in to load your membership details.',
+  );
+  const [retry, setRetry] = useState(0);
+  const [addressRetry, setAddressRetry] = useState(0);
+  const [address, setAddress] = useState(initialAddress);
+  const [savedAddress, setSavedAddress] = useState(initialAddress);
+  const [addressLoading, setAddressLoading] = useState(false);
+  const [addressEditing, setAddressEditing] = useState(false);
+  const [addressError, setAddressError] = useState(token ? '' : 'Sign in to load your address.');
+  const [passwordData, setPasswordData] = useState(EMPTY_PASSWORD);
+  const [editing, setEditing] = useState(false);
+  const [pendingDiscard, setPendingDiscard] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const avatarInputRef = useRef(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoLock = useRef(false);
+  const [hasCustomAvatar, setHasCustomAvatar] = useState(() => Boolean(getSavedAvatar()));
+  const saveLock = useRef(false);
+  const mounted = useRef(false);
+  const addressRequestRef = useRef(0);
+  const addressForceRef = useRef(false);
+  const addressFailedRef = useRef(false);
+  const editingRef = useRef(editing);
+  useEffect(() => { editingRef.current = editing; }, [editing]);
+  const tabRefs = useRef([]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    return accountSessionStore.subscribe(() => {
+      const latest = accountSessionStore.peekProfile({ token, email });
+      if (latest !== undefined) {
+        setSavedProfile(prev => mapProfile(latest, prev));
+        setProfile(prev => (editingRef.current ? prev : mapProfile(latest, prev)));
+        setLoadError('');
+        setLoading(false);
+        return;
+      }
+      const err = accountSessionStore.getProfileError({ token, email });
+      if (err) {
+        if (isAuthInvalidError(err) || !accountSessionStore.peekDisplayProfile({ token, email })) {
+          const fallbackReset = isAuthInvalidError(err)
+            ? mapProfile({}, {})
+            : mapProfile({}, { name: sessionStorage.getItem('zaylopeUserName') || '', email });
+          setSavedProfile(fallbackReset);
+          if (!editingRef.current) setProfile(fallbackReset);
+        }
+        setLoadError(err.message?.includes('does not match') ? err.message : getAccountErrorMessage(err, 'account'));
+        setLoading(false);
+      }
     });
+  }, [token, email]);
 
-    // ADDRESS STATE
-    const [address, setAddress] = useState({
-        house: "",
-        area: "",
-        landmark: "",
-        pinCode: "",
-        locality: "",
-        city: "",
-        state: ""
+  useEffect(() => {
+    let active = true;
+    if (!token) return undefined;
+    const force = retry > 0;
+    const existingErr = !force ? accountSessionStore.getProfileError({ token, email }) : null;
+    if (existingErr) {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setLoadError(existingErr.message?.includes('does not match') ? existingErr.message : getAccountErrorMessage(existingErr, 'account'));
+        setLoading(false);
+      });
+      return () => { active = false; };
+    }
+    accountSessionStore.loadProfile({ token, email, force })
+      .then(data => {
+        if (!active) return;
+        if (!data) {
+          setLoading(accountSessionStore.isProfilePending({ token, email }));
+          return;
+        }
+        setProfile(prev => (editingRef.current ? prev : mapProfile(data, prev)));
+        setSavedProfile(prev => mapProfile(data, prev));
+        setLoadError('');
+        setLoading(false);
+      })
+      .catch(err => {
+        if (!active) return;
+        if (isAuthInvalidError(err) || !accountSessionStore.peekDisplayProfile({ token, email })) {
+          const fallbackReset = isAuthInvalidError(err)
+            ? mapProfile({}, {})
+            : mapProfile({}, { name: sessionStorage.getItem('zaylopeUserName') || '', email });
+          setSavedProfile(fallbackReset);
+          if (!editingRef.current) setProfile(fallbackReset);
+        }
+        setLoadError(err.message?.includes('does not match') ? err.message : getAccountErrorMessage(err, 'account'));
+        setLoading(false);
+      });
+    return () => { active = false; };
+  }, [identity, token, email, retry]);
+
+  useEffect(() => {
+    if (activeTab !== 'Address' || !token) return undefined;
+    const force = addressForceRef.current;
+    addressForceRef.current = false;
+    if (!force && (resources.peek(identity, ADDRESS_ENDPOINT) !== undefined || addressFailedRef.current)) {
+      return undefined;
+    }
+    let active = true;
+    const requestId = ++addressRequestRef.current;
+    addressFailedRef.current = false;
+    accountSessionStore.loadAddress({ token, email, force })
+      .then(data => {
+        if (!active || addressRequestRef.current !== requestId) return;
+        if (!data) {
+          setAddressLoading(accountSessionStore.isAddressPending({ token, email }));
+          return;
+        }
+        const mapped = mapAddress(data);
+        addressFailedRef.current = false;
+        setAddress(mapped);
+        setSavedAddress(mapped);
+        setAddressError('');
+        setAddressLoading(false);
+      })
+      .catch(err => {
+        if (!active || addressRequestRef.current !== requestId) return;
+        addressFailedRef.current = true;
+        setAddressError(getAccountErrorMessage(err, 'address'));
+        setAddressLoading(false);
+      });
+    return () => { active = false; };
+  }, [activeTab, addressRetry, identity, email, token]);
+
+  const handleAvatarUpload = async e => {
+    const file = e.target.files?.[0];
+    if (!file || photoLock.current) return;
+    photoLock.current = true;
+    setPhotoBusy(true);
+    try {
+      const dataUrl = await resizeImageFile(file);
+      if (!mounted.current) return;
+      setSavedAvatar(dataUrl);
+      setHasCustomAvatar(true);
+      setMessage('Profile picture updated.');
+      setError('');
+    } catch (err) {
+      if (mounted.current) setError(err.message || 'Could not update profile picture.');
+    } finally {
+      photoLock.current = false;
+      if (mounted.current) {
+        setPhotoBusy(false);
+        e.target.value = '';
+      }
+    }
+  };
+
+  const handleAvatarRemove = () => {
+    setSavedAvatar('');
+    setHasCustomAvatar(false);
+    setMessage('Reverted to default profile picture.');
+    setError('');
+  };
+
+  const todayIso = getTodayIsoDate();
+  const profileValidationErrors = editing ? validateProfileDraft(profile, savedProfile, { today: todayIso }) : {};
+  const hasProfileValidationErrors = Object.keys(profileValidationErrors).length > 0;
+  const { hasChanges: hasProfileChanges } = editing
+    ? buildProfilePatchPayload(profile, savedProfile)
+    : { hasChanges: false };
+  const hasDirtyAddressChanges = addressEditing && hasAddressChanged(address, savedAddress);
+
+  useEffect(() => {
+    if ((!editing || !hasProfileChanges) && (!addressEditing || !hasDirtyAddressChanges)) return undefined;
+    if (saving) return undefined;
+    const warnBeforeUnload = event => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [editing, hasProfileChanges, addressEditing, hasDirtyAddressChanges, saving]);
+
+  const prepareAddressTabState = () => {
+    if (!token) return;
+    const cached = resources.peek(identity, ADDRESS_ENDPOINT);
+    if (cached !== undefined) {
+      const mapped = mapAddress(cached);
+      addressFailedRef.current = false;
+      setAddress(mapped);
+      setSavedAddress(mapped);
+      setAddressError('');
+      setAddressLoading(false);
+    } else if (!addressFailedRef.current) {
+      setAddressError('');
+      setAddressLoading(true);
+    }
+  };
+
+  const discardProfileChanges = (nextTabIndex = null) => {
+    setProfile(savedProfile);
+    setEditing(false);
+    setAddress(savedAddress);
+    setAddressEditing(false);
+    setPendingDiscard(null);
+    setError('');
+    setMessage('');
+    if (typeof nextTabIndex === 'number') {
+      const nextTab = tabs[nextTabIndex].label;
+      setActiveTab(nextTab);
+      if (nextTab === 'Address') {
+        prepareAddressTabState();
+      }
+    }
+  };
+
+  const cancelEdit = () => {
+    if (hasProfileChanges && !saving) {
+      setPendingDiscard({ type: 'cancel' });
+      return;
+    }
+    discardProfileChanges();
+  };
+
+  const cancelAddressEdit = () => {
+    setAddress(savedAddress);
+    setAddressEditing(false);
+    setError('');
+    setMessage('');
+  };
+
+  const retryAddressLoad = () => {
+    addressForceRef.current = true;
+    addressFailedRef.current = false;
+    setAddressLoading(Boolean(token));
+    setAddressError(token ? '' : 'Sign in to load your address.');
+    setAddressRetry(v => v + 1);
+  };
+
+  const selectTab = index => {
+    const nextTab = tabs[index].label;
+    if (activeTab === 'Profile' && editing && hasProfileChanges && !saving && nextTab !== 'Profile') {
+      setPendingDiscard({ type: 'tab', index });
+      return;
+    }
+    if (editing && nextTab !== 'Profile') {
+      setProfile(savedProfile);
+      setEditing(false);
+    }
+    if (addressEditing && nextTab !== 'Address') {
+      setAddress(savedAddress);
+      setAddressEditing(false);
+    }
+    if (activeTab === 'Manage Password' && nextTab !== 'Manage Password') {
+      setPasswordData(EMPTY_PASSWORD);
+    }
+    setPendingDiscard(null);
+    setActiveTab(nextTab);
+    setMessage('');
+    setError('');
+    if (nextTab === 'Address') {
+      prepareAddressTabState();
+    }
+  };
+
+  const tabKey = (event, index) => {
+    let next;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = tabs.length - 1;
+    if (next != null) {
+      event.preventDefault();
+      selectTab(next);
+      tabRefs.current[next]?.focus();
+    }
+  };
+
+  function getErrorMessage(err) {
+    return getAccountErrorMessage(err, 'account');
+  }
+
+  const handleChange = e => {
+    const { name, value } = e.target;
+    if (name === 'email' || (name === 'phone' && savedProfile.mobileVerified !== false)) return;
+    setPendingDiscard(null);
+    setError('');
+    setProfile(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleAddressChange = e => {
+    const { name, value } = e.target;
+    setError('');
+    setAddress(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleAddressPinChange = e => {
+    const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+    setError('');
+    setAddress(prev => ({ ...prev, pinCode: value }));
+  };
+
+  const handlePasswordChange = e => {
+    const { name, value } = e.target;
+    setError('');
+    setMessage('');
+    setPasswordData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleSave = async e => {
+    e.preventDefault();
+    if (saveLock.current) return;
+    const currentErrors = validateProfileDraft(profile, savedProfile, { today: getTodayIsoDate() });
+    if (Object.keys(currentErrors).length > 0) {
+      setError(Object.values(currentErrors)[0]);
+      return;
+    }
+    const { payload, hasChanges } = buildProfilePatchPayload(profile, savedProfile);
+    if (!hasChanges) return;
+
+    saveLock.current = true;
+    setSaving(true);
+    setPendingDiscard(null);
+    setMessage('');
+    setError('');
+
+    try {
+      const response = await API.patch('applicants/my-account/', payload);
+      if (!mounted.current) return;
+      setMessage(response.data?.message || 'Profile updated successfully.');
+
+      const serverProfile = response.data?.profile || response.data || {};
+      const next = mapProfile(serverProfile, {
+        ...savedProfile,
+        name: payload.full_name ?? savedProfile.name,
+        phone: payload.mobile_number ?? savedProfile.phone,
+        dob: payload.date_of_birth !== undefined ? (payload.date_of_birth || '') : savedProfile.dob,
+        gender: payload.gender ?? savedProfile.gender,
+      });
+      next.email = savedProfile.email;
+      next.emailVerified = savedProfile.emailVerified;
+      next.mobileVerified = savedProfile.mobileVerified;
+
+      setProfile(next);
+      setSavedProfile(next);
+      accountSessionStore.updateProfileCache({ token, email }, toBackendProfile(next));
+      setSavedGender(next.gender);
+      setEditing(false);
+    } catch (err) {
+      if (mounted.current) setError(getErrorMessage(err));
+    } finally {
+      saveLock.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  };
+
+  const handleAddressSave = async e => {
+    e.preventDefault();
+    if (saveLock.current) return;
+    saveLock.current = true;
+    setSaving(true);
+    setMessage('');
+    setError('');
+
+    try {
+      const payload = toBackendAddress(address);
+      const response = await API.put(ADDRESS_ENDPOINT, payload, { timeout: ADDRESS_TIMEOUT_MS });
+      if (!mounted.current) return;
+      const responseAddress = mapAddress(response.data);
+      const nextAddress = hasSavedAddress(responseAddress) ? responseAddress : mapAddress(payload);
+      setAddress(nextAddress);
+      setSavedAddress(nextAddress);
+      setAddressEditing(false);
+      accountSessionStore.updateAddressCache({ token, email }, toBackendAddress(nextAddress));
+      setMessage(response.data?.message || 'Address saved successfully.');
+    } catch (err) {
+      if (mounted.current) setError(getAccountErrorMessage(err, 'address'));
+    } finally {
+      saveLock.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  };
+
+  const handlePasswordSave = async e => {
+    e.preventDefault();
+    if (saveLock.current) return false;
+    setMessage('');
+    setError('');
+
+    const validationErrors = validatePasswordDraft(passwordData, {
+      requireCurrent: savedProfile.hasPassword === true,
     });
-
-    // PASSWORD STATE
-    const [passwordData, setPasswordData] = useState({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: ""
-    });
-
-    // NOTIFICATION STATE
-    const [notifications, setNotifications] = useState({
-        email: true,
-        sms: false,
-        whatsapp: false
-    });
-
-    // ACCOUNT TABS
-    const tabs = [
-        "Profile",
-        "Address",
-        "Manage Password",
-        "My Notifications",
-        "My Earnings",
-        "My Activity"
-    ];
-
-    // INDIAN STATES AND UNION TERRITORIES
-    const states = [
-        "Andhra Pradesh",
-        "Arunachal Pradesh",
-        "Assam",
-        "Bihar",
-        "Chhattisgarh",
-        "Goa",
-        "Gujarat",
-        "Haryana",
-        "Himachal Pradesh",
-        "Jharkhand",
-        "Karnataka",
-        "Kerala",
-        "Madhya Pradesh",
-        "Maharashtra",
-        "Manipur",
-        "Meghalaya",
-        "Mizoram",
-        "Nagaland",
-        "Odisha",
-        "Punjab",
-        "Rajasthan",
-        "Sikkim",
-        "Tamil Nadu",
-        "Telangana",
-        "Tripura",
-        "Uttar Pradesh",
-        "Uttarakhand",
-        "West Bengal",
-        "Andaman and Nicobar Islands",
-        "Chandigarh",
-        "Dadra and Nagar Haveli and Daman and Diu",
-        "Delhi",
-        "Jammu and Kashmir",
-        "Ladakh",
-        "Lakshadweep",
-        "Puducherry"
-    ];
-
-    // API ERROR HANDLER
-    const getErrorMessage = (err) => {
-        if (err.response?.status === 401) {
-            return "Your session has expired. Please log in again.";
-        }
-
-        const data = err.response?.data;
-
-        if (typeof data?.error === "string") {
-            return data.error;
-        }
-
-        if (typeof data?.detail === "string") {
-            return data.detail;
-        }
-
-        if (Array.isArray(data?.error)) {
-            return data.error.join(", ");
-        }
-
-        if (data && typeof data === "object") {
-            const firstError = Object.values(data).flat()[0];
-
-            if (typeof firstError === "string") {
-                return firstError;
-            }
-        }
-
-        return "Something went wrong. Please try again.";
-    };
-
-    // LOAD ACCOUNT INFORMATION
-    useEffect(() => {
-        let isMounted = true;
-
-        const loadAccountData = async () => {
-            setLoading(true);
-            setError("");
-
-            try {
-                const results = await Promise.allSettled([
-                    API.get("applicants/my-account/"),
-                    API.get("applicants/address/"),
-                    API.get("applicants/notifications/")
-                ]);
-
-                if (!isMounted) return;
-
-                // PROFILE DATA
-                if (results[0].status === "fulfilled") {
-                    const data = results[0].value.data;
-
-                    // TEMPORARY DEBUG LOG
-                    console.log(
-                        "MY ACCOUNT API RESPONSE:",
-                        JSON.stringify(data, null, 2)
-                    );
-
-                    console.log(
-                        "MEMBERSHIP ID RECEIVED:",
-                        data.membership_id
-                    );
-
-                    setProfile({
-                        membershipId: data.membership_id || "",
-                        name: data.full_name || "",
-                        email: data.email || "",
-                        phone: data.mobile_number || "",
-                        dob: data.date_of_birth || "",
-                        gender: data.gender || "Male",
-                        whatsapp: data.whatsapp_link || "",
-                        panName: data.pan_name || "",
-                        pan: data.pan_number || "",
-                        gst: data.gst_applicable ? "Yes" : "No"
-                    });
-                } else {
-                    console.error(
-                        "MY ACCOUNT API ERROR:",
-                        results[0].reason
-                    );
-
-                    setError(getErrorMessage(results[0].reason));
-                }
-
-                // ADDRESS DATA
-                if (results[1].status === "fulfilled") {
-                    const data = results[1].value.data;
-
-                    setAddress({
-                        house: data.house || "",
-                        area: data.area || "",
-                        landmark: data.landmark || "",
-                        pinCode: data.pin_code || "",
-                        locality: data.locality || "",
-                        city: data.city || "",
-                        state: data.state || ""
-                    });
-                }
-
-                // NOTIFICATION DATA
-                if (results[2].status === "fulfilled") {
-                    const data = results[2].value.data;
-
-                    setNotifications({
-                        email: data.email_notifications ?? true,
-                        sms: data.sms_notifications ?? false,
-                        whatsapp: data.whatsapp_notifications ?? false
-                    });
-                }
-
-            } catch (err) {
-                if (isMounted) {
-                    console.error("ACCOUNT LOADING ERROR:", err);
-                    setError(getErrorMessage(err));
-                }
-            } finally {
-                if (isMounted) {
-                    setLoading(false);
-                }
-            }
-        };
-
-        loadAccountData();
-
-        return () => {
-            isMounted = false;
-        };
-    }, []);
-
-    // COPY MEMBERSHIP ID
-    const handleCopyMembershipId = async () => {
-        if (!profile.membershipId) return;
-
-        try {
-            await navigator.clipboard.writeText(
-                profile.membershipId
-            );
-
-            setMessage("Membership ID copied successfully!");
-            setError("");
-
-        } catch (err) {
-            setError(
-                "Unable to copy Membership ID. Please copy it manually."
-            );
-        }
-    };
-
-    // PROFILE INPUT HANDLER
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-
-        setProfile((prev) => ({
-            ...prev,
-            [name]: value
-        }));
-    };
-
-    // PAN INPUT HANDLER
-    const handlePanChange = (e) => {
-        const value = e.target.value
-            .toUpperCase()
-            .replace(/[^A-Z0-9]/g, "")
-            .slice(0, 10);
-
-        setProfile((prev) => ({
-            ...prev,
-            pan: value
-        }));
-    };
-
-    // ADDRESS INPUT HANDLER
-    const handleAddressChange = (e) => {
-        const { name, value } = e.target;
-
-        setAddress((prev) => ({
-            ...prev,
-            [name]: value
-        }));
-    };
-
-    // PASSWORD INPUT HANDLER
-    const handlePasswordChange = (e) => {
-        const { name, value } = e.target;
-
-        setPasswordData((prev) => ({
-            ...prev,
-            [name]: value
-        }));
-    };
-
-    // NOTIFICATION TOGGLE HANDLER
-    const handleNotificationChange = (e) => {
-        const { name, checked } = e.target;
-
-        setNotifications((prev) => ({
-            ...prev,
-            [name]: checked
-        }));
-    };
-
-    // SAVE PROFILE
-    const handleSave = async (e) => {
-        e.preventDefault();
-
-        setSaving(true);
-        setMessage("");
-        setError("");
-
-        const panPattern = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
-
-        if (profile.pan && !panPattern.test(profile.pan)) {
-            setError(
-                "Enter a valid 10-character PAN number (ABCDE1234F)."
-            );
-            setSaving(false);
-            return;
-        }
-
-        try {
-            const payload = {
-                full_name: profile.name.trim(),
-                mobile_number: profile.phone.trim(),
-                date_of_birth: profile.dob || null,
-                gender: profile.gender,
-                whatsapp_link: profile.whatsapp.trim(),
-                pan_name: profile.panName.trim(),
-                pan_number: profile.pan.trim().toUpperCase(),
-                gst_applicable: profile.gst === "Yes"
-            };
-
-            const response = await API.patch(
-                "applicants/my-account/",
-                payload
-            );
-
-            setMessage(
-                response.data.message ||
-                "Profile updated successfully."
-            );
-
-            if (response.data.profile) {
-                const data = response.data.profile;
-
-                setProfile((prev) => ({
-                    ...prev,
-                    membershipId:
-                        data.membership_id ?? prev.membershipId,
-                    name: data.full_name || "",
-                    phone: data.mobile_number || "",
-                    dob: data.date_of_birth || "",
-                    gender: data.gender || "Male",
-                    whatsapp: data.whatsapp_link || "",
-                    panName: data.pan_name || "",
-                    pan: data.pan_number || "",
-                    gst: data.gst_applicable ? "Yes" : "No"
-                }));
-            }
-
-        } catch (err) {
-            setError(getErrorMessage(err));
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    // SAVE ADDRESS
-    const handleAddressSave = async (e) => {
-        e.preventDefault();
-
-        setSaving(true);
-        setMessage("");
-        setError("");
-
-        try {
-            const payload = {
-                house: address.house.trim(),
-                area: address.area.trim(),
-                landmark: address.landmark.trim(),
-                pin_code: address.pinCode.trim(),
-                locality: address.locality.trim(),
-                city: address.city.trim(),
-                state: address.state
-            };
-
-            const response = await API.put(
-                "applicants/address/",
-                payload
-            );
-
-            setMessage(
-                response.data.message ||
-                "Address saved successfully."
-            );
-
-        } catch (err) {
-            setError(getErrorMessage(err));
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    // SAVE PASSWORD
-    const handlePasswordSave = async (e) => {
-        e.preventDefault();
-
-        setMessage("");
-        setError("");
-
-        if (
-            passwordData.newPassword !==
-            passwordData.confirmPassword
-        ) {
-            setError(
-                "New Password and Confirm Password do not match."
-            );
-            return;
-        }
-
-        if (passwordData.newPassword.length < 8) {
-            setError(
-                "Password must contain at least 8 characters."
-            );
-            return;
-        }
-
-        setSaving(true);
-
-        try {
-            const response = await API.post(
-                "applicants/change-password/",
-                {
-                    current_password: passwordData.currentPassword,
-                    new_password: passwordData.newPassword
-                }
-            );
-
-            setMessage(
-                response.data.message ||
-                "Password updated successfully."
-            );
-
-            setPasswordData({
-                currentPassword: "",
-                newPassword: "",
-                confirmPassword: ""
-            });
-
-        } catch (err) {
-            setError(getErrorMessage(err));
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    // SAVE NOTIFICATIONS
-    const handleNotificationSave = async () => {
-        setSaving(true);
-        setMessage("");
-        setError("");
-
-        try {
-            const payload = {
-                email_notifications: notifications.email,
-                sms_notifications: notifications.sms,
-                whatsapp_notifications: notifications.whatsapp
-            };
-
-            const response = await API.patch(
-                "applicants/notifications/",
-                payload
-            );
-
-            setMessage(
-                response.data.message ||
-                "Notification preferences updated successfully."
-            );
-
-        } catch (err) {
-            setError(getErrorMessage(err));
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    // FORGOT PASSWORD
-    const handleForgotPassword = () => {
-        setMessage("");
-        setError(
-            "For password recovery, use the OTP login option with your registered email."
-        );
-    };
-
-    return (
-        <div className="my-account-page">
-
-            {/* ACCOUNT TABS */}
-            <div className="account-tabs">
-                {tabs.map((tab) => (
-                    <button
-                        key={tab}
-                        type="button"
-                        className={
-                            activeTab === tab ? "active" : ""
-                        }
-                        onClick={() => {
-                            setActiveTab(tab);
-                            setMessage("");
-                            setError("");
-                        }}
-                    >
-                        {tab}
-                    </button>
-                ))}
-            </div>
-
-            {/* LOADING */}
-            {loading && (
-                <div className="account-loading">
-                    Loading account details...
-                </div>
+    if (Object.keys(validationErrors).length > 0) {
+      setError(Object.values(validationErrors)[0]);
+      return false;
+    }
+
+    saveLock.current = true;
+    setSaving(true);
+    try {
+      const response = await API.post('applicants/change-password/', {
+        current_password: passwordData.currentPassword,
+        new_password: passwordData.newPassword,
+      });
+      if (!mounted.current) return false;
+      setMessage(response.data?.message || 'Password updated successfully.');
+      setPasswordData(EMPTY_PASSWORD);
+      return true;
+    } catch (err) {
+      if (mounted.current) setError(getErrorMessage(err));
+      return false;
+    } finally {
+      saveLock.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  };
+
+  const handleForgotPassword = () => {
+    setMessage('');
+    setError('For password recovery, use the OTP login option with your registered email.');
+  };
+
+  const profileInfoItems = [
+    {
+      key: 'name',
+      label: 'Full Name',
+      value: savedProfile.name,
+      icon: UserRound,
+    },
+    {
+      key: 'email',
+      label: 'Registered Email',
+      value: savedProfile.email,
+      icon: Mail,
+      trailing: (
+        <>
+          <Lock size={15} aria-hidden="true" className="account-readonly-lock" />
+          <AccountVerificationBadge verified={savedProfile.emailVerified} />
+        </>
+      ),
+    },
+    {
+      key: 'phone',
+      label: 'Phone Number',
+      value: formatProfilePhone(savedProfile.phone),
+      icon: Phone,
+      trailing: savedProfile.mobileVerified === true ? <AccountVerificationBadge verified /> : null,
+    },
+    {
+      key: 'dob',
+      label: 'Date of Birth',
+      value: savedProfile.dob,
+      icon: Calendar,
+    },
+    {
+      key: 'gender',
+      label: 'Gender',
+      value: savedProfile.gender,
+      icon: Users,
+    },
+  ];
+
+  return (
+    <div className="my-account-page">
+      <h1 className="account-sr">My Account</h1>
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleAvatarUpload}
+        hidden
+        aria-label="Choose profile picture from gallery"
+      />
+      <MembershipCard
+        onChangePhoto={() => avatarInputRef.current?.click()}
+        photoBusy={photoBusy}
+        hasCustomAvatar={hasCustomAvatar}
+        onRemovePhoto={handleAvatarRemove}
+        profile={savedProfile}
+        loading={loading}
+        loadError={loadError}
+        onRetry={() => {
+          setLoading(Boolean(token));
+          setLoadError(token ? '' : 'Sign in to load your membership details.');
+          setRetry(v => v + 1);
+        }}
+      />
+
+      <div className="account-tabs" role="tablist" aria-label="Account settings">
+        {tabs.map(({ label, icon: Icon }, index) => (
+          <button
+            key={label}
+            ref={el => { tabRefs.current[index] = el; }}
+            id={`account-tab-${index}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === label}
+            aria-controls="account-panel"
+            tabIndex={activeTab === label ? 0 : -1}
+            className={activeTab === label ? 'active' : ''}
+            onClick={() => selectTab(index)}
+            onKeyDown={e => tabKey(e, index)}
+          >
+            <Icon size={18} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+
+      {message && <div className="account-success-message" role="status">{message}</div>}
+      {error && <div className="account-error-message" role="alert">{error}</div>}
+
+      <section
+        id="account-panel"
+        className="account-panel"
+        role="tabpanel"
+        aria-labelledby={`account-tab-${tabs.findIndex(t => t.label === activeTab)}`}
+        tabIndex={0}
+      >
+        {activeTab === 'Profile' && (
+          <>
+            {!editing ? (
+              <AccountSectionHeader
+                mode="readonly"
+                title="Personal Information"
+                subtitle="Keep your details up to date."
+                editLabel="Edit Profile"
+                editDisabled={loading || Boolean(loadError) || !token}
+                onEdit={() => {
+                  setProfile(savedProfile);
+                  setPendingDiscard(null);
+                  setMessage('');
+                  setError('');
+                  setEditing(true);
+                }}
+              />
+            ) : (
+              <AccountSectionHeader
+                mode="edit"
+                icon={Pencil}
+                title="Edit Personal Information"
+                subtitle="Manage your personal and contact details."
+              />
             )}
 
-            {/* SUCCESS MESSAGE */}
-            {!loading && message && (
-                <div
-                    className="account-success-message"
-                    role="status"
-                >
-                    {message}
-                </div>
-            )}
-
-            {/* ERROR MESSAGE */}
-            {!loading && error && (
-                <div
-                    className="account-error-message"
-                    role="alert"
-                >
-                    {error}
-                </div>
-            )}
-
-            {!loading && (
-                <>
-                    {/* PROFILE TAB */}
-                    {activeTab === "Profile" && (
-                        <form
-                            className="account-profile-form"
-                            onSubmit={handleSave}
-                        >
-                            <div
-                                className="account-avatar"
-                                aria-label="Profile avatar"
-                            >
-                                👤
-                            </div>
-
-                            {/* MEMBERSHIP ID */}
-                            <div className="account-membership-id">
-                                <span className="membership-label">
-                                    Membership ID
-                                </span>
-
-                                <div className="membership-value">
-                                    <strong>
-                                        {profile.membershipId ||
-                                            "Not activated"}
-                                    </strong>
-
-                                    {profile.membershipId && (
-                                        <button
-                                            type="button"
-                                            className="membership-copy-btn"
-                                            onClick={handleCopyMembershipId}
-                                        >
-                                            Copy
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="account-fields">
-
-                                <label htmlFor="profile-name">
-                                    Name
-                                </label>
-                                <input
-                                    id="profile-name"
-                                    type="text"
-                                    name="name"
-                                    autoComplete="name"
-                                    value={profile.name}
-                                    onChange={handleChange}
-                                    required
-                                />
-
-                                <label htmlFor="profile-email">
-                                    Email
-                                </label>
-                                <input
-                                    id="profile-email"
-                                    type="email"
-                                    name="email"
-                                    autoComplete="email"
-                                    value={profile.email}
-                                    readOnly
-                                />
-
-                                <label htmlFor="profile-phone">
-                                    Phone Number
-                                </label>
-                                <input
-                                    id="profile-phone"
-                                    type="tel"
-                                    name="phone"
-                                    autoComplete="tel"
-                                    value={profile.phone}
-                                    onChange={handleChange}
-                                    placeholder="Phone Number"
-                                />
-
-                                <label htmlFor="profile-dob">
-                                    Date of Birth
-                                </label>
-                                <input
-                                    id="profile-dob"
-                                    type="date"
-                                    name="dob"
-                                    autoComplete="bday"
-                                    value={profile.dob}
-                                    onChange={handleChange}
-                                />
-
-                                <label>Gender</label>
-
-                                <div className="account-gender">
-                                    {["Male", "Female"].map((gender) => (
-                                        <label
-                                            key={gender}
-                                            htmlFor={`gender-${gender.toLowerCase()}`}
-                                        >
-                                            <input
-                                                id={`gender-${gender.toLowerCase()}`}
-                                                type="radio"
-                                                name="gender"
-                                                value={gender}
-                                                checked={
-                                                    profile.gender === gender
-                                                }
-                                                onChange={handleChange}
-                                            />
-                                            {gender}
-                                        </label>
-                                    ))}
-                                </div>
-
-                                <label htmlFor="profile-whatsapp">
-                                    WhatsApp Link
-                                </label>
-                                <input
-                                    id="profile-whatsapp"
-                                    type="url"
-                                    name="whatsapp"
-                                    autoComplete="url"
-                                    value={profile.whatsapp}
-                                    onChange={handleChange}
-                                    placeholder="https://wa.me/91XXXXXXXXXX"
-                                />
-
-                                <p className="account-note">
-                                    *Note: PAN should belong to the same user
-                                    as the bank account details provided by you.
-                                    PAN once added cannot be edited.
-                                </p>
-
-                                <label htmlFor="profile-pan-name">
-                                    Name as per PAN *
-                                </label>
-                                <input
-                                    id="profile-pan-name"
-                                    type="text"
-                                    name="panName"
-                                    autoComplete="off"
-                                    value={profile.panName}
-                                    onChange={handleChange}
-                                    required
-                                />
-
-                                <label htmlFor="profile-pan">
-                                    PAN Number *
-                                </label>
-                                <input
-                                    id="profile-pan"
-                                    type="text"
-                                    name="pan"
-                                    autoComplete="off"
-                                    value={profile.pan}
-                                    onChange={handlePanChange}
-                                    placeholder="ABCDE1234F"
-                                    maxLength={10}
-                                    pattern="[A-Z]{5}[0-9]{4}[A-Z]"
-                                    title="Enter a valid PAN number, for example ABCDE1234F"
-                                    style={{
-                                        textTransform: "uppercase"
-                                    }}
-                                    required
-                                />
-
-                                <p>Applicable TDS rate is 1%</p>
-
-                                <label htmlFor="profile-gst">
-                                    GST Applicable
-                                </label>
-                                <select
-                                    id="profile-gst"
-                                    name="gst"
-                                    value={profile.gst}
-                                    onChange={handleChange}
-                                >
-                                    <option value="No">No</option>
-                                    <option value="Yes">Yes</option>
-                                </select>
-
-                                <button
-                                    type="submit"
-                                    className="account-save"
-                                    disabled={saving}
-                                >
-                                    {saving ? "Saving..." : "Save"}
-                                </button>
-
-                            </div>
-                        </form>
+            {editing ? (
+              <form className="account-profile-form" onSubmit={handleSave} noValidate>
+                <fieldset className="account-fields" disabled={saving}>
+                  <div className="account-form-field account-field-full">
+                    <div className="account-field-label-row">
+                      <label htmlFor="profile-name">Full Name</label>
+                    </div>
+                    <input
+                      id="profile-name"
+                      type="text"
+                      name="name"
+                      autoComplete="name"
+                      maxLength={150}
+                      required
+                      value={profile.name}
+                      onChange={handleChange}
+                      aria-invalid={Boolean(profileValidationErrors.name)}
+                      aria-describedby={profileValidationErrors.name ? 'profile-name-error' : undefined}
+                    />
+                    {profileValidationErrors.name && (
+                      <small id="profile-name-error" className="account-field-error" role="alert">
+                        {profileValidationErrors.name}
+                      </small>
                     )}
+                  </div>
 
-                    {/* ADDRESS TAB */}
-                    {activeTab === "Address" && (
-                        <div className="account-address-section">
+                  <div className="account-form-field">
+                    <div className="account-field-label-row">
+                      <label htmlFor="profile-email">Registered Email</label>
+                      <AccountVerificationBadge verified={savedProfile.emailVerified} />
+                    </div>
+                    <div className="account-readonly-input">
+                      <input
+                        id="profile-email"
+                        type="email"
+                        name="email"
+                        autoComplete="email"
+                        value={savedProfile.email}
+                        readOnly
+                        aria-readonly="true"
+                        aria-describedby="profile-email-help"
+                      />
+                      <Lock size={16} aria-hidden="true" className="account-input-lock" />
+                    </div>
+                    <small id="profile-email-help">Your registered email address cannot be changed.</small>
+                  </div>
 
-                            <h2>Address Details</h2>
-
-                            <p className="account-address-description">
-                                Please provide your personal address. This
-                                address is required for raising payouts and invoices.
-                            </p>
-
-                            <form
-                                className="account-address-form"
-                                onSubmit={handleAddressSave}
-                            >
-                                <label htmlFor="address-house">
-                                    House / Flat / Building / Street *
-                                </label>
-                                <input
-                                    id="address-house"
-                                    type="text"
-                                    name="house"
-                                    autoComplete="address-line1"
-                                    value={address.house}
-                                    onChange={handleAddressChange}
-                                    placeholder="House / Flat / Building / Street *"
-                                    required
-                                />
-
-                                <label htmlFor="address-area">
-                                    Area / Street / Sector *
-                                </label>
-                                <input
-                                    id="address-area"
-                                    type="text"
-                                    name="area"
-                                    autoComplete="address-line2"
-                                    value={address.area}
-                                    onChange={handleAddressChange}
-                                    placeholder="Area / Street / Sector *"
-                                    required
-                                />
-
-                                <label htmlFor="address-landmark">
-                                    Landmark
-                                </label>
-                                <input
-                                    id="address-landmark"
-                                    type="text"
-                                    name="landmark"
-                                    value={address.landmark}
-                                    onChange={handleAddressChange}
-                                    placeholder="Landmark"
-                                />
-
-                                <label htmlFor="address-pin">
-                                    PIN Code *
-                                </label>
-                                <input
-                                    id="address-pin"
-                                    type="text"
-                                    name="pinCode"
-                                    autoComplete="postal-code"
-                                    value={address.pinCode}
-                                    onChange={(e) => {
-                                        const value = e.target.value
-                                            .replace(/\D/g, "")
-                                            .slice(0, 6);
-
-                                        setAddress((prev) => ({
-                                            ...prev,
-                                            pinCode: value
-                                        }));
-                                    }}
-                                    placeholder="PIN Code *"
-                                    inputMode="numeric"
-                                    pattern="[0-9]{6}"
-                                    title="Enter a valid 6-digit PIN Code"
-                                    required
-                                />
-
-                                <label htmlFor="address-locality">
-                                    Locality *
-                                </label>
-                                <input
-                                    id="address-locality"
-                                    type="text"
-                                    name="locality"
-                                    autoComplete="address-level3"
-                                    value={address.locality}
-                                    onChange={handleAddressChange}
-                                    placeholder="Locality *"
-                                    required
-                                />
-
-                                <label htmlFor="address-city">
-                                    City / District *
-                                </label>
-                                <input
-                                    id="address-city"
-                                    type="text"
-                                    name="city"
-                                    autoComplete="address-level2"
-                                    value={address.city}
-                                    onChange={handleAddressChange}
-                                    placeholder="City / District *"
-                                    required
-                                />
-
-                                <label htmlFor="address-state">
-                                    State *
-                                </label>
-                                <select
-                                    id="address-state"
-                                    name="state"
-                                    autoComplete="address-level1"
-                                    value={address.state}
-                                    onChange={handleAddressChange}
-                                    required
-                                >
-                                    <option value="">State *</option>
-
-                                    {states.map((state) => (
-                                        <option key={state} value={state}>
-                                            {state}
-                                        </option>
-                                    ))}
-                                </select>
-
-                                <button
-                                    type="submit"
-                                    className="account-address-save"
-                                    disabled={saving}
-                                >
-                                    {saving ? "Saving..." : "Save Address"}
-                                </button>
-
-                            </form>
-                        </div>
-                    )}
-
-                    {/* MANAGE PASSWORD TAB */}
-                    {activeTab === "Manage Password" && (
-                        <div className="account-password-section">
-
-                            <h2>Change Password</h2>
-
-                            <form onSubmit={handlePasswordSave}>
-
-                                <label htmlFor="current-password">
-                                    Current Password
-                                </label>
-                                <input
-                                    id="current-password"
-                                    type="password"
-                                    name="currentPassword"
-                                    autoComplete="current-password"
-                                    value={passwordData.currentPassword}
-                                    onChange={handlePasswordChange}
-                                    placeholder="Current Password (if already set)"
-                                />
-
-                                <label htmlFor="new-password">
-                                    New Password
-                                </label>
-                                <input
-                                    id="new-password"
-                                    type="password"
-                                    name="newPassword"
-                                    autoComplete="new-password"
-                                    value={passwordData.newPassword}
-                                    onChange={handlePasswordChange}
-                                    placeholder="New Password"
-                                    minLength="8"
-                                    required
-                                />
-
-                                <label htmlFor="confirm-password">
-                                    Confirm Password
-                                </label>
-                                <input
-                                    id="confirm-password"
-                                    type="password"
-                                    name="confirmPassword"
-                                    autoComplete="new-password"
-                                    value={passwordData.confirmPassword}
-                                    onChange={handlePasswordChange}
-                                    placeholder="Confirm Password"
-                                    minLength="8"
-                                    required
-                                />
-
-                                <div className="account-forgot-password">
-                                    <button
-                                        type="button"
-                                        onClick={handleForgotPassword}
-                                    >
-                                        forgot password
-                                    </button>
-                                </div>
-
-                                <button
-                                    type="submit"
-                                    className="account-password-save"
-                                    disabled={saving}
-                                >
-                                    {saving ? "Saving..." : "Save"}
-                                </button>
-
-                            </form>
-                        </div>
-                    )}
-
-                    {/* MY NOTIFICATIONS TAB */}
-                    {activeTab === "My Notifications" && (
-                        <div className="account-notifications-section">
-
-                            <h3>
-                                Transaction Updates
-
-                                <span
-                                    className="notification-info"
-                                    title="Choose how you want to receive transaction updates"
-                                >
-                                    i
-                                </span>
-                            </h3>
-
-                            <div className="notification-card">
-
-                                <div className="notification-row">
-                                    <label htmlFor="notification-email">
-                                        Email
-                                    </label>
-
-                                    <label className="notification-switch">
-                                        <input
-                                            id="notification-email"
-                                            type="checkbox"
-                                            name="email"
-                                            checked={notifications.email}
-                                            onChange={handleNotificationChange}
-                                        />
-                                        <span className="notification-slider"></span>
-                                    </label>
-                                </div>
-
-                                <div className="notification-row">
-                                    <label htmlFor="notification-sms">
-                                        SMS
-                                    </label>
-
-                                    <label className="notification-switch">
-                                        <input
-                                            id="notification-sms"
-                                            type="checkbox"
-                                            name="sms"
-                                            checked={notifications.sms}
-                                            onChange={handleNotificationChange}
-                                        />
-                                        <span className="notification-slider"></span>
-                                    </label>
-                                </div>
-
-                                <div className="notification-row">
-                                    <label htmlFor="notification-whatsapp">
-                                        WhatsApp
-                                    </label>
-
-                                    <label className="notification-switch">
-                                        <input
-                                            id="notification-whatsapp"
-                                            type="checkbox"
-                                            name="whatsapp"
-                                            checked={notifications.whatsapp}
-                                            onChange={handleNotificationChange}
-                                        />
-                                        <span className="notification-slider"></span>
-                                    </label>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    className="account-save"
-                                    onClick={handleNotificationSave}
-                                    disabled={saving}
-                                >
-                                    {saving ? "Saving..." : "Save Preferences"}
-                                </button>
-
-                            </div>
-                        </div>
-                    )}
-
-                    {/* OTHER ACCOUNT TABS */}
-                    {activeTab !== "Profile" &&
-                        activeTab !== "Address" &&
-                        activeTab !== "Manage Password" &&
-                        activeTab !== "My Notifications" && (
-
-                            <div className="account-coming-soon">
-                                <h2>{activeTab}</h2>
-
-                                <p>
-                                    This section will be implemented next.
-                                </p>
-                            </div>
+                  <div className="account-form-field">
+                    <div className="account-field-label-row">
+                      <label htmlFor="profile-phone">Phone Number</label>
+                      {savedProfile.mobileVerified === true && <AccountVerificationBadge verified />}
+                    </div>
+                    {savedProfile.mobileVerified !== false ? (
+                      <div className="account-readonly-input">
+                        <input
+                          id="profile-phone"
+                          type="tel"
+                          name="phone"
+                          autoComplete="tel"
+                          value={formatProfilePhone(savedProfile.phone) || ''}
+                          placeholder="Not provided"
+                          readOnly
+                          aria-readonly="true"
+                        />
+                        <Lock size={16} aria-hidden="true" className="account-input-lock" />
+                      </div>
+                    ) : (
+                      <div
+                        className={[
+                          'account-phone-input',
+                          profileValidationErrors.phone ? 'is-invalid' : '',
+                          saving ? 'is-disabled' : '',
+                        ].filter(Boolean).join(' ')}
+                      >
+                        {!String(profile.phone || '').trim().startsWith('+') && (
+                          <span className="account-phone-prefix" aria-hidden="true">+91</span>
                         )}
-                </>
-            )}
+                        <input
+                          id="profile-phone"
+                          type="tel"
+                          name="phone"
+                          autoComplete="tel"
+                          value={profile.phone}
+                          placeholder="9876543210"
+                          onChange={handleChange}
+                          aria-invalid={Boolean(profileValidationErrors.phone)}
+                          aria-describedby={profileValidationErrors.phone ? 'profile-phone-error' : undefined}
+                        />
+                      </div>
+                    )}
+                    {profileValidationErrors.phone && (
+                      <small id="profile-phone-error" className="account-field-error" role="alert">
+                        {profileValidationErrors.phone}
+                      </small>
+                    )}
+                  </div>
 
-        </div>
-    );
+                  <div className="account-form-field">
+                    <div className="account-field-label-row">
+                      <label htmlFor="profile-dob">Date of Birth <span>(optional)</span></label>
+                    </div>
+                    <input
+                      id="profile-dob"
+                      type="date"
+                      name="dob"
+                      autoComplete="bday"
+                      max={todayIso}
+                      value={profile.dob}
+                      onChange={handleChange}
+                      aria-invalid={Boolean(profileValidationErrors.dob)}
+                      aria-describedby={profileValidationErrors.dob ? 'profile-dob-error' : undefined}
+                    />
+                    {profileValidationErrors.dob && (
+                      <small id="profile-dob-error" className="account-field-error" role="alert">
+                        {profileValidationErrors.dob}
+                      </small>
+                    )}
+                  </div>
+
+                  <div className="account-form-field">
+                    <div className="account-field-label-row">
+                      <label htmlFor="profile-gender">Gender <span>(optional)</span></label>
+                    </div>
+                    <select
+                      id="profile-gender"
+                      name="gender"
+                      value={profile.gender}
+                      onChange={handleChange}
+                      aria-invalid={Boolean(profileValidationErrors.gender)}
+                    >
+                      <option value="">Not specified</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                    </select>
+                    {profileValidationErrors.gender && (
+                      <small className="account-field-error" role="alert">
+                        {profileValidationErrors.gender}
+                      </small>
+                    )}
+                  </div>
+
+                  {pendingDiscard && (
+                    <div className="account-discard-warning" role="alertdialog" aria-labelledby="account-discard-label">
+                      <span id="account-discard-label">You have unsaved changes. Discard them?</span>
+                      <div className="account-discard-actions">
+                        <button type="button" className="account-cancel" onClick={() => setPendingDiscard(null)}>
+                          Keep editing
+                        </button>
+                        <button
+                          type="button"
+                          className="account-discard-confirm"
+                          onClick={() => discardProfileChanges(pendingDiscard.type === 'tab' ? pendingDiscard.index : null)}
+                        >
+                          Discard changes
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <AccountFormActions
+                    onCancel={cancelEdit}
+                    submitLabel="Save Changes"
+                    savingLabel="Saving..."
+                    saving={saving}
+                    submitDisabled={!hasProfileChanges || hasProfileValidationErrors}
+                  />
+                </fieldset>
+              </form>
+            ) : (
+              <>
+                <AccountInfoGrid items={profileInfoItems} loading={loading} />
+                <p className="account-profile-security-note">
+                  <Lock size={14} aria-hidden="true" />
+                  <span>Your registered email is protected and cannot be changed.</span>
+                </p>
+              </>
+            )}
+          </>
+        )}
+
+        {activeTab === 'Address' && (
+          <AddressSection
+            address={address}
+            savedAddress={savedAddress}
+            addressLoading={addressLoading}
+            addressError={addressError}
+            addressEditing={addressEditing}
+            saving={saving}
+            hasToken={Boolean(token)}
+            onRetry={retryAddressLoad}
+            onStartAdd={() => {
+              setAddress(EMPTY_ADDRESS);
+              setAddressEditing(true);
+              setMessage('');
+              setError('');
+            }}
+            onStartEdit={() => {
+              setAddress(savedAddress);
+              setAddressEditing(true);
+              setMessage('');
+              setError('');
+            }}
+            onCancelEdit={cancelAddressEdit}
+            onChange={handleAddressChange}
+            onPinChange={handleAddressPinChange}
+            onSave={handleAddressSave}
+          />
+        )}
+
+        {activeTab === 'Manage Password' && (
+          <ManagePasswordSection
+            passwordData={passwordData}
+            saving={saving}
+            email={savedProfile.email}
+            hasPassword={savedProfile.hasPassword}
+            hasToken={Boolean(token)}
+            onChange={handlePasswordChange}
+            onSubmit={handlePasswordSave}
+            onCancel={() => {
+              setPasswordData(EMPTY_PASSWORD);
+              setError('');
+              setMessage('');
+            }}
+            onForgotPassword={handleForgotPassword}
+          />
+        )}
+
+        {activeTab === 'Bank Details' && <BankDetails />}
+      </section>
+    </div>
+  );
 }

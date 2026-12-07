@@ -8,3 +8,5 @@ djangorestframework
 django-cors-headers
 razorpay
 requests
+google-auth
+cryptography

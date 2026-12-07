@@ -1,19 +1,28 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import API from "../../Services/api";
+import { earningsSessionStore } from "../Dashboard/services/earningsSessionStore";
 import "./MyEarnings.css";
 
-function MyEarnings() {
+const EMPTY_EARNINGS = {
+    total_earnings: 0,
+    available_balance: 0,
+    pending_withdrawal: 0,
+    withdrawn_balance: 0,
+};
+
+function MyEarnings({ demoMode = false }) {
+    const token = sessionStorage.getItem("zaylopeToken") || "";
+    const email = sessionStorage.getItem("zaylopeEmail") || "";
+
     const [wallet, setWallet] = useState({
         balance: 0,
         transactions: [],
     });
 
-    const [earnings, setEarnings] = useState({
-        total_earnings: 0,
-        available_balance: 0,
-        pending_withdrawal: 0,
-        withdrawn_balance: 0,
+    const [earnings, setEarnings] = useState(() => {
+        const state = token && email ? earningsSessionStore.getEarningsState({ token, email }) : null;
+        return state?.summary?.raw || EMPTY_EARNINGS;
     });
 
     const [withdrawals, setWithdrawals] = useState([]);
@@ -22,93 +31,85 @@ function MyEarnings() {
     const [paymentMethod, setPaymentMethod] = useState("BANK");
     const [upiId, setUpiId] = useState("");
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => {
+        if (demoMode || !token) return false;
+        const state = earningsSessionStore.getEarningsState({ token, email });
+        return !state.hasLoaded;
+    });
+    const [refreshing, setRefreshing] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
     const [withdrawalMessage, setWithdrawalMessage] = useState("");
     const [withdrawalError, setWithdrawalError] = useState("");
 
     useEffect(() => {
-        fetchAllData();
-    }, []);
+        if (demoMode || !token) return undefined;
+        return earningsSessionStore.subscribe(() => {
+            const latest = earningsSessionStore.getEarningsState({ token, email });
+            if (latest?.summary?.raw) {
+                setEarnings(latest.summary.raw);
+            }
+        });
+    }, [demoMode, token, email]);
 
-    // ==========================================
-    // FETCH ALL DATA
-    // ==========================================
-
-    const fetchAllData = async () => {
-        setLoading(true);
+    // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals
+    const fetchAllData = useCallback(async (attempt = 0, { force = false } = {}) => {
+        if (!earningsSessionStore.getEarningsState({ token, email }).hasLoaded) {
+            setLoading(true);
+        }
+        setRefreshing(true);
         setError("");
 
         try {
             const results = await Promise.allSettled([
                 API.get("registrations/coupon-coins/"),
-                API.get("registrations/earnings/"),
+                earningsSessionStore.loadEarnings({ token, email, force }),
                 API.get("registrations/withdrawals/"),
             ]);
+
+            if (
+                results.every((r) => r.status === "rejected" && r.reason?.code === "ECONNABORTED") &&
+                attempt < 1
+            ) {
+                return fetchAllData(attempt + 1, { force });
+            }
 
             // Coupon Coin Wallet
             if (results[0].status === "fulfilled") {
                 const data = results[0].value.data;
-
                 setWallet({
                     balance: data.balance ?? 0,
                     transactions: data.transactions ?? [],
                 });
             } else {
-                console.error(
-                    "Coupon Coins API error:",
-                    results[0].reason?.response?.data ||
-                    results[0].reason
-                );
-
                 setError(
                     results[0].reason?.response?.data?.message ||
                     "Unable to load Coupon Coin details."
                 );
             }
 
-            // Affiliate Earnings Wallet
-            if (results[1].status === "fulfilled") {
-                const data = results[1].value.data;
-
-                setEarnings({
-                    total_earnings: data.total_earnings ?? 0,
-                    available_balance: data.available_balance ?? 0,
-                    pending_withdrawal: data.pending_withdrawal ?? 0,
-                    withdrawn_balance: data.withdrawn_balance ?? 0,
-                });
-            } else {
-                console.error(
-                    "Affiliate Earnings API error:",
-                    results[1].reason?.response?.data ||
-                    results[1].reason
-                );
+            // Affiliate Earnings Wallet (shared session store)
+            if (results[1].status === "fulfilled" && results[1].value?.raw) {
+                setEarnings(results[1].value.raw);
             }
 
             // Withdrawal History
             if (results[2].status === "fulfilled") {
                 const data = results[2].value.data;
-
                 setWithdrawals(data.withdrawals ?? []);
-            } else {
-                console.error(
-                    "Withdrawal API error:",
-                    results[2].reason?.response?.data ||
-                    results[2].reason
-                );
             }
-
-        } catch (err) {
-            console.error("My Earnings API error:", err);
-
-            setError(
-                "Unable to load account details. Please try again."
-            );
+        } catch {
+            setError("Unable to load account details. Please try again.");
         } finally {
             setLoading(false);
         }
-    };
+    }, [token, email]);
+
+    useEffect(() => {
+        if (demoMode || !token) return undefined;
+        const timer = Promise.resolve().then(() => fetchAllData(0));
+        return () => void timer;
+    }, [demoMode, token, fetchAllData]);
 
     // ==========================================
     // FORMAT DATE
@@ -218,9 +219,7 @@ function MyEarnings() {
             setAmount("");
             setUpiId("");
 
-            // Refresh wallet balances and withdrawal history
-            await fetchAllData();
-
+            await fetchAllData(0, { force: true });
         } catch (err) {
             console.error(
                 "Withdrawal processing error:",
@@ -288,8 +287,8 @@ function MyEarnings() {
 
                 <button
                     className="z-earnings-refresh"
-                    onClick={fetchAllData}
-                    disabled={loading || submitting}
+                    onClick={() => fetchAllData(0, { force: true })}
+                    disabled={refreshing}
                 >
                     {loading ? "Refreshing..." : "Refresh"}
                 </button>

@@ -1,11 +1,10 @@
 import { Suspense, lazy, useRef, useState } from 'react';
-import { Play } from 'lucide-react';
-import { tutorialsConfig } from '../tutorialsData';
+import TutorialCard from './TutorialCard';
 import { tutorialGuides } from '../tutorialGuideData';
 
 const TutorialGuideDialog = lazy(() => import('./TutorialGuideDialog'));
 
-export default function TutorialCarousel() {
+export default function TutorialCarousel({ layout = 'carousel' }) {
   const trackRef = useRef(null);
   const pointerRef = useRef(null);
 
@@ -35,54 +34,29 @@ export default function TutorialCarousel() {
   };
 
   const openTutorial = (tutorial) => {
-    setActiveTutorial({ ...tutorialGuides.find(guide => guide.id === tutorial.id), ...tutorial });
+    setActiveTutorial(tutorial);
   };
 
   return (
     <section
-      className="af-tutorial-carousel-section"
+      className={`af-tutorial-carousel-section${layout === 'grid' ? ' lc-guide-section' : ''}`}
       role="region"
-      aria-roledescription="carousel"
-      aria-label="ZayloPe video tutorials"
+      aria-roledescription={layout === 'carousel' ? 'carousel' : undefined}
+      aria-label="ZayloPe learning guides"
     >
       <div className="af-tutorial-carousel-header">
         <h2>Learn how to earn</h2>
       </div>
 
       <div
-        className="af-tutorial-track"
+        className={layout === 'grid' ? 'lc-tutorial-grid' : 'af-tutorial-track'}
         ref={trackRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        {tutorialsConfig.map((tutorial) => (
-          <button
-            key={tutorial.id}
-            type="button"
-            className="af-yt-card"
-            onClick={() => openTutorial(tutorial)}
-            aria-label={`${tutorial.title}${tutorial.videoUrl ? ' — Play video' : ' — Open quick guide'}`}
-          >
-            <div className="af-yt-thumb-wrap">
-              <img
-                src={tutorial.thumbnail}
-                alt={tutorial.title}
-                width="1280"
-                height="720"
-                loading="lazy"
-                draggable="false"
-              />
-              <span className="af-yt-play-badge" aria-hidden="true">
-                <Play size={20} fill="currentColor" strokeWidth={0} />
-              </span>
-            </div>
-            <span className="af-yt-title" title={tutorial.title}>
-              {tutorial.title}
-            </span>
-          </button>
-        ))}
+        {tutorialGuides.map(tutorial => <TutorialCard key={tutorial.id} tutorial={tutorial} onSelect={openTutorial} />)}
       </div>
 
       {activeTutorial && (

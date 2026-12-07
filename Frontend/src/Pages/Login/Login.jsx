@@ -1,12 +1,14 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { GoogleLogin } from "@react-oauth/google";
+import GoogleSignInButton from "../../Components/GoogleSignIn/GoogleSignInButton";
 import API from "../../Services/api";
 import BrandLogo from '../../Components/BrandLogo/BrandLogo';
-import { clearAccountSessionState, prefetchAccountSession } from "../MyAccount/accountSessionStore";
+import { clearAuthSession } from "../Dashboard/DashboardCompat";
+import { accountSessionStore, clearAccountSessionState, isAuthInvalidError, prefetchAccountSession } from "../MyAccount/accountSessionStore";
 import { clearEarningsSessionState, prefetchEarningsSession } from "../Dashboard/services/earningsSessionStore";
 import "./Login.css";
+import { markIntroductionLogin } from "../Dashboard/utils/onboarding";
 
 function Login() {
     const [email, setEmail] = useState("");
@@ -37,6 +39,7 @@ function Login() {
         prefetchAccountSession({ token: data.token, email: cleanEmail });
         prefetchEarningsSession({ token: data.token, email: cleanEmail });
 
+        markIntroductionLogin(sessionStorage);
         navigate("/dashboard", { replace: true });
     };
 
@@ -125,9 +128,70 @@ function Login() {
             const response = await API.post("applicants/login/google/", {
                 credential,
             });
-            completeAuthSession(response.data);
+            const data = response.data;
+            if (!data?.token) {
+                throw new Error("Authentication token was not received.");
+            }
+
+            const cleanEmail = (data.email || data.user?.email || "").trim().toLowerCase();
+            const preferredName =
+                data.user?.full_name?.trim() ||
+                data.user?.name?.trim() ||
+                data.user?.first_name?.trim() ||
+                cleanEmail.split("@")[0];
+
+            clearAccountSessionState();
+            clearEarningsSessionState();
+            sessionStorage.setItem("zaylopeToken", data.token);
+            sessionStorage.setItem("zaylopeEmail", cleanEmail);
+            sessionStorage.setItem("zaylopeUserName", preferredName);
+
+            const profile = await accountSessionStore.loadProfile({
+                token: data.token,
+                email: cleanEmail,
+                force: true,
+            });
+
+            if (profile && (String(profile.membership_id || "").trim() || String(profile.membership_status || "").trim().toUpperCase() === "ACTIVE")) {
+                prefetchEarningsSession({ token: data.token, email: cleanEmail });
+                markIntroductionLogin(sessionStorage);
+                navigate("/dashboard", { replace: true });
+                return;
+            }
+
+            if (profile) {
+                navigate("/register", {
+                    replace: true,
+                    state: { googleOnboarding: true, profile },
+                });
+                return;
+            }
+
+            clearAccountSessionState();
+            clearEarningsSessionState();
+            clearAuthSession(sessionStorage);
+            setMessage("Unable to verify your account status. Please try again.");
         } catch (error) {
             const data = error.response?.data;
+            if (error.response?.status === 404 && data?.needs_registration) {
+                navigate("/register", {
+                    replace: true,
+                    state: {
+                        googleProfile: {
+                            full_name: String(data.name || "").trim(),
+                            email: String(data.email || "").trim().toLowerCase(),
+                        },
+                    },
+                });
+                return;
+            }
+
+            if (isAuthInvalidError(error) || sessionStorage.getItem("zaylopeToken")) {
+                clearAccountSessionState();
+                clearEarningsSessionState();
+                clearAuthSession(sessionStorage);
+            }
+
             setMessage(
                 data?.error ||
                 data?.message ||
@@ -271,19 +335,14 @@ function Login() {
                     </div>
 
                     <div className="google-login-wrapper">
-                        <GoogleLogin
+                        <GoogleSignInButton
                             onSuccess={handleGoogleSuccess}
                             onError={() =>
                                 setMessage("Google login was unsuccessful.")
-                            }
-                            useOneTap={false}
-                            auto_select={false}
-                            text="continue_with"
+                            }                            text="continue_with"
                             shape="pill"
                             size="large"
-                            theme="outline"
-                            width="100%"
-                        />
+                            theme="outline"                        />
                     </div>
 
                     {message && (

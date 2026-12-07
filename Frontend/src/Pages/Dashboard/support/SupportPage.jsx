@@ -1,31 +1,19 @@
-import { Link } from 'react-router-dom';
-import { ROUTES, affiliatePath, supportContact } from '../DashboardCompat';
+import { Headset, Mail, Phone, ShieldCheck } from 'lucide-react';
+import { supportContact } from '../DashboardCompat';
+import './SupportPage.css';
 
 export default function SupportPage() {
-  const phoneLink = supportContact.phone.replace(/\s+/g, '');
-
-  return (
-    <>
-      <div className="af-page-heading">
-        <h1>A little help goes a long way.</h1>
-        <p>Questions about your membership or getting started? We’re here to help.</p>
-      </div>
-      <div className="af-support-grid">
-        <section className="af-panel">
-          <h2>Contact ZayloPe</h2>
-          <p><a href={`mailto:${supportContact.email}`}>{supportContact.email}</a></p>
-          <p><a href={`tel:${phoneLink}`}>{supportContact.phone}</a></p>
-          <p>Please keep OTPs, banking information and identity documents out of support messages.</p>
-        </section>
-        <section className="af-panel">
-          <h2>Useful places</h2>
-          <p><Link to={affiliatePath('learning')}>Learning Centre →</Link></p>
-          <p><Link to={ROUTES.membership}>Membership information →</Link></p>
-          <p><Link to={`${ROUTES.membership}#membership-faq`}>Membership FAQs →</Link></p>
-          <h3>Terms & privacy</h3>
-          <p>Approved standalone policy pages are not configured. Contact support for applicable terms and privacy information.</p>
-        </section>
-      </div>
-    </>
-  );
+  return <div className="zp-contact-page">
+    <header className="zp-contact-top"><h1>Contact Us</h1></header>
+      <aside className="zp-contact-card zp-customer-support" aria-labelledby="customer-support-heading">
+        <span className="zp-contact-headset"><Headset size={30} aria-hidden="true" /></span>
+        <h2 id="customer-support-heading">Customer Support</h2>
+        <p className="zp-contact-description">Need assistance? We're here to help.</p>
+        <div className="zp-contact-methods">
+          <a className="zp-contact-method" href={`mailto:${supportContact.email}`}><Mail size={24} aria-hidden="true" /><h3>Email Support</h3><span>{supportContact.email}</span></a>
+          <a className="zp-contact-method" href={`tel:${supportContact.phone.replace(/\s+/g, '')}`}><Phone size={24} aria-hidden="true" /><h3>Phone Support</h3><span>{supportContact.phone}</span></a>
+        </div>
+        <section className="zp-contact-security" aria-labelledby="contact-security-heading"><ShieldCheck size={22} aria-hidden="true" /><h3 id="contact-security-heading">Your security matters</h3><p>Never share your password, OTP, UPI PIN or sensitive banking information.</p></section>
+      </aside>
+  </div>;
 }

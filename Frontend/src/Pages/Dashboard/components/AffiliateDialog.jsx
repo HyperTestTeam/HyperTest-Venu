@@ -31,6 +31,28 @@ export default function AffiliateDialog({ title, children, onClose, className = 
         if (event.key === 'Escape') {
           event.preventDefault();
           onClose();
+          return;
+        }
+        if (event.key === 'Tab') {
+          if (event.defaultPrevented) return;
+          const focusables = [...event.currentTarget.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )].filter(el => el.getClientRects().length > 0);
+          if (!focusables.length) {
+            event.preventDefault();
+            return;
+          }
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (event.shiftKey) {
+            if (document.activeElement === first || !event.currentTarget.contains(document.activeElement)) {
+              event.preventDefault();
+              last.focus();
+            }
+          } else if (document.activeElement === last || !event.currentTarget.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus();
+          }
         }
       }}
       onClick={event => {

@@ -228,7 +228,7 @@ export default function AffiliateDashboardPage() {
 
         if (active) {
           setLoadError(
-            'Unable to load products. Please try again later.'
+            'Unable to load products. Please try again later..'
           );
 
           setCatalogUnavailable(true);

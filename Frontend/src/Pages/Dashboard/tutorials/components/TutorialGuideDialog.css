@@ -310,3 +310,6 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
     transition: none !important;
   }
 }
+.af-dialog.tutorial-guide-dialog .tutorial-guide-header { text-align: center; padding-inline: 60px; }
+.af-dialog.tutorial-guide-dialog .tutorial-guide-header h2, .tutorial-guide-header p { margin-inline: auto; }
+.af-dialog.tutorial-guide-dialog .tutorial-guide-footer { justify-content: flex-end; }

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import ProductDetailsDialog, { ProductDialog, DemoProductLink } from '../product-catalog/components/ProductDetailsDialog';
-import AffiliateDialog from '../components/AffiliateDialog';
 import ProductCard from '../product-catalog/components/ProductCard';
 import WhatsAppShareButton from '../affiliate-links/WhatsAppShareButton';
 import CampaignCalendar from '../promotions/components/CampaignCalendar';
@@ -58,7 +57,6 @@ export default function AffiliateDashboardPage() {
   const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [sharing, setSharing] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [lesson, setLesson] = useState(null);
   const [sort, setSort] = useState('featured');
   const [url, setUrl] = useState('');
   const [urlError, setUrlError] = useState('');
@@ -279,7 +277,6 @@ export default function AffiliateDashboardPage() {
   } else if (page === 'learning') {
     content = (
       <TutorialsPage
-        onSelectLesson={setLesson}
         onReplayIntroduction={context.replayIntroduction}
       />
     );
@@ -392,21 +389,7 @@ export default function AffiliateDashboardPage() {
           )}
         </ProductDialog>
       )}
-      {lesson && !context.modalBlocked && (
-        <AffiliateDialog title={lesson.title} onClose={() => setLesson(null)}>
-          <div className="af-guide-icon"><span aria-hidden="true">↗</span></div>
-          <p>{lesson.text}</p>
-          <Link
-            to={affiliatePath('converter')}
-            onClick={() => {
-              setLesson(null);
-              notify('Try a sample product to preview link sharing.');
-            }}
-          >
-            Try the link converter →
-          </Link>
-        </AffiliateDialog>
-      )}
+
     </>
   );
 }

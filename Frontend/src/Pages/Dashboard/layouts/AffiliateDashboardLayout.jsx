@@ -7,6 +7,7 @@ import { navigation } from '../routes/affiliateNavigation';
 import BrandLogo from '../DashboardCompat';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
+import useWelcomeController from '../onboarding/useWelcomeController';
 import '../styles/affiliate-dashboard.css';
 import '../styles/affiliate-dashboard-refinements.css';
 import { environment } from '../DashboardCompat';
@@ -145,6 +146,7 @@ export default function AffiliateDashboardLayout() {
       demoMode: environment.mockCatalogEnabled,
     });
   }, [auth]);
+  const recordAutomaticIntroduction = useWelcomeController({ auth, onboard, setOnboard });
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
   const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};
   if (!auth) return <div className="af-gate"><BrandLogo/><h1>{error ? 'Dashboard unavailable' : 'Opening your affiliate space…'}</h1><p role="status">{error || 'Checking your sign-in…'}</p><Link to={ROUTES.login}>Back to login</Link></div>;
@@ -250,7 +252,7 @@ export default function AffiliateDashboardLayout() {
           ))}
       </nav>
       {toast && <div role="status" className="af-toast">{toast}</div>}
-      {onboard !== null && <WelcomeModal onClose={dismissIntro} />}
+      {onboard !== null && <WelcomeModal onClose={dismissIntro} onOpened={recordAutomaticIntroduction} campaign={onboard?.kind === 'campaign' ? onboard.campaign : null} />}
     </div>
   );
 }

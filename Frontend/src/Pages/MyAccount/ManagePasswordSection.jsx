@@ -116,7 +116,7 @@ export default function ManagePasswordSection({
                   value={passwordData.currentPassword}
                   onChange={onChange}
                   onBlur={() => setTouched(current => ({ ...current, currentPassword: true }))}
-                  placeholder={hasPassword === null ? 'Enter current password if set' : 'Enter current password'}
+                  placeholder="Enter current password"
                   aria-invalid={Boolean(touched.currentPassword && errors.currentPassword)}
                   aria-describedby={
                     touched.currentPassword && errors.currentPassword

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link as LinkIcon, Share2 } from 'lucide-react';
 import AffiliateDialog from '../../components/AffiliateDialog';
 import WhatsAppShareButton from '../../affiliate-links/WhatsAppShareButton';
@@ -11,29 +11,26 @@ import './product-experience.css';
 
 export function ProductDialog({ title, subtitle, children, footer, onClose, className = '' }) {
   const [closing, setClosing] = useState(false);
+  const [scrollFocusable, setScrollFocusable] = useState(false);
   const timer = useRef(null);
-  const shell = useRef(null);
+  const contentRef = useRef(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  useEffect(() => {
-    const trap = event => {
-      if (event.key !== 'Tab') return;
-      const dialog = shell.current?.closest('dialog');
-      const items = [...(dialog?.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),[tabindex="0"]') || [])];
-      const first = items[0];
-      const last = items.at(-1);
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
+  useLayoutEffect(() => {
+    const node = contentRef.current;
+    if (!node) return undefined;
+    node.scrollTop = 0;
+
+    const syncScrollable = () => {
+      setScrollFocusable(node.scrollHeight > node.clientHeight + 1);
     };
-    document.addEventListener('keydown', trap, true);
-    return () => document.removeEventListener('keydown', trap, true);
-  }, []);
+    syncScrollable();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(syncScrollable);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [title]);
 
   function close() {
     if (closing) return;
@@ -53,12 +50,20 @@ export function ProductDialog({ title, subtitle, children, footer, onClose, clas
       onClose={close}
     >
       {titleId => (
-        <div className="zp-dialog-shell" ref={shell}>
+        <div className="zp-dialog-shell">
           <header className="zp-dialog-header">
             <h2 id={titleId}>{title}</h2>
             <p>{subtitle}</p>
           </header>
-          <div className="zp-dialog-content">{children}</div>
+          <div
+            className="zp-dialog-content"
+            ref={contentRef}
+            tabIndex={scrollFocusable ? 0 : undefined}
+            role={scrollFocusable ? 'region' : undefined}
+            aria-label={scrollFocusable ? `${title} details` : undefined}
+          >
+            {children}
+          </div>
           <footer className="zp-dialog-footer">{footer}</footer>
         </div>
       )}

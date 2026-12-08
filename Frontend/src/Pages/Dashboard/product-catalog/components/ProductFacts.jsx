@@ -1,5 +1,4 @@
-import { money } from '../../mocks/productCatalogMockData';
-import { productPresentation } from './productPresentation';
+import { productPresentation, productMoney as money } from './productPresentation';
 
 export default function ProductFacts({ product }) {
   const info = productPresentation(product);
@@ -19,15 +18,20 @@ export default function ProductFacts({ product }) {
         )}
       </div>
 
-      <div className="zp-potential">
-        <span>{info.isDemo ? 'Illustrative potential earnings' : 'Potential earnings'}</span>
-        <strong>{info.earnings || 'Unavailable'}</strong>
-        <small>
-          {info.earnings
-            ? `${info.isDemo ? 'Sample earning rate' : 'Earning rate'}: ${product.rate}% · ${info.eligibilityText}`
-            : 'Earning rate unavailable'}
-        </small>
-      </div>
+      {info.hasRate && info.earnings ? (
+        <div className="zp-potential">
+          <span>{info.isDemo ? 'Illustrative potential earnings' : 'Potential earnings'}</span>
+          <strong>{info.earnings}</strong>
+          <small>
+            {`${info.isDemo ? 'Sample earning rate' : 'Earning rate'}: ${product.rate}% · ${info.eligibilityText}`}
+          </small>
+        </div>
+      ) : (
+        <div className="zp-potential is-unavailable">
+          <span>Earnings rate not available</span>
+          <small>{info.eligibilityText}</small>
+        </div>
+      )}
 
       <p className={`zp-offer zp-offer-${info.status || 'unknown'}`}>
         {info.offerText}

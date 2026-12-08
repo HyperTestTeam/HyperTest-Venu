@@ -1,4 +1,4 @@
-import { money } from '../mocks/productCatalogMockData.js';
+import { productMoney as money } from '../product-catalog/components/productPresentation.js';
 
 export function buildWhatsAppMessage(product, affiliateUrl, { isDemo = true } = {}) {
   if (!product || typeof product.name !== 'string' || !product.name.trim()) {

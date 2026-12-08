@@ -3,50 +3,48 @@ import CampaignCalendar from '../promotions/components/CampaignCalendar';
 import PromotionCarousel from '../promotions/components/PromotionCarousel';
 import TutorialCarousel from '../tutorials/components/TutorialCarousel';
 import MemberRewardStore from '../reward-store/MemberRewardStore';
-import { DASHBOARD_SECTION_PRODUCT_IDS, getProductsByIds } from '../mocks/productCatalogMockData';
+import { deriveHomeSections } from '../services/productCatalogService';
 
 const DealAlert = lazy(() => import('../promotions/components/DealAlert'));
 
-export default function DashboardHomePage({ catalog, modalBlocked, mockContentEnabled = false, catalogUnavailable = false, productSection, rewardAccountId }) {
-  const trendingProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.trending, catalog);
-  const flashDealProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.flashDeals, catalog);
-  const mostSharedProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.mostShared, catalog);
-  const topDealProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.topDeals, catalog);
-  const bestSellerProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.bestSellers, catalog);
-  const pickedProducts = getProductsByIds(DASHBOARD_SECTION_PRODUCT_IDS.pickedForShare, catalog);
+export default function DashboardHomePage({
+  catalog = [],
+  sections = null,
+  modalBlocked,
+  mockContentEnabled = false,
+  catalogState = {},
+  productSection,
+  rewardAccountId,
+}) {
+  const {
+    trending,
+    flashDeals,
+    mostShared,
+    topDeals,
+  } = sections || deriveHomeSections(catalog);
 
   return (
     <>
-      {mockContentEnabled && <PromotionCarousel suspended={modalBlocked} />}
-      {mockContentEnabled && <TutorialCarousel />}
+      <PromotionCarousel suspended={modalBlocked} />
+      <TutorialCarousel />
       {mockContentEnabled && rewardAccountId && <MemberRewardStore key={rewardAccountId} accountId={rewardAccountId} />}
-      {!mockContentEnabled && catalogUnavailable && (
-        <section className="af-empty" role="status">
-          <h1>Your dashboard is ready</h1>
-          <p>Product discovery is unavailable because no catalog service is connected yet. Your account and dashboard navigation remain available.</p>
+      {catalogState.error && catalog.length > 0 && (
+        <section className="zp-catalog-status" role="alert">
+          <p>{catalogState.error} Your previously loaded products are still available.</p>
+          <button type="button" onClick={catalogState.retry}>Retry products</button>
         </section>
       )}
-      {productSection('Trending Zaylo products', trendingProducts.length ? trendingProducts : catalog)}
+      {catalogState.refreshing && <span className="zp-loading-announcement" role="status">Refreshing products</span>}
+      {productSection('Trending Zaylo products', trending, 'store', '', 'trending')}
       {mockContentEnabled && (
         <Suspense fallback={<div style={{ minHeight: 160 }} aria-hidden="true" />}>
           <DealAlert />
         </Suspense>
       )}
       {mockContentEnabled && <CampaignCalendar />}
-      {productSection('Top-selling flash deals', flashDealProducts, 'flash-deals', 'af-flash')}
-      {productSection('Most shared deals', mostSharedProducts, 'most-shared')}
-      {productSection('Today’s top deals', topDealProducts, 'top-deals')}
-      {[...new Set(catalog.map(product => product.category))].map(category => (
-        <div key={category}>
-          {productSection(
-            `${category} discoveries`,
-            catalog.filter(product => product.category === category),
-            `store?category=${category}`,
-          )}
-        </div>
-      ))}
-      {productSection('Sample best sellers', bestSellerProducts, 'store')}
-      {productSection('Picked for your next share', pickedProducts, 'smart-affiliate')}
+      {productSection('Top-selling flash deals', flashDeals, 'flash-deals', 'af-flash', 'flash-deals')}
+      {productSection('Most shared deals', mostShared, 'most-shared', '', 'most-shared')}
+      {productSection('Today’s top deals', topDeals, 'top-deals', '', 'top-deals')}
     </>
   );
 }

@@ -1,26 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
+import { resolveProductImage } from '../../services/productCatalogService.js';
 
 export default function ProductArtwork({ product, className = '', isDemo = true, unavailable = false }) {
-  const [failedSource, setFailedSource] = useState(null);
-  const source = product?.image || (product?.assetId ? `/affiliate/products/${product.assetId}.svg` : `/affiliate/products/${product?.id}.svg`);
+  const [failedKey, setFailedKey] = useState(null);
+  const [loadedKey, setLoadedKey] = useState(null);
+  const source = (product?.isApiProduct ? resolveProductImage(product?.image) : product?.image)
+    || (product?.assetId ? `/affiliate/products/${product.assetId}.svg` : (!product?.isApiProduct && product?.id ? `/affiliate/products/${product.id}.svg` : ''));
+
+  const imageKey = source ? `${source}::${product?.updatedAt || ''}` : '';
+  useEffect(() => {
+    setFailedKey(null);
+    setLoadedKey(null);
+  }, [imageKey]);
+  const hasMissingImage = !imageKey || !product?.id;
+  const hasFailedImage = Boolean(imageKey) && failedKey === imageKey;
+  const isLoaded = Boolean(imageKey) && loadedKey === imageKey;
 
   return (
     <div className={`zp-product-art ${className}`.trim()} style={{ backgroundColor: product?.color || '#f4f7f5' }}>
-      {failedSource === source || !product?.id ? (
-        <span className="zp-image-fallback" role="img" aria-label={`Image unavailable for ${product?.name || 'product'}`}>
+      {hasMissingImage || hasFailedImage ? (
+        <span
+          className="zp-image-fallback"
+          role="img"
+          aria-label={`Image unavailable for ${product?.name || 'product'}`}
+        >
           <ImageOff aria-hidden="true" size={28} />
           <span>Image unavailable</span>
         </span>
       ) : (
-        <img
-          src={source}
-          alt={product.name}
-          width="800"
-          height="800"
-          loading="lazy"
-          onError={() => setFailedSource(source)}
-        />
+        <>
+          {!isLoaded && <span className="zp-art-skeleton zp-skeleton-block" aria-hidden="true" />}
+          <img
+            key={imageKey}
+            src={source}
+            alt={product.name}
+            className="zp-art-img"
+            width="800"
+            height="800"
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setLoadedKey(imageKey)}
+            onError={() => setFailedKey(imageKey)}
+          />
+        </>
       )}
       {unavailable ? (
         <span className="zp-demo-label zp-unavailable-label">UNAVAILABLE</span>

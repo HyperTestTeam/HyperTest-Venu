@@ -1,8 +1,7 @@
-import { money } from '../../mocks/productCatalogMockData';
 import { useAffiliateLink } from '../../affiliate-links/useAffiliateLink';
 import ProductShareActions from '../../affiliate-links/ProductShareActions';
 import ProductArtwork from './ProductArtwork';
-import { productPresentation } from './productPresentation';
+import { productPresentation, productMoney as money } from './productPresentation';
 import './product-experience.css';
 
 export default function ProductCard({
@@ -49,10 +48,10 @@ export default function ProductCard({
         <div className="zp-brand-row">
           <span className="zp-brand-badge">
             <span className="zp-brand-z" aria-hidden="true">Z</span>
-            <span>ZAYLO</span>
+            <span>{product?.brand || 'ZAYLO'}</span>
           </span>
           {popular && Number.isFinite(product?.shares) && (
-            <span className="zp-popular-chip">{product.shares} sample shares</span>
+            <span className="zp-popular-chip">{product.shares} {info.isDemo ? 'sample shares' : 'shares'}</span>
           )}
         </div>
 
@@ -82,13 +81,17 @@ export default function ProductCard({
             )}
           </div>
 
-          <div className="zp-potential zp-earnings-col">
-            <span className="zp-earn-pill">{info.earningRateLabel}</span>
-            <span className="zp-earn-label">Potential earnings</span>
-            <strong className="zp-earn-amount">
-              {info.earnings || 'Unavailable'}
-            </strong>
-          </div>
+          {info.hasRate && info.earnings ? (
+            <div className="zp-potential zp-earnings-col">
+              <span className="zp-earn-pill">{info.earningRateLabel}</span>
+              <span className="zp-earn-label">Potential earnings</span>
+              <strong className="zp-earn-amount">{info.earnings}</strong>
+            </div>
+          ) : (
+            <div className="zp-potential zp-earnings-col is-unavailable">
+              <span className="zp-earn-unavailable">Earnings rate not available</span>
+            </div>
+          )}
         </div>
 
         <hr className="zp-card-divider" />

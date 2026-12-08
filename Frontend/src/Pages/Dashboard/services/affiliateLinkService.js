@@ -221,30 +221,48 @@ export function createAffiliateLinkService({
       return { ...cached, isNew: false, created: false };
     }
 
-    const directProductionUrl = resolveProductionAffiliateUrl(product, callReferralOrigin, membershipId);
-    if (directProductionUrl) {
-      const uniqueId = new URL(directProductionUrl).pathname.split('/').at(-1);
-      const ready = {
-        status: 'ready',
-        mode: 'production',
-        isDemo: false,
-        url: directProductionUrl,
-        shortUrl: directProductionUrl,
-        uniqueId,
-        isNew: false,
-        created: false,
-        trackingCode: uniqueId,
-        trackingToken: uniqueId,
-        productId: product.id,
-        reason: null,
-      };
-      resolvedCache.set(key, ready);
-      return ready;
-    }
+      const directProductionUrl = resolveProductionAffiliateUrl(product, callReferralOrigin, membershipId);
+      if (directProductionUrl) {
+        const uniqueId = new URL(directProductionUrl).pathname.split('/').at(-1);
+        const ready = {
+          status: 'ready',
+          mode: 'production',
+          isDemo: false,
+          url: directProductionUrl,
+          shortUrl: directProductionUrl,
+          uniqueId,
+          isNew: false,
+          created: false,
+          trackingCode: uniqueId,
+          trackingToken: uniqueId,
+          productId: product.id,
+          reason: null,
+        };
+        resolvedCache.set(key, ready);
+        return ready;
+      }
 
-    if (shouldUseProduction(demoMode) || !demoMode || typeof demoProvider?.getExistingLink !== 'function') {
-      return null;
-    }
+      if (!demoMode) {
+        if (!shouldUseProduction(demoMode) || typeof productionProvider !== 'function' || !callReferralOrigin) {
+          return {
+            status: 'unavailable',
+            mode: 'unavailable',
+            isDemo: false,
+            url: null,
+            shortUrl: null,
+            uniqueId: null,
+            isNew: false,
+            trackingCode: null,
+            productId: product.id,
+            reason: 'Affiliate link unavailable until backend tracking is connected.',
+          };
+        }
+        return null;
+      }
+
+      if (shouldUseProduction(demoMode) || typeof demoProvider?.getExistingLink !== 'function') {
+        return null;
+      }
 
     const existing = await demoProvider.getExistingLink({
       userId: normalizedUser,

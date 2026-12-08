@@ -40,7 +40,7 @@ const BANK_FIELDS = [
   {
     name: 'accountHolder',
     label: 'Account Holder Name',
-    placeholder: 'Name on your bank account',
+    placeholder: 'Name on bank account',
     maxLength: 150,
     fullWidth: true,
   },
@@ -61,7 +61,7 @@ const BANK_FIELDS = [
   {
     name: 'ifsc',
     label: 'IFSC Code',
-    placeholder: 'Enter 11-character IFSC',
+    placeholder: '11-character IFSC',
     maxLength: 11,
   },
   {

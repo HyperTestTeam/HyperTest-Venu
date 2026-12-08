@@ -2,13 +2,13 @@
   position: fixed;
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
-  width: min(100%, 660px);
-  max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  margin: auto;
+  width: min(480px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  height: auto;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
   border: 1px solid #dce7df;
   border-radius: 18px;
@@ -18,44 +18,60 @@
   font: 400 14px/1.5 var(--zp-font-body, Inter, sans-serif);
 }
 
+.af-dialog.tutorial-guide-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .af-dialog.tutorial-guide-dialog::backdrop {
   background: #081b1694;
   backdrop-filter: blur(1.5px);
 }
 
-dialog.af-dialog.tutorial-guide-dialog > button.af-close {
-  z-index: 1;
+.af-dialog.tutorial-guide-dialog button::before,
+.af-dialog.tutorial-guide-dialog button::after {
+  content: none !important;
+  animation: none !important;
+}
+
+/* Beat global fuse-button selector specificity (0,4,1) so close stays positioned top-right */
+dialog.af-dialog.tutorial-guide-dialog[open] > button.af-close {
+  z-index: 2;
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 12px;
+  right: 12px;
   width: 44px;
   height: 44px;
+  min-width: 44px;
   min-height: 44px;
+  margin: 0;
   padding: 0;
   display: grid;
   place-items: center;
   border: 1px solid #ffffff50;
   border-radius: 12px;
-  background: #ffffff12;
+  background: #ffffff14;
   color: #fff;
   font-size: 24px;
   line-height: 1;
+  transform: none;
 }
 
-.af-dialog.tutorial-guide-dialog > .af-close:hover {
-  background: #ffffff24;
+dialog.af-dialog.tutorial-guide-dialog[open] > button.af-close:hover {
+  background: #ffffff28;
 }
 
-.tutorial-guide-header {
+.af-dialog.tutorial-guide-dialog .tutorial-guide-header {
   flex: 0 0 auto;
-  padding: 17px 66px 15px 22px;
+  padding: 15px 60px 13px;
   background: #083d31;
   color: #fff;
+  text-align: center;
 }
 
 .tutorial-guide-kicker {
   display: inline-block;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
   color: #d4f578;
   font-size: 11px;
   font-weight: 700;
@@ -65,16 +81,16 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
 }
 
 .af-dialog.tutorial-guide-dialog .tutorial-guide-header h2 {
-  max-width: 520px;
-  margin: 0;
+  max-width: 420px;
+  margin: 0 auto;
   color: #fff;
-  font: 750 clamp(20px, 3vw, 25px)/1.18 var(--zp-font-heading, Manrope, sans-serif);
+  font: 750 clamp(19px, 2.6vw, 23px)/1.2 var(--zp-font-heading, Manrope, sans-serif);
   letter-spacing: -.025em;
 }
 
-.tutorial-guide-header p {
-  max-width: 520px;
-  margin: 5px 0 0;
+.af-dialog.tutorial-guide-dialog .tutorial-guide-header p {
+  max-width: 420px;
+  margin: 5px auto 0;
   color: #e0efea;
   font-size: 13px;
   line-height: 1.4;
@@ -85,13 +101,18 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 15px 22px 16px;
-  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding: 14px 20px 15px;
+}
+
+.tutorial-guide-content:focus-visible {
+  outline: 3px solid #008f63;
+  outline-offset: -3px;
 }
 
 .tutorial-guide-video {
   width: 100%;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
   overflow: hidden;
   border-radius: 12px;
   background: #0b211a;
@@ -106,13 +127,13 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
 }
 
 .tutorial-guide-video-duration {
-  margin: -11px 0 14px;
+  margin: -8px 0 12px;
   color: #52685c;
   font-size: 12px;
 }
 
 .tutorial-guide-video-error {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   color: #6b3f10;
   font-size: 13px;
 }
@@ -138,13 +159,19 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
   padding-top: 0;
 }
 
+.tutorial-guide-step:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
 .tutorial-guide-step-icon {
   width: 40px;
   height: 40px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   border: 1px solid #dce9df;
-  border-radius: 13px;
+  border-radius: 12px;
   background: #f1f7f0;
   color: #006644;
 }
@@ -152,7 +179,7 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
 .tutorial-guide-step-number {
   display: inline-block;
   margin-right: 7px;
-  color: #648274;
+  color: #567365;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .06em;
@@ -163,7 +190,7 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
   display: inline;
   margin: 0;
   color: #142820;
-  font: 700 14px/1.4 var(--zp-font-heading, Manrope, sans-serif);
+  font: 700 14px/1.35 var(--zp-font-heading, Manrope, sans-serif);
 }
 
 .tutorial-guide-step p {
@@ -175,10 +202,10 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
 
 .tutorial-guide-tip {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: start;
   gap: 10px;
-  margin-top: 11px;
+  margin-top: 12px;
   padding: 10px 12px;
   border: 1px solid #efe4c8;
   border-radius: 12px;
@@ -187,7 +214,7 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
 }
 
 .tutorial-guide-tip > svg {
-  margin-top: 1px;
+  margin-top: 2px;
   color: #967327;
 }
 
@@ -197,97 +224,122 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
 }
 
 .tutorial-guide-tip p {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   color: #594b31;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
-.tutorial-guide-footer {
+.af-dialog.tutorial-guide-dialog .tutorial-guide-footer {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 22px max(9px, env(safe-area-inset-bottom));
+  justify-content: center;
+  padding: 10px 20px max(10px, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid #e4ebe6;
   background: #fff;
 }
 
-.tutorial-guide-coming-soon {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #52685c;
-  font-size: 12px;
-}
-
-.tutorial-guide-done {
-  min-width: 104px;
+.af-dialog.tutorial-guide-dialog .tutorial-guide-done {
+  min-width: 168px;
+  min-height: 48px;
+  padding: 11px 24px;
+  border-radius: 10px;
   font: 700 14px/1.2 var(--zp-font-heading, Manrope, sans-serif);
   cursor: pointer;
 }
 
-.af-dialog.tutorial-guide-dialog .tutorial-guide-done {
-  min-height: 44px;
-  padding: 9px 18px;
-}
-
 .af-dialog.tutorial-guide-dialog :is(.af-close, .tutorial-guide-done):focus-visible {
   outline: 3px solid #d4f578;
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
-@media (max-width: 480px) {
+.af-dialog.tutorial-guide-dialog .tutorial-guide-done:focus-visible {
+  outline-color: #008f63;
+}
+
+@media (min-width: 1440px) {
   .af-dialog.tutorial-guide-dialog {
-    max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
-    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    width: min(520px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  }
+}
+
+@media (max-height: 760px) {
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-header {
+    padding: 12px 58px 10px;
+  }
+
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-header h2 {
+    font-size: clamp(18px, 2.4vw, 21px);
+  }
+
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-header p {
+    margin-top: 3px;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  .tutorial-guide-content {
+    padding: 11px 18px 12px;
+  }
+
+  .tutorial-guide-step {
+    padding: 6px 0;
+  }
+
+  .tutorial-guide-tip {
+    margin-top: 9px;
+    padding: 8px 10px;
+  }
+
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-footer {
+    padding: 8px 18px max(8px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 600px) {
+  .af-dialog.tutorial-guide-dialog {
+    width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     border-radius: 16px;
   }
 
-  .tutorial-guide-header {
-    padding: 15px 62px 13px 18px;
-  }
-
-  .tutorial-guide-header p {
-    font-size: 13px;
-  }
-
-  dialog.af-dialog.tutorial-guide-dialog > button.af-close {
+  dialog.af-dialog.tutorial-guide-dialog[open] > button.af-close {
     top: 10px;
     right: 10px;
   }
 
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-header {
+    padding: 12px 58px 11px 16px;
+    text-align: left;
+  }
+
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-header h2,
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-header p {
+    margin-inline: 0;
+  }
+
   .tutorial-guide-content {
-    padding: 12px 18px 13px;
+    padding: 12px 16px;
   }
 
   .tutorial-guide-step {
-    grid-template-columns: 40px minmax(0, 1fr);
-    gap: 11px;
-    padding-block: 7px;
+    gap: 10px;
+    padding: 7px 0;
   }
 
   .tutorial-guide-step-icon {
-    width: 40px;
-    height: 40px;
     border-radius: 11px;
   }
 
-  .tutorial-guide-footer {
-    padding: 8px 18px max(8px, env(safe-area-inset-bottom));
-  }
-}
-
-@media (max-width: 350px) {
-  .tutorial-guide-coming-soon {
-    max-width: 145px;
-    font-size: 11px;
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-footer {
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom, 0px));
   }
 
-  .tutorial-guide-done {
-    min-width: 88px;
-    padding-inline: 13px;
+  .af-dialog.tutorial-guide-dialog .tutorial-guide-done {
+    width: 100%;
   }
 }
 
@@ -310,6 +362,3 @@ dialog.af-dialog.tutorial-guide-dialog > button.af-close {
     transition: none !important;
   }
 }
-.af-dialog.tutorial-guide-dialog .tutorial-guide-header { text-align: center; padding-inline: 60px; }
-.af-dialog.tutorial-guide-dialog .tutorial-guide-header h2, .tutorial-guide-header p { margin-inline: auto; }
-.af-dialog.tutorial-guide-dialog .tutorial-guide-footer { justify-content: flex-end; }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   ChevronRight,
@@ -14,10 +15,15 @@ import {
   addRecentSearch,
   clearRecentSearches,
   defaultProductSearchService,
+  getEmptySearchSuggestions,
   readRecentSearches,
   searchCatalogProducts,
 } from '../services/productSearchService';
-import { products as defaultCatalog } from '../mocks/productCatalogMockData';
+import {
+  loadCatalog,
+  peekLoadedCatalog,
+  subscribeCatalog,
+} from '../services/productCatalogService';
 
 export default function ProductSearchBar({
   search,
@@ -29,11 +35,16 @@ export default function ProductSearchBar({
   go,
   searchService = defaultProductSearchService,
 }) {
+  const location = useLocation();
+  useEffect(() => {
+    if (!isOpen) setSearch(new URLSearchParams(location.search).get('q') || '');
+  }, [location.search, isOpen, setSearch]);
   const inputRef = useRef(null);
   const itemRefs = useRef([]);
   const requestSeqRef = useRef(0);
 
   const [recentSearches, setRecentSearches] = useState(() => readRecentSearches());
+  const [liveCatalog, setLiveCatalog] = useState(() => peekLoadedCatalog());
   const [activeIndex, setActiveIndex] = useState(-1);
   const [remoteState, setRemoteState] = useState({
     loading: false,
@@ -42,17 +53,33 @@ export default function ProductSearchBar({
     query: '',
   });
 
+  const usesLiveDefaultCatalog = !searchService.isRemote && searchService === defaultProductSearchService;
+
+  useEffect(() => {
+    if (!usesLiveDefaultCatalog) return undefined;
+    const unsubscribe = subscribeCatalog(setLiveCatalog);
+    if (isOpen) {
+      loadCatalog()
+        .then(items => setLiveCatalog(items))
+        .catch(() => {});
+    }
+    return unsubscribe;
+  }, [usesLiveDefaultCatalog, isOpen]);
+
   const trimmedQuery = search.trim();
   const hasQuery = trimmedQuery.length > 0;
 
-  const suggestions = useMemo(() => searchService.getSuggestions(), [searchService]);
+  const suggestions = useMemo(
+    () => (usesLiveDefaultCatalog ? getEmptySearchSuggestions(liveCatalog) : searchService.getSuggestions()),
+    [usesLiveDefaultCatalog, liveCatalog, searchService],
+  );
 
-  // Instant local search against ZAYLO catalog when no remote search API is attached.
+  // Instant local search against loaded ZAYLO API catalog when no remote search API is attached.
   const localResults = useMemo(
     () => (searchService.isRemote || !hasQuery
       ? { items: [], totalMatches: 0 }
-      : searchCatalogProducts(trimmedQuery, defaultCatalog)),
-    [searchService.isRemote, hasQuery, trimmedQuery],
+      : searchCatalogProducts(trimmedQuery, liveCatalog)),
+    [searchService.isRemote, hasQuery, trimmedQuery, liveCatalog],
   );
 
   // Future server-side search path: debounced, AbortController-canceled, stale-protected.
@@ -201,11 +228,7 @@ export default function ProductSearchBar({
     }
   };
 
-  let navCursor = -1;
-  const nextIndex = () => {
-    navCursor += 1;
-    return navCursor;
-  };
+  const actionIndex = id => keyboardActions.findIndex(action => action.id === id);
 
   return (
     <div className={isOpen ? 'af-search is-open' : 'af-search'}>
@@ -276,7 +299,7 @@ export default function ProductSearchBar({
                   </div>
                   <div className="af-search-chip-row">
                     {recentSearches.map(term => {
-                      const idx = nextIndex();
+                      const idx = actionIndex(`recent-${term}`);
                       return (
                         <button
                           key={term}
@@ -297,7 +320,7 @@ export default function ProductSearchBar({
                 </div>
               )}
 
-              <div className="af-search-section">
+              <div className="af-search-section" hidden={!suggestions.trending.length}>
                 <div className="af-search-section-head">
                   <span>
                     <Sparkles size={14} strokeWidth={2.25} aria-hidden="true" />
@@ -306,7 +329,7 @@ export default function ProductSearchBar({
                 </div>
                 <div className="af-search-list">
                   {suggestions.trending.map(item => {
-                    const idx = nextIndex();
+                    const idx = actionIndex(`trending-${item.id}`);
                     return (
                       <button
                         key={item.id}
@@ -319,7 +342,7 @@ export default function ProductSearchBar({
                         onClick={() => selectProduct(item)}
                       >
                         <span className="af-search-thumb" style={{ backgroundColor: item.color }}>
-                          <img src={item.image} alt="" loading="lazy" />
+                          {item.image ? <img src={item.image} alt="" loading="lazy" /> : <ShoppingBag size={18} aria-hidden="true" />}
                         </span>
                         <span className="af-search-result-meta">
                           <strong>{item.name}</strong>
@@ -348,7 +371,7 @@ export default function ProductSearchBar({
                 </div>
                 <div className="af-search-chip-row">
                   {suggestions.categories.map(category => {
-                    const idx = nextIndex();
+                    const idx = actionIndex(`category-${category.name}`);
                     return (
                       <button
                         key={category.name}
@@ -369,7 +392,7 @@ export default function ProductSearchBar({
               </div>
 
               {(() => {
-                const idx = nextIndex();
+                const idx = actionIndex('view-all-products');
                 return (
                   <button
                     id="view-all-products"
@@ -397,7 +420,7 @@ export default function ProductSearchBar({
                 </div>
                 <div className="af-search-list">
                   {activeItems.map(item => {
-                    const idx = nextIndex();
+                    const idx = actionIndex(`result-${item.id}`);
                     return (
                       <button
                         key={item.id}
@@ -410,7 +433,7 @@ export default function ProductSearchBar({
                         onClick={() => selectProduct(item)}
                       >
                         <span className="af-search-thumb" style={{ backgroundColor: item.color }}>
-                          <img src={item.image} alt="" loading="lazy" />
+                          {item.image ? <img src={item.image} alt="" loading="lazy" /> : <ShoppingBag size={18} aria-hidden="true" />}
                         </span>
                         <span className="af-search-result-meta">
                           <strong>{item.name}</strong>
@@ -431,7 +454,7 @@ export default function ProductSearchBar({
               </div>
 
               {(() => {
-                const idx = nextIndex();
+                const idx = actionIndex('view-all-results');
                 return (
                   <button
                     id="view-all-results"
@@ -453,9 +476,9 @@ export default function ProductSearchBar({
             <div className="af-search-empty">
               <Search size={24} strokeWidth={2} aria-hidden="true" />
               <strong>No Zaylo products match &ldquo;{trimmedQuery}&rdquo;</strong>
-              <p>Try searching for Lifestyle, Electronics, Home, or product names like bottle or lamp.</p>
+              <p>Try a product name, brand, category or product ID.</p>
               {(() => {
-                const idx = nextIndex();
+                const idx = actionIndex('browse-all-empty');
                 return (
                   <button
                     id="browse-all-empty"

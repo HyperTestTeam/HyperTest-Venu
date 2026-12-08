@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { revalidateAffiliateProduct } from '../services/productCatalogService.js';
 import { affiliateLinkService } from '../services/affiliateLinkService';
 import { isProductEligible, productSharingRestriction } from '../services/demoAffiliateLinkProvider';
 
-const recoverable = result => result?.canRetry ? { ...result, status: 'idle' } : result;
+const recoverable = result =>
+  result?.canRetry && result?.errorCode !== 'affiliate_request_failed'
+    ? { ...result, status: 'idle' }
+    : result;
 
 const INITIAL_STATE = {
   status: 'idle',
@@ -102,14 +106,14 @@ export function useAffiliateLink({
     }
 
     setRequestingKey(startKey);
-    const task = affiliateLinkService
+    const task = revalidateAffiliateProduct(product).then(latest => affiliateLinkService
       .getOrCreateLink(productId, {
-        product,
+        product: latest,
         userId: normalizedUser,
         isAuthenticated,
         authResolved,
         demoMode,
-      })
+      }))
       .then(result => {
         if (mountedRef.current && identityKeyRef.current === startKey && !result?.stale) {
           setAsyncResult({ key: startKey, state: recoverable(result) });

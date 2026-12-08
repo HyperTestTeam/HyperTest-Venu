@@ -623,9 +623,11 @@ class LoginOTPVerifyView(APIView):
                 "message": "Login successful.",
                 "token": token.key,
                 "email": applicant.email,
+                "role": applicant.role,
                 "user": {
                     "first_name": user.first_name,
-                    "email": user.email
+                    "email": user.email,
+                    "role": applicant.role
                 }
             },
             status=status.HTTP_200_OK

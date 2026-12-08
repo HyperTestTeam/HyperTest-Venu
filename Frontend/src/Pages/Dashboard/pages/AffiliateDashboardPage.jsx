@@ -14,6 +14,7 @@ import SectionHeader from '../components/AffiliateSectionHeader';
 import AffiliateLinksPage from '../affiliate-links/AffiliateLinksPage';
 import SocialDraftPage from '../affiliate-links/SocialDraftPage';
 import DashboardHomePage from '../dashboard-home/DashboardHomePage';
+import MyActivityPage from '../activity/MyActivityPage';
 import EarningsHistoryPage from '../../MyEarnings/MyEarnings';
 import NotificationsPage from '../notifications/NotificationsPage';
 import ProductCatalogPage from '../product-catalog/ProductCatalogPage';
@@ -382,6 +383,12 @@ export default function AffiliateDashboardPage() {
         name={name}
         membership={membership}
         demoMode={demoMode}
+      />
+    );
+  } else if (page === 'activity') {
+    content = (
+      <MyActivityPage
+        {...{ channel, setChannel, period, setPeriod, history, demoMode }}
       />
     );
   } else if (

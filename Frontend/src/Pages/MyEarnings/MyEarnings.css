@@ -726,10 +726,14 @@
 
 .z-withdrawal-form {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     gap: 14px;
     margin-top: 8px;
     align-items: end;
+}
+
+.z-withdrawal-form.z-has-upi {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
 }
 
 .z-withdrawal-form > div {
@@ -806,7 +810,8 @@
 }
 
 @media (max-width: 720px) {
-    .z-withdrawal-form {
+    .z-withdrawal-form,
+    .z-withdrawal-form.z-has-upi {
         grid-template-columns: 1fr;
     }
 

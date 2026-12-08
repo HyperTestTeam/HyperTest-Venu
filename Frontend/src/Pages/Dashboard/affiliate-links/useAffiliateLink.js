@@ -57,13 +57,13 @@ export function useAffiliateLink({
     if (cached) return cached;
     return {
       ...INITIAL_STATE,
-      status: 'preparing',
-      stage: 'membership',
+      status: autoPrepare ? 'preparing' : 'idle',
+      ...(autoPrepare ? { stage: 'membership' } : {}),
       mode: demoMode ? 'demo' : 'production',
       productId: productId || null,
       isDemo: Boolean(demoMode),
     };
-  }, [authResolved, isAuthenticated, normalizedUser, eligible, product, productId, demoMode]);
+  }, [authResolved, isAuthenticated, normalizedUser, eligible, product, productId, demoMode, autoPrepare]);
 
   const [asyncResult, setAsyncResult] = useState({ key: identityKey, state: null });
   const [requestingKey, setRequestingKey] = useState('');

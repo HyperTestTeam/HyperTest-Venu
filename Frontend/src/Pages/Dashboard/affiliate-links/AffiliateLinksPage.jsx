@@ -7,6 +7,7 @@ import { products as fallbackSampleProducts } from '../mocks/productCatalogMockD
 import './affiliate-links.css';
 
 const tools = ['Product preview'];
+const MAX_SAMPLE_PRODUCTS = 6;
 
 function Section({ title, children }) {
   return (
@@ -171,7 +172,7 @@ export default function AffiliateLinksPage({
 }) {
   const isConverter = page === 'converter';
 
-  const sampleProducts = catalog?.length ? catalog : fallbackSampleProducts;
+  const sampleProducts = (catalog?.length ? catalog : fallbackSampleProducts).slice(0, MAX_SAMPLE_PRODUCTS);
   const livePreviewProduct = history[0]?.product || sampleProducts[0] || null;
 
   const pasteUrl = async () => {

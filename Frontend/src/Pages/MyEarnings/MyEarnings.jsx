@@ -11,7 +11,7 @@ const EMPTY_EARNINGS = {
     withdrawn_balance: 0,
 };
 
-const WALLET_CACHE_KEY = "zaylopeEarningsWalletCache";
+const WALLET_CACHE_KEY = "zaylopeEarningsCache";
 
 function readWalletCache(email) {
     try {
@@ -306,7 +306,7 @@ function MyEarnings({ demoMode = false }) {
 
     const [earnings, setEarnings] = useState(() => {
         const state = token && email ? earningsSessionStore.getEarningsState({ token, email }) : null;
-        return state?.summary?.raw || EMPTY_EARNINGS;
+        return state?.summary?.raw || cachedWallet?.earnings || EMPTY_EARNINGS;
     });
 
     const [withdrawals, setWithdrawals] = useState(() => cachedWallet?.withdrawals || []);
@@ -315,11 +315,18 @@ function MyEarnings({ demoMode = false }) {
     const [paymentMethod, setPaymentMethod] = useState("BANK");
     const [upiId, setUpiId] = useState("");
 
-    const [loading, setLoading] = useState(() => {
+    const [earningsLoading, setEarningsLoading] = useState(() => {
         if (demoMode || !token) return false;
-        if (cachedWallet?.wallet) return false;
-        const state = earningsSessionStore.getEarningsState({ token, email });
-        return !state.hasLoaded;
+        if (cachedWallet?.earnings) return false;
+        return !earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
+    });
+    const [walletLoading, setWalletLoading] = useState(() => {
+        if (demoMode || !token) return false;
+        return !cachedWallet?.wallet;
+    });
+    const [withdrawalsLoading, setWithdrawalsLoading] = useState(() => {
+        if (demoMode || !token) return false;
+        return !cachedWallet?.withdrawals;
     });
     const [refreshing, setRefreshing] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -343,65 +350,69 @@ function MyEarnings({ demoMode = false }) {
         });
     }, [demoMode, token, email]);
 
-    // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals
-    const fetchAllData = useCallback(async (attempt = 0, { force = false } = {}) => {
-        const hasCache = Boolean(readWalletCache(email)?.wallet) ||
+    // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals independently
+    const fetchAllData = useCallback(async (_attempt = 0, { force = false } = {}) => {
+        const hasWalletCache = Boolean(readWalletCache(email)?.wallet);
+        const hasWithdrawalsCache = Boolean(readWalletCache(email)?.withdrawals);
+        const hasEarningsCache = Boolean(readWalletCache(email)?.earnings) ||
             earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
-        if (!hasCache) {
-            setLoading(true);
-        }
+
+        if (!hasWalletCache) setWalletLoading(true);
+        if (!hasWithdrawalsCache) setWithdrawalsLoading(true);
+        if (!hasEarningsCache) setEarningsLoading(true);
         setRefreshing(true);
         setError("");
 
-        try {
-            const results = await Promise.allSettled([
-                API.get("registrations/coupon-coins/", { timeout: 15000 }),
-                earningsSessionStore.loadEarnings({ token, email, force }),
-                API.get("registrations/withdrawals/", { timeout: 15000 }),
-            ]);
-
-            if (
-                !hasCache &&
-                results.every((r) => r.status === "rejected" && r.reason?.code === "ECONNABORTED") &&
-                attempt < 1
-            ) {
-                return fetchAllData(attempt + 1, { force });
-            }
-
-            // Coupon Coin Wallet
-            if (results[0].status === "fulfilled") {
-                const data = results[0].value.data;
+        const walletReq = API.get("registrations/coupon-coins/", { timeout: 12000 })
+            .then((res) => {
+                const data = res.data;
                 const nextWallet = {
                     balance: data.balance ?? 0,
                     transactions: data.transactions ?? [],
                 };
                 setWallet(nextWallet);
                 writeWalletCache(email, { wallet: nextWallet });
-            } else if (!readWalletCache(email)?.wallet) {
-                setError(
-                    results[0].reason?.response?.data?.message ||
-                    "Unable to load Coupon Coin details."
-                );
-            }
+            })
+            .catch((err) => {
+                if (!readWalletCache(email)?.wallet) {
+                    setError(
+                        err?.response?.data?.message ||
+                        "Unable to load Coupon Coin details."
+                    );
+                }
+            })
+            .finally(() => {
+                setWalletLoading(false);
+            });
 
-            // Affiliate Earnings Wallet (shared session store)
-            if (results[1].status === "fulfilled" && results[1].value?.raw) {
-                setEarnings(results[1].value.raw);
-            }
+        const earningsReq = earningsSessionStore
+            .loadEarnings({ token, email, force })
+            .then((res) => {
+                if (res?.raw) {
+                    setEarnings(res.raw);
+                    writeWalletCache(email, { earnings: res.raw });
+                }
+            })
+            .finally(() => {
+                setEarningsLoading(false);
+            });
 
-            // Withdrawal History
-            if (results[2].status === "fulfilled") {
-                const data = results[2].value.data;
-                const nextWithdrawals = data.withdrawals ?? [];
+        const withdrawalsReq = API.get("registrations/withdrawals/", { timeout: 12000 })
+            .then((res) => {
+                const nextWithdrawals = res.data?.withdrawals ?? [];
                 setWithdrawals(nextWithdrawals);
                 writeWalletCache(email, { withdrawals: nextWithdrawals });
-            }
-        } catch {
-            if (!readWalletCache(email)?.wallet) {
-                setError("Unable to load account details. Please try again.");
-            }
+            })
+            .catch(() => {
+                // Keep cached withdrawals if present
+            })
+            .finally(() => {
+                setWithdrawalsLoading(false);
+            });
+
+        try {
+            await Promise.allSettled([walletReq, earningsReq, withdrawalsReq]);
         } finally {
-            setLoading(false);
             setRefreshing(false);
         }
     }, [token, email]);
@@ -591,7 +602,7 @@ function MyEarnings({ demoMode = false }) {
                     onClick={() => fetchAllData(0, { force: true })}
                     disabled={refreshing}
                 >
-                    {loading ? "Refreshing..." : "Refresh"}
+                    {refreshing ? "Refreshing..." : "Refresh"}
                 </button>
             </div>
 
@@ -607,7 +618,7 @@ function MyEarnings({ demoMode = false }) {
                         <p>Affiliate Earnings</p>
 
                         <h3>
-                            {loading
+                            {earningsLoading
                                 ? "Loading..."
                                 : `₹${formatAmount(
                                     earnings.total_earnings
@@ -627,7 +638,7 @@ function MyEarnings({ demoMode = false }) {
                         <p>Coupon Coin Balance</p>
 
                         <h3>
-                            {loading
+                            {walletLoading
                                 ? "Loading..."
                                 : formatAmount(wallet.balance)}
                         </h3>
@@ -722,7 +733,7 @@ function MyEarnings({ demoMode = false }) {
                 </div>
 
                 <form
-                    className="z-withdrawal-form"
+                    className={`z-withdrawal-form${paymentMethod === "UPI" ? " z-has-upi" : ""}`}
                     onSubmit={handleWithdrawal}
                 >
 
@@ -807,7 +818,7 @@ function MyEarnings({ demoMode = false }) {
                         className="z-withdraw-submit"
                         disabled={
                             submitting ||
-                            loading ||
+                            earningsLoading ||
                             Number(earnings.available_balance) <= 0
                         }
                     >
@@ -838,7 +849,7 @@ function MyEarnings({ demoMode = false }) {
                     </span>
                 </div>
 
-                {loading ? (
+                {walletLoading ? (
                     <div className="z-earnings-message">
                         Loading transaction history...
                     </div>
@@ -973,7 +984,7 @@ function MyEarnings({ demoMode = false }) {
                     </span>
                 </div>
 
-                {loading ? (
+                {withdrawalsLoading ? (
                     <div className="z-earnings-message">
                         Loading withdrawal history...
                     </div>

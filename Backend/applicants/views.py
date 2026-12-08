@@ -48,6 +48,13 @@ from .otp_service import (
     send_otp_email,
 )
 
+from .google_auth_service import (
+    GoogleAuthConfigurationError,
+    GoogleAuthServiceError,
+    GoogleTokenInvalidError,
+    verify_google_id_token,
+)
+
 from registrations.models import (
     AffiliateEarningsWallet,
     Membership,
@@ -547,6 +554,46 @@ class LoginOTPRequestView(APIView):
 
 
 # =========================================================
+# LOGIN TOKEN RESPONSE HELPER
+# =========================================================
+
+def _issue_applicant_auth_response(applicant):
+    """Create or retrieve auth token and serialized user info for an applicant."""
+    name_parts = (applicant.full_name or "").split()
+    first_name = name_parts[0] if name_parts else applicant.email.split("@")[0]
+
+    user, _ = User.objects.get_or_create(
+        username=applicant.email.lower(),
+        defaults={
+            "email": applicant.email,
+            "first_name": first_name,
+        },
+    )
+
+    if not user.is_active:
+        return Response(
+            {"error": "This account is inactive."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    token, _ = Token.objects.get_or_create(user=user)
+
+    return Response(
+        {
+            "message": "Login successful.",
+            "token": token.key,
+            "email": applicant.email,
+            "user": {
+                "first_name": user.first_name,
+                "full_name": applicant.full_name,
+                "email": user.email,
+            },
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+# =========================================================
 # LOGIN OTP VERIFICATION
 # =========================================================
 
@@ -602,21 +649,46 @@ class LoginOTPVerifyView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        user, created = User.objects.get_or_create(
-            username=applicant.email.lower(),
-            defaults={
-                "email": applicant.email,
-                "first_name": applicant.full_name.split()[0]
-            }
-        )
+        return _issue_applicant_auth_response(applicant)
 
-        if not user.is_active:
+
+# =========================================================
+# GOOGLE OAUTH LOGIN
+# =========================================================
+
+class GoogleLoginView(APIView):
+
+    def post(self, request):
+        credential = (
+            request.data.get("credential")
+            or request.data.get("id_token")
+            or request.data.get("token")
+            or ""
+        ).strip()
+
+        if not credential:
             return Response(
-                {"error": "This account is inactive."},
-                status=status.HTTP_403_FORBIDDEN
+                {"error": "Google credential token is required."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        token, created = Token.objects.get_or_create(user=user)
+        try:
+            google_user = verify_google_id_token(credential)
+        except GoogleAuthConfigurationError as exc:
+            return Response(
+                {"error": str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except GoogleTokenInvalidError as exc:
+            return Response(
+                {"error": str(exc)},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        except GoogleAuthServiceError as exc:
+            return Response(
+                {"error": str(exc)},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
 
         return Response(
             {

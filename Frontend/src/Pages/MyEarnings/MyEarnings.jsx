@@ -1,114 +1,229 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import API from "../../Services/api";
+import { earningsSessionStore } from "../Dashboard/services/earningsSessionStore";
 import "./MyEarnings.css";
 
-function MyEarnings() {
-    const [wallet, setWallet] = useState({
+const EMPTY_EARNINGS = {
+    total_earnings: 0,
+    available_balance: 0,
+    pending_withdrawal: 0,
+    withdrawn_balance: 0,
+};
+
+const WALLET_CACHE_KEY = "zaylopeEarningsWalletCache";
+
+function readWalletCache(email) {
+    try {
+        const raw = sessionStorage.getItem(WALLET_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return !email || parsed.email === email ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeWalletCache(email, patch) {
+    try {
+        const prev = readWalletCache(email) || {};
+        sessionStorage.setItem(
+            WALLET_CACHE_KEY,
+            JSON.stringify({ ...prev, ...patch, email: email || "" })
+        );
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+const PAGE_SIZE_OPTIONS = [5, 10, 20];
+
+function TablePagination({
+    totalItems,
+    page,
+    pageSize,
+    onPageChange,
+    onPageSizeChange,
+    label,
+}) {
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const startItem = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
+    const endItem = Math.min(totalItems, safePage * pageSize);
+
+    return (
+        <div className="z-table-pagination" role="navigation" aria-label={label}>
+            <div className="z-pagination-info">
+                <span>
+                    Showing <strong>{startItem}–{endItem}</strong> of <strong>{totalItems}</strong>
+                </span>
+                <label className="z-page-size-label">
+                    <span>Rows:</span>
+                    <select
+                        value={pageSize}
+                        onChange={(e) => {
+                            onPageSizeChange(Number(e.target.value));
+                            onPageChange(1);
+                        }}
+                        aria-label={`${label} rows per page`}
+                    >
+                        {PAGE_SIZE_OPTIONS.map((size) => (
+                            <option key={size} value={size}>
+                                {size}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            </div>
+
+            <div className="z-pagination-controls">
+                <button
+                    type="button"
+                    className="z-page-btn"
+                    onClick={() => onPageChange(safePage - 1)}
+                    disabled={safePage <= 1}
+                >
+                    Prev
+                </button>
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((num) => (
+                    <button
+                        key={num}
+                        type="button"
+                        className={`z-page-btn${num === safePage ? " active" : ""}`}
+                        onClick={() => onPageChange(num)}
+                        aria-current={num === safePage ? "page" : undefined}
+                    >
+                        {num}
+                    </button>
+                ))}
+                <button
+                    type="button"
+                    className="z-page-btn"
+                    onClick={() => onPageChange(safePage + 1)}
+                    disabled={safePage >= totalPages}
+                >
+                    Next
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function MyEarnings({ demoMode = false }) {
+    const token = sessionStorage.getItem("zaylopeToken") || "";
+    const email = sessionStorage.getItem("zaylopeEmail") || "";
+    const cachedWallet = readWalletCache(email);
+
+    const [wallet, setWallet] = useState(() => cachedWallet?.wallet || {
         balance: 0,
         transactions: [],
     });
 
-    const [earnings, setEarnings] = useState({
-        total_earnings: 0,
-        available_balance: 0,
-        pending_withdrawal: 0,
-        withdrawn_balance: 0,
+    const [earnings, setEarnings] = useState(() => {
+        const state = token && email ? earningsSessionStore.getEarningsState({ token, email }) : null;
+        return state?.summary?.raw || EMPTY_EARNINGS;
     });
 
-    const [withdrawals, setWithdrawals] = useState([]);
+    const [withdrawals, setWithdrawals] = useState(() => cachedWallet?.withdrawals || []);
 
     const [amount, setAmount] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("BANK");
     const [upiId, setUpiId] = useState("");
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => {
+        if (demoMode || !token) return false;
+        if (cachedWallet?.wallet) return false;
+        const state = earningsSessionStore.getEarningsState({ token, email });
+        return !state.hasLoaded;
+    });
+    const [refreshing, setRefreshing] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
     const [withdrawalMessage, setWithdrawalMessage] = useState("");
     const [withdrawalError, setWithdrawalError] = useState("");
+    const [coinPage, setCoinPage] = useState(1);
+    const [coinPageSize, setCoinPageSize] = useState(5);
+    const [withdrawalPage, setWithdrawalPage] = useState(1);
+    const [withdrawalPageSize, setWithdrawalPageSize] = useState(5);
 
     useEffect(() => {
-        fetchAllData();
-    }, []);
+        if (demoMode || !token) return undefined;
+        return earningsSessionStore.subscribe(() => {
+            const latest = earningsSessionStore.getEarningsState({ token, email });
+            if (latest?.summary?.raw) {
+                setEarnings(latest.summary.raw);
+            }
+        });
+    }, [demoMode, token, email]);
 
-    // ==========================================
-    // FETCH ALL DATA
-    // ==========================================
-
-    const fetchAllData = async () => {
-        setLoading(true);
+    // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals
+    const fetchAllData = useCallback(async (attempt = 0, { force = false } = {}) => {
+        const hasCache = Boolean(readWalletCache(email)?.wallet) ||
+            earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
+        if (!hasCache) {
+            setLoading(true);
+        }
+        setRefreshing(true);
         setError("");
 
         try {
             const results = await Promise.allSettled([
-                API.get("registrations/coupon-coins/"),
-                API.get("registrations/earnings/"),
-                API.get("registrations/withdrawals/"),
+                API.get("registrations/coupon-coins/", { timeout: 15000 }),
+                earningsSessionStore.loadEarnings({ token, email, force }),
+                API.get("registrations/withdrawals/", { timeout: 15000 }),
             ]);
+
+            if (
+                !hasCache &&
+                results.every((r) => r.status === "rejected" && r.reason?.code === "ECONNABORTED") &&
+                attempt < 1
+            ) {
+                return fetchAllData(attempt + 1, { force });
+            }
 
             // Coupon Coin Wallet
             if (results[0].status === "fulfilled") {
                 const data = results[0].value.data;
-
-                setWallet({
+                const nextWallet = {
                     balance: data.balance ?? 0,
                     transactions: data.transactions ?? [],
-                });
-            } else {
-                console.error(
-                    "Coupon Coins API error:",
-                    results[0].reason?.response?.data ||
-                    results[0].reason
-                );
-
+                };
+                setWallet(nextWallet);
+                writeWalletCache(email, { wallet: nextWallet });
+            } else if (!readWalletCache(email)?.wallet) {
                 setError(
                     results[0].reason?.response?.data?.message ||
                     "Unable to load Coupon Coin details."
                 );
             }
 
-            // Affiliate Earnings Wallet
-            if (results[1].status === "fulfilled") {
-                const data = results[1].value.data;
-
-                setEarnings({
-                    total_earnings: data.total_earnings ?? 0,
-                    available_balance: data.available_balance ?? 0,
-                    pending_withdrawal: data.pending_withdrawal ?? 0,
-                    withdrawn_balance: data.withdrawn_balance ?? 0,
-                });
-            } else {
-                console.error(
-                    "Affiliate Earnings API error:",
-                    results[1].reason?.response?.data ||
-                    results[1].reason
-                );
+            // Affiliate Earnings Wallet (shared session store)
+            if (results[1].status === "fulfilled" && results[1].value?.raw) {
+                setEarnings(results[1].value.raw);
             }
 
             // Withdrawal History
             if (results[2].status === "fulfilled") {
                 const data = results[2].value.data;
-
-                setWithdrawals(data.withdrawals ?? []);
-            } else {
-                console.error(
-                    "Withdrawal API error:",
-                    results[2].reason?.response?.data ||
-                    results[2].reason
-                );
+                const nextWithdrawals = data.withdrawals ?? [];
+                setWithdrawals(nextWithdrawals);
+                writeWalletCache(email, { withdrawals: nextWithdrawals });
             }
-
-        } catch (err) {
-            console.error("My Earnings API error:", err);
-
-            setError(
-                "Unable to load account details. Please try again."
-            );
+        } catch {
+            if (!readWalletCache(email)?.wallet) {
+                setError("Unable to load account details. Please try again.");
+            }
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
-    };
+    }, [token, email]);
+
+    useEffect(() => {
+        if (demoMode || !token) return undefined;
+        const timer = Promise.resolve().then(() => fetchAllData(0));
+        return () => void timer;
+    }, [demoMode, token, fetchAllData]);
 
     // ==========================================
     // FORMAT DATE
@@ -218,9 +333,7 @@ function MyEarnings() {
             setAmount("");
             setUpiId("");
 
-            // Refresh wallet balances and withdrawal history
-            await fetchAllData();
-
+            await fetchAllData(0, { force: true });
         } catch (err) {
             console.error(
                 "Withdrawal processing error:",
@@ -288,8 +401,8 @@ function MyEarnings() {
 
                 <button
                     className="z-earnings-refresh"
-                    onClick={fetchAllData}
-                    disabled={loading || submitting}
+                    onClick={() => fetchAllData(0, { force: true })}
+                    disabled={refreshing}
                 >
                     {loading ? "Refreshing..." : "Refresh"}
                 </button>
@@ -390,17 +503,36 @@ function MyEarnings() {
             </section>
 
             {/* Withdrawal Form */}
-            <section className="z-earnings-section">
-                <h3>Withdraw Earnings</h3>
-
-                <p>
-                    Available balance:{" "}
-                    <strong>
-                        ₹{formatAmount(
-                            earnings.available_balance
-                        )}
-                    </strong>
-                </p>
+            <section className="z-earnings-section z-withdraw-section">
+                <div className="z-withdraw-header">
+                    <div>
+                        <h3>Withdraw Earnings</h3>
+                        <p className="z-withdraw-sub">
+                            Available balance:{" "}
+                            <strong>
+                                ₹{formatAmount(earnings.available_balance)}
+                            </strong>
+                        </p>
+                    </div>
+                    {Number(earnings.available_balance) > 0 && (
+                        <div className="z-quick-amounts" role="group" aria-label="Quick withdrawal amounts">
+                            {[0.25, 0.5, 1].map((ratio) => {
+                                const val = (Number(earnings.available_balance) * ratio).toFixed(2);
+                                return (
+                                    <button
+                                        key={ratio}
+                                        type="button"
+                                        className="z-quick-chip"
+                                        onClick={() => setAmount(val)}
+                                        disabled={submitting}
+                                    >
+                                        {ratio === 1 ? "Max" : `${ratio * 100}%`}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
 
                 <form
                     className="z-withdrawal-form"
@@ -485,7 +617,7 @@ function MyEarnings() {
 
                     <button
                         type="submit"
-                        className="z-earnings-refresh"
+                        className="z-withdraw-submit"
                         disabled={
                             submitting ||
                             loading ||
@@ -514,6 +646,9 @@ function MyEarnings() {
                             View your Coupon Coin credits and deductions.
                         </p>
                     </div>
+                    <span className="z-table-count-pill">
+                        {wallet.transactions.length} {wallet.transactions.length === 1 ? "record" : "records"}
+                    </span>
                 </div>
 
                 {loading ? (
@@ -528,72 +663,82 @@ function MyEarnings() {
                     <div className="z-earnings-message">
                         No Coupon Coin transactions found.
                     </div>
-                ) : (
-                    <div className="z-coin-table-wrapper">
-                        <table className="z-coin-table">
-                            <thead>
-                                <tr>
-                                    <th>Transaction</th>
-                                    <th>Date</th>
-                                    <th>Coins</th>
-                                    <th>Balance After</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {wallet.transactions.map((item) => {
-                                    const isCredit =
-                                        item.type === "CREDIT";
-
-                                    return (
-                                        <tr key={item.id}>
-                                            <td>
-                                                <div className="z-coin-transaction">
-                                                    <strong>
-                                                        {isCredit
-                                                            ? "Coin Credit"
-                                                            : "Coin Deduction"}
-                                                    </strong>
-
-                                                    <span>
-                                                        {item.description}
-                                                    </span>
-                                                </div>
-                                            </td>
-
-                                            <td>
-                                                {formatDate(
-                                                    item.created_at
-                                                )}
-                                            </td>
-
-                                            <td>
-                                                <span
-                                                    className={
-                                                        isCredit
-                                                            ? "z-coin-credit"
-                                                            : "z-coin-debit"
-                                                    }
-                                                >
-                                                    {isCredit ? "+" : "-"}
-                                                    {formatAmount(
-                                                        item.amount
-                                                    )}
-                                                </span>
-                                            </td>
-
-                                            <td>
-                                                {formatAmount(
-                                                    item.balance_after
-                                                )}
-                                            </td>
+                ) : (() => {
+                    const totalCoins = wallet.transactions.length;
+                    const safeCoinPage = Math.min(coinPage, Math.max(1, Math.ceil(totalCoins / coinPageSize)));
+                    const coinSlice = wallet.transactions.slice(
+                        (safeCoinPage - 1) * coinPageSize,
+                        safeCoinPage * coinPageSize
+                    );
+                    return (
+                        <>
+                            <div className="z-coin-table-wrapper">
+                                <table className="z-coin-table z-structured-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Transaction</th>
+                                            <th>Date</th>
+                                            <th>Coins</th>
+                                            <th>Balance After</th>
                                         </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                                    </thead>
+
+                                    <tbody>
+                                        {coinSlice.map((item) => {
+                                            const isCredit = item.type === "CREDIT";
+                                            return (
+                                                <tr key={item.id}>
+                                                    <td>
+                                                        <div className="z-coin-transaction">
+                                                            <strong>
+                                                                {isCredit
+                                                                    ? "Coin Credit"
+                                                                    : "Coin Deduction"}
+                                                            </strong>
+
+                                                            <span>
+                                                                {item.description}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+
+                                                    <td>
+                                                        {formatDate(item.created_at)}
+                                                    </td>
+
+                                                    <td>
+                                                        <span
+                                                            className={
+                                                                isCredit
+                                                                    ? "z-coin-credit"
+                                                                    : "z-coin-debit"
+                                                            }
+                                                        >
+                                                            {isCredit ? "+" : "-"}
+                                                            {formatAmount(item.amount)}
+                                                        </span>
+                                                    </td>
+
+                                                    <td>
+                                                        <strong>{formatAmount(item.balance_after)}</strong>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <TablePagination
+                                totalItems={totalCoins}
+                                page={safeCoinPage}
+                                pageSize={coinPageSize}
+                                onPageChange={setCoinPage}
+                                onPageSizeChange={setCoinPageSize}
+                                label="Coupon Coin History pagination"
+                            />
+                        </>
+                    );
+                })()}
             </section>
 
             {/* Withdrawal History */}
@@ -605,6 +750,9 @@ function MyEarnings() {
                             Track your withdrawals and their status.
                         </p>
                     </div>
+                    <span className="z-table-count-pill">
+                        {withdrawals.length} {withdrawals.length === 1 ? "request" : "requests"}
+                    </span>
                 </div>
 
                 {loading ? (
@@ -615,55 +763,76 @@ function MyEarnings() {
                     <div className="z-earnings-message">
                         No withdrawal requests found.
                     </div>
-                ) : (
-                    <div className="z-coin-table-wrapper">
-                        <table className="z-coin-table">
-                            <thead>
-                                <tr>
-                                    <th>Request ID</th>
-                                    <th>Date</th>
-                                    <th>Method</th>
-                                    <th>Amount</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
+                ) : (() => {
+                    const totalWithdrawals = withdrawals.length;
+                    const safeWithdrawalPage = Math.min(
+                        withdrawalPage,
+                        Math.max(1, Math.ceil(totalWithdrawals / withdrawalPageSize))
+                    );
+                    const withdrawalSlice = withdrawals.slice(
+                        (safeWithdrawalPage - 1) * withdrawalPageSize,
+                        safeWithdrawalPage * withdrawalPageSize
+                    );
+                    return (
+                        <>
+                            <div className="z-coin-table-wrapper">
+                                <table className="z-coin-table z-structured-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Request ID</th>
+                                            <th>Date</th>
+                                            <th>Method</th>
+                                            <th>Amount</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
 
-                            <tbody>
-                                {withdrawals.map((item) => (
-                                    <tr key={item.id}>
-                                        <td>#{item.id}</td>
+                                    <tbody>
+                                        {withdrawalSlice.map((item) => (
+                                            <tr key={item.id}>
+                                                <td><strong>#{item.id}</strong></td>
 
-                                        <td>
-                                            {formatDate(
-                                                item.created_at
-                                            )}
-                                        </td>
+                                                <td>
+                                                    {formatDate(item.created_at)}
+                                                </td>
 
-                                        <td>
-                                            {item.payment_method === "BANK"
-                                                ? "Bank Account"
-                                                : "UPI"}
-                                        </td>
+                                                <td>
+                                                    <span className="z-method-pill">
+                                                        {item.payment_method === "BANK"
+                                                            ? "Bank Account"
+                                                            : "UPI"}
+                                                    </span>
+                                                </td>
 
-                                        <td>
-                                            ₹{formatAmount(item.amount)}
-                                        </td>
+                                                <td>
+                                                    <strong>₹{formatAmount(item.amount)}</strong>
+                                                </td>
 
-                                        <td>
-                                            <span
-                                                className={getStatusClass(
-                                                    item.status
-                                                )}
-                                            >
-                                                {item.status}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                                                <td>
+                                                    <span
+                                                        className={getStatusClass(
+                                                            item.status
+                                                        )}
+                                                    >
+                                                        {item.status}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <TablePagination
+                                totalItems={totalWithdrawals}
+                                page={safeWithdrawalPage}
+                                pageSize={withdrawalPageSize}
+                                onPageChange={setWithdrawalPage}
+                                onPageSizeChange={setWithdrawalPageSize}
+                                label="Withdrawal History pagination"
+                            />
+                        </>
+                    );
+                })()}
             </section>
 
         </div>

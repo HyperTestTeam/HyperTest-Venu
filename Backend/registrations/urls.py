@@ -26,9 +26,10 @@ urlpatterns = [
         WithdrawalView.as_view(),
         name='withdrawal-list-create'
     ),
-     path(
-        "razorpayx/webhook/",
+
+    path(
+        'withdrawals/webhook/',
         RazorpayXWebhookView.as_view(),
-        name="razorpayx-webhook"
+        name='razorpayx-withdrawal-webhook'
     ),
 ]

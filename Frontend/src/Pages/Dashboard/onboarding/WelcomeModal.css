@@ -1,0 +1,40 @@
+/* Preserve the existing native-dialog centering correction. */
+.af-dialog { position: fixed; inset: 0; margin: auto; max-width: calc(100vw - 28px); }
+.af-dialog::backdrop { position: fixed; inset: 0; }
+.af-dialog .af-close { width: 44px; height: 44px; min-height: 44px; z-index: 2; }
+.af-dialog.af-onboarding { inset: 50% auto auto 50%; transform: translate(-50%, -50%); margin: 0; width: min(560px, calc(100vw - 24px)); max-width: 560px; max-height: 90dvh; height: auto; padding: 24px; border-radius: 20px; overflow: hidden; color: var(--zp-ink, #142820); background: var(--zp-surface, #fff); font-family: var(--zp-font-body, sans-serif); }
+.af-dialog.af-onboarding[open] { display: flex; flex-direction: column; gap: 16px; }
+.af-dialog.af-onboarding::backdrop { background: #102c2470; backdrop-filter: blur(3px); }
+.af-dialog.af-onboarding.af-welcome-campaign { width: min(480px, calc(100vw - 24px)); max-width: 480px; }
+.af-dialog.af-onboarding .af-close { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; border-radius: 10px; border: 0; padding: 0; background: transparent; color: var(--zp-forest, #083d31); }
+.af-dialog.af-onboarding .af-close:hover { background: #f0f8f3; }
+.af-welcome-header { flex-shrink: 0; text-align: center; padding-inline: 36px; }
+.af-dialog.af-onboarding .af-welcome-header h2 { max-width: none; margin: 0; color: var(--zp-forest, #083d31); font: 650 clamp(21px, 3vw, 24px)/1.35 var(--zp-font-heading, sans-serif); letter-spacing: -.4px; }
+.af-welcome-header p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--zp-muted, #385346); }
+.af-intro-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.af-intro-progress { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+.af-intro-progress li { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.5; color: var(--zp-muted, #385346); }
+.af-intro-progress li > span { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--zp-control-border, #8aa99a); border-radius: 50%; }
+.af-intro-progress [aria-current=step] { font-weight: 700; color: var(--zp-accent-text, #006644); }
+.af-intro-progress [aria-current=step] > span { background: var(--zp-forest, #083d31); color: white; border-color: var(--zp-forest, #083d31); }
+.af-intro-illustration { height: clamp(140px, 22dvh, 180px); border-radius: 12px; overflow: hidden; background: var(--zp-warm, #f5f8f2); }
+.af-intro-illustration img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.af-intro-copy { text-align: center; margin-top: 12px; }
+.af-dialog.af-onboarding .af-intro-copy h3 { margin: 0; font: 650 20px/1.35 var(--zp-font-heading, sans-serif); color: var(--zp-forest, #083d31); }
+.af-intro-description { max-width: 450px; margin: 8px auto 0; min-height: 48px; font-size: 14px; line-height: 24px; color: var(--zp-muted, #385346); }
+.af-welcome-campaign .af-intro-description { min-height: 0; }
+.af-intro-footer { flex-shrink: 0; }
+.af-intro-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.af-dialog.af-onboarding .af-intro-actions button { display: flex; justify-content: center; align-items: center; gap: 7px; min-width: 0; min-height: 48px; padding: 10px 12px; border-radius: 10px; font: 600 14px/1.4 var(--zp-font-body, sans-serif); overflow-wrap: anywhere; }
+.af-dialog.af-onboarding .af-intro-actions button:not(.af-primary):hover { background: #f3f8f4; }
+.af-dialog.af-onboarding :focus-visible { outline: 3px solid var(--zp-emerald, #008f63); outline-offset: 2px; }
+@media(max-width:600px) { .af-dialog.af-onboarding { padding: 16px; } .af-dialog.af-onboarding[open] { gap: 12px; } .af-welcome-header { padding-inline: 40px; } .af-intro-progress { gap: 8px; margin-bottom: 10px; } .af-dialog.af-onboarding .af-intro-copy h3 { font-size: 18px; } .af-intro-description { min-height: 66px; line-height: 22px; } .af-welcome-campaign .af-intro-description { min-height: 0; } }
+@media(max-width:360px) { .af-dialog.af-onboarding .af-intro-actions { gap: 8px; } .af-dialog.af-onboarding .af-intro-actions button { padding: 10px 8px; font-size: 13px; gap: 5px; } }
+@media(max-height:540px) { .af-dialog.af-onboarding { padding: 16px; } .af-dialog.af-onboarding[open] { gap: 10px; } .af-intro-illustration { height: clamp(104px, 22dvh, 150px); } }
+@media(prefers-reduced-motion:no-preference) { .af-dialog.af-onboarding[open] { animation: af-welcome-open 160ms ease-out; } @keyframes af-welcome-open { from { opacity: 0; } to { opacity: 1; } } }
+@media(prefers-reduced-motion:reduce) { .af-dialog.af-onboarding { animation: none; } }
+
+/* Global fuse-button selector has four :not() classes; this scoped rule restores
+   the close control's intended absolute positioning without changing that theme. */
+dialog.af-dialog.af-onboarding[open] > button.af-close { position: absolute; width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+.af-dialog.af-onboarding button::before, .af-dialog.af-onboarding button::after { content: none !important; animation: none !important; }

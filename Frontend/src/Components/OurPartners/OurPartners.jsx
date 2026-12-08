@@ -1,5 +1,6 @@
 
 import "./OurPartners.css";
+import BrandLogo from '../BrandLogo/BrandLogo';
 
 const partners = [
   { name: "M", className: "myntra" },
@@ -22,7 +23,7 @@ export default function OurPartners() {
               className={`partner-logo ${partner.className}`}
               key={partner.name}
             >
-              {partner.name}
+              {partner.className === 'zaylope' ? <BrandLogo linked={false} /> : partner.name}
             </div>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -476,12 +477,7 @@ export default function Dashboard() {
                 }`}
             >
                 <div className="z-sidebar-brand">
-                    <Link to="/" className="z-brand">
-                        <span className="z-brand-icon">Z</span>
-                        <span className="z-brand-text">
-                            Zaylo<span>Pe</span>
-                        </span>
-                    </Link>
+                    <BrandLogo className="z-brand" />
                 </div>
 
                 <aside className="z-sidebar">
@@ -1060,9 +1056,7 @@ export default function Dashboard() {
                     <footer className="z-dashboard-footer">
                         <div className="z-footer-top">
                             <div className="z-footer-brand">
-                                <Link to="/" className="z-footer-logo">
-                                    Zaylo<span>Pe</span>
-                                </Link>
+                                <BrandLogo className="z-footer-logo" />
 
                                 <p>Shop Smarter. Earn More.</p>
 

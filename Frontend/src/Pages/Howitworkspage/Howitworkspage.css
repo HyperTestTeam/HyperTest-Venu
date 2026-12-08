@@ -1,222 +1,377 @@
+.how-page {
+  --how-space: clamp(32px, 4vw, 48px);
+  --how-nav-offset: 76px;
+  overflow-x: clip;
+  color: var(--zp-ink);
+  background: var(--zp-surface);
+  font: 400 16px/1.65 var(--zp-font-body);
+}
 
-.full-how-page {
+.how-page,
+.how-hero,
+.how-process,
+.how-stepper,
+.how-step-tab,
+.how-step-panel,
+.how-eligibility,
+.how-next {
+  scroll-margin-top: calc(var(--how-nav-offset) + 12px);
+}
+
+.how-page { --zp-container: 1200px; }
+.how-page .public-container { width: min(var(--zp-container), calc(100% - 2 * var(--zp-space-gutter))); }
+.how-page :is(h1, h2, h3) {
+  color: var(--zp-forest);
+  font-family: var(--zp-font-heading);
+  line-height: 1.14;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.how-page p { color: var(--zp-text-secondary); text-wrap: pretty; }
+.how-page .zp-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.how-page .zp-button { min-height: 48px; padding-inline: 18px; font-size: 14px; }
+.how-page .zp-button:is(:link, :visited) { text-decoration: none; }
+
+.how-hero { background: var(--zp-warm); }
+.how-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+  padding-block: clamp(28px, 3.5vw, 42px);
+}
+.how-hero h1 { font-size: clamp(36px, 4vw, 54px); line-height: 1.08; }
+.how-hero h1 span { display: block; color: var(--zp-accent-text); }
+.how-lead { max-width: 52ch; margin-top: 16px; font-size: 16px; line-height: 1.7; }
+.how-hero-art { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; max-height: 270px; object-fit: contain; }
+
+.how-process { padding-block: var(--how-space); background: var(--zp-surface); }
+.how-process-title {
+  max-width: 760px;
+  margin: 0 auto 24px;
+  text-align: center;
+  font-size: clamp(23px, 2.5vw, 30px);
+}
+.how-step-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+.how-step-tab {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 10px;
+  border: 1px solid var(--zp-border);
+  border-radius: 9px;
+  background: var(--zp-surface);
+  color: var(--zp-forest);
+  text-align: left;
+  font: 600 14px/1.3 var(--zp-font-body);
+  cursor: pointer;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.how-step-tab:hover { background: var(--zp-warm); }
+.how-step-tab[data-state="completed"] {
+  border-color: #9ecbb4;
+  background: #f2f9f4;
+  color: var(--zp-forest);
+}
+.how-step-tab[data-state="completed"] .how-number {
+  background: var(--zp-mint);
+  color: var(--zp-forest);
+}
+.how-step-tab[aria-selected="true"] {
+  border-color: var(--zp-emerald);
+  background: var(--zp-mint);
+  color: var(--zp-forest);
+}
+.how-number {
+  display: inline-grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--zp-warm);
+  color: var(--zp-accent-text);
+  font: 700 16px/1 var(--zp-font-heading);
+  font-variant-numeric: tabular-nums;
+}
+.how-step-tab[aria-selected="true"] .how-number {
+  background: var(--zp-forest);
+  color: #fff;
+}
+.how-tab-title { display: block; min-width: 0; overflow-wrap: anywhere; }
+.how-stepper-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  margin-top: 12px;
+}
+.how-step-active-name { display: none; }
+.how-step-count {
+  margin: 0;
+  color: var(--zp-accent-text);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.how-progress {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--zp-border);
+}
+.how-progress-value {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--zp-emerald);
+  transition: width 220ms ease;
+}
+
+.how-step-panel { margin-top: 26px; }
+.how-step-panel:focus-visible { outline: 3px solid var(--zp-accent-text); outline-offset: 5px; }
+.how-step-panel-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(24px, 3vw, 40px);
+  min-height: 330px;
+}
+.how-illustration {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 340px;
+  padding: clamp(12px, 2.5vw, 24px);
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--zp-border);
+  border-radius: 14px;
+  background: var(--zp-mint);
+}
+.how-illustration > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 360px;
+  max-height: 100%;
+}
+.how-step-copy {
+  display: grid;
+  align-self: stretch;
+  justify-self: stretch;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+.how-step-copy-main { width: min(100%, 48ch); align-self: center; }
+.how-step-copy h3 { margin: 8px 0 12px; font-size: clamp(28px, 3vw, 38px); }
+.how-step-copy-main > p { margin: 0; font-size: 16px; line-height: 1.75; }
+.how-membership-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  color: var(--zp-accent-text);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.how-membership-link svg { width: 18px; height: 18px; }
+.how-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+.how-step-button {
+  display: inline-flex;
+  box-sizing: border-box;
+  flex: 0 0 136px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 136px;
+  height: 48px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 12px;
+  border: 1px solid var(--zp-control-border);
+  border-radius: var(--zp-control-radius);
+  background: var(--zp-surface);
+  color: var(--zp-forest);
+  font: 600 14px/1.4 var(--zp-font-body);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.how-step-button:hover:not(:disabled) { background: var(--zp-warm); }
+.how-step-button:disabled { border-color: var(--zp-border); color: var(--zp-muted); cursor: not-allowed; }
+.how-step-button.how-next { border-color: var(--zp-forest); background: var(--zp-forest); color: #fff; }
+.how-step-button.how-next:hover { background: var(--zp-accent-text); }
+.how-step-button svg { flex: 0 0 18px; width: 18px; height: 18px; }
+.how-controls :focus-visible, .how-step-tab:focus-visible {
+  outline: 3px solid var(--zp-accent-text);
+  outline-offset: 3px;
+}
+
+.how-eligibility { padding-block: var(--how-space); background: var(--zp-warm); }
+.how-note { max-width: 860px; gap: 20px; }
+.how-mark {
+  display: grid;
+  flex: 0 0 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--zp-control-border);
+  border-radius: 50%;
+  color: var(--zp-accent-text);
+}
+.how-mark svg { width: 22px; height: 22px; }
+.how-note h2 { font-size: clamp(24px, 2.2vw, 30px); }
+.how-note p, .how-next p { margin-top: 12px; max-width: 68ch; }
+.how-page > section.how-next { padding-block: var(--how-space); background: var(--zp-forest); }
+.how-next-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; }
+.how-next h2 { color: var(--zp-surface); }
+.how-next p { color: var(--zp-on-dark-muted); }
+.how-next .zp-actions { margin: 0; }
+.how-page .how-register { color: var(--zp-surface); border-color: var(--zp-control-border); }
+.how-next a:focus-visible { outline: 3px solid var(--zp-lime); }
+.how-note { display: flex; align-items: flex-start; }
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .how-step-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 767px) {
+  .how-page {
+    --how-space: 28px;
+    --how-nav-offset: 64px;
+    --zp-space-gutter: clamp(14px, 4vw, 24px);
+  }
+  .how-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 22px; }
+  .how-hero h1 { font-size: clamp(28px, 7.5vw, 38px); }
+  .how-lead { margin-top: 12px; font-size: clamp(14.5px, 3.8vw, 16px); line-height: 1.6; }
+  .how-hero-art { max-height: 170px; }
+  .how-page .zp-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 16px; }
+  .how-page .zp-button { width: 100%; }
+  .how-process { padding-block: 22px 28px; }
+  .how-process-title { margin-bottom: 14px; font-size: clamp(20px, 5.2vw, 24px); }
+  .how-step-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .how-step-tab { justify-content: center; min-width: 0; min-height: 44px; padding: 0; border-radius: 8px; }
+  .how-step-tab .how-number {
+    flex-basis: auto;
     width: 100%;
-    background: #ffffff;
-    color:#15803d;
-    font-family: Arial, sans-serif;
-}
-
-/* HERO */
-.full-how-hero {
-    padding: 100px 20px;
-    text-align: center;
-    background: #528675;
-    color: white;
-}
-
-.full-how-tag {
-    padding: 10px 20px;
-    border: 1px solid white;
-    border-radius: 30px;
-    font-size: 12px;
-    letter-spacing: 2px;
-}
-
-.full-how-hero h1 {
-    font-size: clamp(35px, 5vw, 55px);
-    margin: 30px 0 20px;
-}
-
-.full-how-hero h1 span {
-    color: #e0f4b9;
-}
-
-.full-how-hero p {
-    max-width: 650px;
-    margin: auto;
-    line-height: 1.8;
-    font-size: 17px;
-}
-
-.full-how-button {
-    display: inline-block;
-    margin-top: 30px;
-    padding: 15px 30px;
-    background: white;
-    color: #528675;
+    height: 100%;
     border-radius: 7px;
-    text-decoration: none;
-    font-weight: bold;
-}
-
-/* STEPS */
-.full-how-steps {
-    padding: 85px 9%;
-}
-
-.full-how-heading {
-    text-align: center;
-    margin-bottom: 45px;
-}
-
-.full-how-heading span,
-.full-how-features span {
-    color: #528675;
-    font-size: 13px;
-    font-weight: bold;
-    letter-spacing: 2px;
-}
-
-.full-how-heading h2 {
-    font-size: 35px;
-}
-
-.full-how-heading p {
-    color: #77847c;
-}
-
-.full-how-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 25px;
-}
-
-.full-how-card {
-    padding: 30px;
-    background: #f4f8f5;
-    border-radius: 12px;
-    border-bottom: 4px solid #528675;
-    transition: 0.3s;
-}
-
-.full-how-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-}
-
-.full-how-card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    color: #528675;
-    font-size: 24px;
-    font-weight: bold;
-}
-
-.full-how-icon {
-    font-size: 35px;
-}
-
-.full-how-card h3 {
-    margin-top: 25px;
-    color: #315e4e;
-}
-
-.full-how-card p {
-    color: #77847c;
+    background: transparent;
+    color: inherit;
     font-size: 14px;
-    line-height: 1.8;
-}
-
-/* FEATURES */
-.full-how-features {
-    display: flex;
+  }
+  .how-step-tab[data-state="completed"] {
+    border-color: #8bc2a5;
+    background: #eef8f1;
+    color: var(--zp-forest);
+  }
+  .how-step-tab[data-state="completed"] .how-number {
+    background: transparent;
+    color: var(--zp-accent-text);
+  }
+  .how-step-tab[aria-selected="true"] {
+    border-color: var(--zp-forest);
+    background: var(--zp-forest);
+    color: #fff;
+  }
+  .how-step-tab[aria-selected="true"] .how-number { background: var(--zp-forest); color: #fff; }
+  .how-tab-title { display: none; }
+  .how-stepper-status { min-height: 36px; margin-top: 10px; gap: 8px; }
+  .how-step-active-name {
+    display: inline-flex;
+    flex: 1 1 auto;
+    min-width: 0;
     align-items: center;
-    justify-content: space-between;
-    gap: 50px;
-    padding: 85px 10%;
-    background: #f4f8f5;
-}
-
-.full-how-features > div {
-    flex: 1;
-}
-
-.full-how-features h2 {
-    font-size: 35px;
+    gap: 8px;
+    color: var(--zp-forest);
+    font-size: 14px;
+    font-weight: 650;
     line-height: 1.3;
-}
-
-.full-how-features p {
-    color: #77847c;
-    line-height: 1.9;
-}
-
-.full-how-feature-list {
+  }
+  .how-step-active-name .how-number { flex: 0 0 28px; width: 28px; height: 28px; background: var(--zp-mint); font-size: 12px; }
+  .how-step-count { flex: 0 0 auto; font-size: 12px; white-space: nowrap; }
+  .how-step-panel { margin-top: 16px; }
+  .how-step-panel-content { grid-template-columns: minmax(0, 1fr); gap: 18px; min-height: 0; }
+  .how-illustration {
+    aspect-ratio: 16 / 10;
+    max-height: 220px;
+    padding: 12px;
+  }
+  .how-illustration > svg {
+    width: 100%;
+    height: 100%;
+    max-width: 280px;
+    max-height: 100%;
+  }
+  .how-step-copy {
+    grid-template-rows: auto auto;
+    min-height: 0;
+    gap: 18px;
+  }
+  .how-step-copy-main { width: 100%; align-self: start; }
+  .how-step-copy h3 {
+    margin: 0 0 8px;
+    font-size: clamp(22px, 6.2vw, 28px);
+    line-height: 1.18;
+  }
+  .how-step-copy-main > p {
+    font-size: clamp(14.5px, 3.8vw, 16px);
+    line-height: 1.6;
+    overflow-wrap: break-word;
+  }
+  .how-controls {
     display: grid;
-    gap: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .how-step-button {
+    width: 100%;
+    min-height: 44px;
+    height: 46px;
+    padding: 0 10px;
+    font-size: 13.5px;
+  }
+  .how-note { gap: 14px; }
+  .how-mark { flex-basis: 36px; height: 36px; }
+  .how-next-inner { align-items: flex-start; flex-direction: column; }
+  .how-next .zp-actions { width: 100%; }
+}
+@media (max-width: 767px) and (max-height: 520px) {
+  .how-hero-grid { padding-block: 16px; }
+  .how-hero-art { max-height: 140px; }
+  .how-process { padding-block: 16px 24px; }
+  .how-illustration { max-height: 180px; padding: 10px; }
 }
 
-.full-how-feature-list div {
-    padding: 18px;
-    background: white;
-    border-radius: 8px;
-    color: #315e4e;
-    font-weight: bold;
+@media (prefers-reduced-motion: no-preference) {
+  .how-step-panel-content { animation: how-step-enter 220ms cubic-bezier(.16, 1, .3, 1) both; }
 }
-
-/* NOTE */
-.full-how-note {
-    padding: 65px 10%;
-    text-align: center;
+@keyframes how-step-enter {
+  from { opacity: .7; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
-.full-how-note h2 {
-    font-size: 30px;
-}
-
-.full-how-note p {
-    max-width: 750px;
-    margin: auto;
-    color: #77847c;
-    line-height: 1.9;
-}
-
-/* CTA */
-.full-how-cta {
-    padding: 75px 20px;
-    text-align: center;
-    background: #528675;
-    color: white;
-}
-
-.full-how-cta h2 {
-    font-size: 35px;
-}
-
-.full-how-cta p {
-    line-height: 1.8;
-}
-
-.full-how-cta a {
-    display: inline-block;
-    margin-top: 20px;
-    padding: 15px 30px;
-    background: white;
-    color: #528675;
-    border-radius: 7px;
-    text-decoration: none;
-    font-weight: bold;
-}
-
-/* RESPONSIVE */
-@media (max-width: 850px) {
-    .full-how-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (max-width: 600px) {
-    .full-how-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .full-how-features {
-        flex-direction: column;
-        padding: 60px 7%;
-    }
-
-    .full-how-features h2 {
-        font-size: 28px;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .how-page *, .how-page *::before, .how-page *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }

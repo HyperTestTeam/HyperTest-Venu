@@ -690,37 +690,20 @@ class GoogleLoginView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
-        applicants = Applicant.objects.filter(email__iexact=google_user["email"])
-
-        if applicants.count() == 0:
-            return Response(
-                {
-                    "error": "No ZayloPe account found for this Google email. Please register first.",
-                    "email": google_user["email"],
-                    "name": google_user["name"],
-                    "needs_registration": True,
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        if applicants.count() > 1:
-            return Response(
-                {"error": "Applicant account lookup failed."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        applicant = applicants.first()
-
-        if not applicant.email_verified:
-            return Response(
-                {
-                    "error": "Please verify your email during registration first.",
-                    "email": applicant.email,
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        return _issue_applicant_auth_response(applicant)
+        return Response(
+            {
+                "message": "Login successful.",
+                "token": token.key,
+                "email": applicant.email,
+                "role": applicant.role,
+                "user": {
+                    "first_name": user.first_name,
+                    "email": user.email,
+                    "role": applicant.role
+                }
+            },
+            status=status.HTTP_200_OK
+        )
 
 
 # =========================================================

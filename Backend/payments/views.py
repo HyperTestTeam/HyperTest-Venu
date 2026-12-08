@@ -30,6 +30,7 @@ from registrations.models import (
 REGISTRATION_AMOUNT = 599
 REGISTRATION_CURRENCY = "INR"
 INITIAL_COUPON_COINS = 2000
+AFFILIATE_ROLE = "ZP-Affiliate"
 
 
 # ==========================================
@@ -220,8 +221,18 @@ class PaymentVerifyView(APIView):
                     applicant=payment.applicant
                 ).first()
 
-                if membership and membership.status == "ACTIVE" and not membership.membership_id:
-                    membership.save()
+                if membership and membership.status == "ACTIVE":
+
+                    # Assign role for an already completed registration.
+                    if payment.applicant.role != AFFILIATE_ROLE:
+                        payment.applicant.role = AFFILIATE_ROLE
+                        payment.applicant.save(
+                            update_fields=["role"]
+                        )
+
+                    if not membership.membership_id:
+                        membership.save()
+                        membership.refresh_from_db()
 
                 wallet = CouponCoinWallet.objects.filter(
                     applicant=payment.applicant
@@ -231,6 +242,7 @@ class PaymentVerifyView(APIView):
                     "message": "Payment already verified successfully.",
                     "verified": True,
                     "payment_status": payment.status,
+                    "role": payment.applicant.role,
                     "membership_status": (
                         membership.status if membership else ""
                     ),
@@ -326,8 +338,22 @@ class PaymentVerifyView(APIView):
                         applicant=locked_payment.applicant
                     ).first()
 
-                    if membership and membership.status == "ACTIVE" and not membership.membership_id:
-                        membership.save()
+                    if membership and membership.status == "ACTIVE":
+
+                        applicant = Applicant.objects.select_for_update().get(
+                            id=locked_payment.applicant_id
+                        )
+
+                        if applicant.role != AFFILIATE_ROLE:
+                            applicant.role = AFFILIATE_ROLE
+                            applicant.save(update_fields=["role"])
+
+                        if not membership.membership_id:
+                            membership.save()
+                            membership.refresh_from_db()
+
+                    else:
+                        applicant = locked_payment.applicant
 
                     wallet = CouponCoinWallet.objects.filter(
                         applicant=locked_payment.applicant
@@ -337,6 +363,7 @@ class PaymentVerifyView(APIView):
                         "message": "Payment already verified successfully.",
                         "verified": True,
                         "payment_status": locked_payment.status,
+                        "role": applicant.role,
                         "membership_status": (
                             membership.status if membership else ""
                         ),
@@ -403,6 +430,22 @@ class PaymentVerifyView(APIView):
                 membership.refresh_from_db()
 
                 # ==========================================
+                # ASSIGN AFFILIATE ROLE
+                # ==========================================
+
+                applicant = Applicant.objects.select_for_update().get(
+                    id=locked_payment.applicant_id
+                )
+
+                if membership.status == "ACTIVE":
+
+                    applicant.role = AFFILIATE_ROLE
+
+                    applicant.save(
+                        update_fields=["role"]
+                    )
+
+                # ==========================================
                 # CREATE OR RETRIEVE COUPON COIN WALLET
                 # ==========================================
 
@@ -459,6 +502,8 @@ class PaymentVerifyView(APIView):
                 "razorpay_payment_id": razorpay_payment_id,
 
                 "payment_status": locked_payment.status,
+
+                "role": applicant.role,
 
                 "membership_status": membership.status,
 

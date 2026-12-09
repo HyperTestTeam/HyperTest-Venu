@@ -8,6 +8,12 @@ import BrandLogo from '../DashboardCompat';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
 import useWelcomeController from '../onboarding/useWelcomeController';
+import {
+  getStoredNotifications,
+  saveStoredNotifications,
+  subscribeNotifications,
+  syncBackendNotifications,
+} from '../notifications/notificationStore';
 import '../styles/affiliate-dashboard.css';
 import '../styles/affiliate-dashboard-refinements.css';
 import { environment } from '../DashboardCompat';
@@ -44,7 +50,34 @@ export default function AffiliateDashboardLayout() {
   const [menuState, setMenuState] = useState({ open: false, routeKey: '' });
   const [panelState, setPanelState] = useState({ name: '', routeKey: '' });
   const [search, setSearch] = useState('');
-  const [notifications, setNotifications] = useState([]); const [toast, setToast] = useState('');
+  const [notifications, setNotificationsState] = useState(() => getStoredNotifications());
+  const [toast, setToast] = useState('');
+
+  const setNotifications = useCallback((updater) => {
+    setNotificationsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveStoredNotifications(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeNotifications((next) => {
+      setNotificationsState(next);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!hasToken) return undefined;
+    syncBackendNotifications();
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncBackendNotifications();
+      }
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [hasToken]);
   const [onboard, setOnboard] = useState(null); const header = useRef(null); const sidebar = useRef(null); const main = useRef(null); const dashboardScroll = useRef(null); const panelButton = useRef(null);
   const menu = menuState.open && menuState.routeKey === routeKey && onboard === null;
   const panel = panelState.routeKey === routeKey ? panelState.name : '';

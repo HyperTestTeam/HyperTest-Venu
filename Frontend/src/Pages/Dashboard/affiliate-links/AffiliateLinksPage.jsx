@@ -4,6 +4,7 @@ import CopyLinkButton from './CopyLinkButton';
 import { useAffiliateLink } from './useAffiliateLink';
 import SectionHeader from '../components/AffiliateSectionHeader';
 import { products as fallbackSampleProducts } from '../mocks/productCatalogMockData';
+import { pushNotification } from '../notifications/notificationStore';
 import './affiliate-links.css';
 
 const tools = ['Product preview'];
@@ -262,6 +263,14 @@ export default function AffiliateLinksPage({
                             { product, created: new Date().toLocaleTimeString('en-IN') },
                             ...items,
                           ].slice(0, 10));
+                          pushNotification({
+                            title: `Link preview ready: ${product.name}`,
+                            text: `Selected ${product.name} (+${product.rate}% comm.) in Link Converter.`,
+                            category: 'Link Tools',
+                            actionLabel: 'Open Link Converter',
+                            actionRoute: 'converter',
+                            dedupeKey: `preview:${product.id}`,
+                          });
                         }}
                       >
                         <img

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import API from "../../Services/api";
 import { earningsSessionStore } from "../Dashboard/services/earningsSessionStore";
+import { pushNotification } from "../Dashboard/notifications/notificationStore";
 import "./MyEarnings.css";
 
 const EMPTY_EARNINGS = {
@@ -530,6 +531,14 @@ function MyEarnings({ demoMode = false }) {
 
             setAmount("");
             setUpiId("");
+
+            pushNotification({
+                title: "Withdrawal request submitted",
+                text: `₹${withdrawalAmount.toFixed(2)} via ${paymentMethod === "BANK" ? "Bank Account" : "UPI"} (${withdrawalStatus || "PROCESSING"}).`,
+                category: "Earnings",
+                actionLabel: "View My Earnings",
+                actionRoute: "earnings",
+            });
 
             await fetchAllData(0, { force: true });
         } catch (err) {

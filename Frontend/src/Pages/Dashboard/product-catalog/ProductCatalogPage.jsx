@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Search, SlidersHorizontal, X, LayoutGrid, Shirt, Tag, Sparkles, Home, Footprints } from 'lucide-react';
+import { Search, SlidersHorizontal, X, LayoutGrid, Shirt, Tag, Sparkles, Home, Footprints, ChevronDown } from 'lucide-react';
 import AffiliateDialog from '../components/AffiliateDialog';
 import { ProductGridSkeleton } from './components/ProductCardSkeleton';
 import CollectionComingSoon from './components/CollectionComingSoon';
 import { productMoney } from './components/productPresentation';
 import {
-  extractCatalogCategories,
+  catalogAvailability,
+  catalogOfferMatches,
+  catalogPageProducts,
+  filterScopedCatalogProducts,
+  catalogFacetId,
   supportedCatalogSorts,
-  isActiveFlashDeal,
-  isCatalogProductEligible,
 } from '../services/productCatalogService';
 import {
   EMPTY_FILTER_DRAFT,
@@ -19,11 +21,12 @@ import {
   clampMinSliderValue,
   computePriceBounds,
   formatProductCountLabel,
-  getSubcategoriesForSelection,
+  getCategoryGroups,
+  scopeFilterDraft,
+  selectedFacets,
   parseDraftFromParams,
   resetFilterParams,
   roundPrice,
-  selectStoreProducts,
   validateFilterDraft,
 } from './storeFilterHelpers';
 import './store-discovery.css';
@@ -40,6 +43,7 @@ const filterLabels = {
   q: 'Search',
   category: 'Category',
   brand: 'Brand',
+  availability: 'Availability',
   subcategory: 'Subcategory',
   minPrice: 'Min price',
   maxPrice: 'Max price',
@@ -59,6 +63,33 @@ function categoryIcon(name) {
   if (/home|living/i.test(name)) return Home;
   if (/footwear|shoe/i.test(name)) return Footprints;
   return Tag;
+}
+
+const availabilityLabels = { 'in-stock': 'In stock', 'out-of-stock': 'Out of stock' };
+const choiceKeys = ['category', 'subcategory', 'brand', 'availability'];
+const offerTypes = ['flash', 'trending', 'top'];
+const noOffers = { flash: false, trending: false, top: false };
+
+function FilterSection({ title, initiallyOpen = false, children }) {
+  return (
+    <details className="zs-filter-section" open={initiallyOpen}>
+      <summary tabIndex={0}>
+        {title}
+        <ChevronDown size={18} aria-hidden="true" />
+      </summary>
+      <div className="zs-filter-options">{children}</div>
+    </details>
+  );
+}
+
+function FacetRow({ name, count, checked, onChange }) {
+  return (
+    <label className="zs-checkbox">
+      <input type="checkbox" checked={checked} onChange={onChange} />
+      <span className="zs-facet-name">{name}</span>
+      <span className="zs-facet-count" aria-label={`${count} products`}>{count}</span>
+    </label>
+  );
 }
 
 function blockNegativeKey(event) {
@@ -87,99 +118,69 @@ export default function ProductCatalogPage({
   const paramsKey = params.toString();
   const limit = pagination.key === paramsKey ? pagination.limit : 24;
 
-  const categories = useMemo(() => extractCatalogCategories(catalog), [catalog]);
-  const eligibleCatalog = useMemo(() => catalog.filter(isCatalogProductEligible), [catalog]);
-  const baseCatalog = useMemo(() => (
-    page === 'store' ? eligibleCatalog : selectStoreProducts(eligibleCatalog, { page })
-  ), [eligibleCatalog, page]);
-
-  const priceBounds = useMemo(() => computePriceBounds(baseCatalog), [baseCatalog]);
-  const hierarchy = useMemo(() => buildCategoryHierarchy(baseCatalog), [baseCatalog]);
-  const selectedCategories = useMemo(
-    () => String(draft.category || '').split(',').filter(Boolean),
-    [draft.category],
-  );
-  const selectedSubcategories = useMemo(
-    () => String(draft.subcategory || '').split(',').filter(Boolean),
-    [draft.subcategory],
-  );
-  const selectedBrands = useMemo(
-    () => String(draft.brand || '').split(',').filter(Boolean),
-    [draft.brand],
-  );
-  const subcategories = useMemo(
-    () => getSubcategoriesForSelection(hierarchy, selectedCategories),
-    [hierarchy, selectedCategories],
-  );
-  const brands = useMemo(
-    () => [...new Set(baseCatalog.map(p => p.brand).filter(Boolean))].sort(),
-    [baseCatalog],
-  );
-  const discountOptions = useMemo(() => buildDiscountOptions(baseCatalog), [baseCatalog]);
-
+  const baseCatalog = useMemo(() => catalogPageProducts(catalog, page), [catalog, page]);
   const queryText = params.get('q') || '';
-  const sorts = supportedCatalogSorts(catalog, queryText);
+  const hierarchy = useMemo(() => buildCategoryHierarchy(baseCatalog), [baseCatalog]);
+  const applied = useMemo(() => parseDraftFromParams(params), [params]);
+  const selectedCategories = selectedFacets(draft.category);
+  const categoryGroups = getCategoryGroups(hierarchy, selectedCategories);
+  const priceBounds = useMemo(() => computePriceBounds(baseCatalog), [baseCatalog]);
+  const brands = useMemo(() => [...new Map(baseCatalog.filter(p => p.brand)
+    .map(p => [catalogFacetId(p.brand), p.brand]))].sort((a, b) => a[1].localeCompare(b[1])), [baseCatalog]);
+  const discountOptions = useMemo(() => buildDiscountOptions(baseCatalog), [baseCatalog]);
+  const availabilityOptions = [...new Set(baseCatalog.map(catalogAvailability))];
+  const offerKeys = offerTypes.filter(key => baseCatalog.some(product => catalogOfferMatches(product, key))
+    && !(key === 'flash' && page === 'flash-deals') && !(key === 'top' && page === 'top-deals'));
+  const hasEarnings = baseCatalog.some(p => Number.isFinite(p.earningsAmount));
+  const sorts = supportedCatalogSorts(baseCatalog, queryText);
   const selectedSort = sorts.some(o => o.value === sort) ? sort : 'featured';
+  const draftError = validateFilterDraft(draft);
 
-  const capabilities = useMemo(() => ({
-    earnings: baseCatalog.some(p => p.rate > 0),
-    flash: page !== 'flash-deals' && baseCatalog.some(p => isActiveFlashDeal(p)),
-    trending: baseCatalog.some(p => p.isTrending),
-    top: page !== 'top-deals' && baseCatalog.some(p => p.isTodayTopDeal),
-  }), [baseCatalog, page]);
+  const countMatches = filters => filterScopedCatalogProducts(baseCatalog, {
+    ...filters, query: queryText, sort: null,
+  }).length;
 
-  const offerKeys = useMemo(
-    () => ['flash', 'trending', 'top'].filter(key => capabilities[key]),
-    [capabilities],
-  );
-
-  const draftError = useMemo(() => validateFilterDraft(draft), [draft]);
-
-  // Calculate preview count using the exact same selector used by Store results.
-  const draftMatches = useMemo(() => selectStoreProducts(eligibleCatalog, {
-    page,
-    filters: draftError ? { ...draft, minPrice: null, maxPrice: null } : draft,
-    query: queryText,
-    selectedProduct: null,
-    sort: selectedSort,
-  }), [eligibleCatalog, page, draft, draftError, queryText, selectedSort]);
-
-  const chips = [...params.entries()].filter(([key]) => key in filterLabels);
+  const draftMatchCount = draftError ? 0 : countMatches(draft);
+  const chips = [...params.entries()].filter(([key]) => key in filterLabels)
+    .flatMap(([key, value]) => choiceKeys.includes(key)
+      ? selectedFacets(key === 'category' && value === 'All' ? '' : value).map(id => [key, id])
+      : [[key, value]]);
   const activeModalFilterCount = chips.filter(([key]) => !['q', 'product'].includes(key)).length;
-  const clearAll = () => setParams({});
-  const clearOne = key => updateFilter(key, '');
+
+  const commit = next => setParams(applyFilterDraft(params, next));
+  const clearAll = () => {
+    const next = resetFilterParams(params);
+    next.delete('q');
+    setParams(next);
+  };
+  const clearOne = (key, value) => {
+    if (!choiceKeys.includes(key)) {
+      updateFilter(key, '');
+      return;
+    }
+    const remaining = value ? selectedFacets(applied[key]).filter(id => id !== value) : [];
+    commit(scopeFilterDraft({ ...applied, [key]: remaining.join(',') }, hierarchy));
+  };
 
   const openPanel = () => {
-    setDraft(parseDraftFromParams(params));
+    setDraft(scopeFilterDraft(applied, hierarchy));
     setPanelOpen(true);
   };
 
   const apply = event => {
     event.preventDefault();
     if (draftError) return;
-    setParams(applyFilterDraft(params, draft));
-    setPanelOpen(false);
-  };
-
-  const resetFilters = () => {
-    setDraft(EMPTY_FILTER_DRAFT);
-    setParams(resetFilterParams(params));
+    commit(draft);
     setPanelOpen(false);
   };
 
   const toggleFacet = (key, value) => {
     setDraft(current => {
-      const active = String(current[key] || '').split(',').filter(Boolean);
+      const active = selectedFacets(current[key]);
       const nextValues = active.includes(value)
         ? active.filter(item => item !== value)
         : [...active, value];
-      const next = { ...current, [key]: nextValues.join(',') };
-      if (key === 'category') {
-        const validSubs = new Set(getSubcategoriesForSelection(hierarchy, nextValues).map(sub => sub.id));
-        const keptSubs = String(current.subcategory || '').split(',').filter(sub => validSubs.has(sub));
-        next.subcategory = keptSubs.join(',');
-      }
-      return next;
+      return scopeFilterDraft({ ...current, [key]: nextValues.join(',') }, hierarchy);
     });
   };
 
@@ -210,25 +211,33 @@ export default function ProductCatalogPage({
     }));
   };
 
-  const facetCount = (key, value) => {
-    const scopedFilters = {
-      ...draft,
-      ...(key === 'category' ? { subcategory: '' } : {}),
-      ...(key === 'minDiscount' ? { maxDiscount: null } : {}),
-      [key]: value,
-    };
-    return selectStoreProducts(eligibleCatalog, {
-      page,
-      filters: draftError ? { ...scopedFilters, minPrice: null, maxPrice: null } : scopedFilters,
-      query: queryText,
-      selectedProduct: null,
-      sort: selectedSort,
-    }).length;
-  };
+  const facetCount = (key, value) => countMatches({
+    ...draft,
+    ...(key === 'category' ? { subcategory: '' } : {}),
+    ...(key === 'minDiscount' ? { maxDiscount: null } : {}),
+    ...(offerTypes.includes(key) ? noOffers : {}),
+    [key]: value,
+  });
+
+  const renderFacet = (key, id, name) => (
+    <FacetRow
+      key={id}
+      name={name}
+      count={facetCount(key, id)}
+      checked={selectedFacets(draft[key]).includes(id)}
+      onChange={() => toggleFacet(key, id)}
+    />
+  );
 
   const chipText = (key, value) => {
-    if (key === 'category') return categories.find(c => c.id === value)?.name || value;
-    if (key === 'subcategory') return value.split(',').map(id => subcategories.find(s => s.id === id)?.name || id).join(', ');
+    if (key === 'category') return hierarchy.find(c => c.id === value)?.name || value;
+    if (key === 'subcategory') {
+      const parent = hierarchy.find(c => c.subcategories.some(sub => sub.id === value));
+      const name = parent?.subcategories.find(sub => sub.id === value)?.name;
+      return name ? `${parent.name} / ${name}` : value;
+    }
+    if (key === 'brand') return brands.find(([id]) => id === value)?.[1] || value;
+    if (key === 'availability') return availabilityLabels[value] || value;
     if (key === 'minPrice' || key === 'maxPrice' || key === 'minEarnings' || key === 'maxEarnings') {
       const n = Number(value);
       return Number.isFinite(n) ? productMoney(n) : value;
@@ -284,24 +293,24 @@ export default function ProductCatalogPage({
       <nav className="zs-categories" aria-label="Product categories">
         <button
           type="button"
-          aria-pressed={!params.get('category') || params.get('category') === 'All'}
+          aria-pressed={!applied.category}
           onClick={() => clearOne('category')}
         >
           <LayoutGrid size={18} aria-hidden="true" />
           All products
         </button>
-        {categories.map(category => {
+        {hierarchy.map(category => {
           const Icon = categoryIcon(category.name);
           return (
             <button
               type="button"
               key={category.id}
-              aria-pressed={params.get('category') === category.id || params.get('category') === category.name}
-              onClick={() => updateFilter('category', category.id)}
+              aria-pressed={selectedFacets(applied.category).includes(category.id)}
+              onClick={() => commit(scopeFilterDraft({ ...applied, category: category.id }, hierarchy))}
             >
               <Icon size={18} aria-hidden="true" />
               {category.name}
-              <span>{category.count}</span>
+              <span>{countMatches({ ...applied, category: category.id, subcategory: '' })}</span>
             </button>
           );
         })}
@@ -341,16 +350,16 @@ export default function ProductCatalogPage({
           {chips.map(([key, value]) => (
             <button
               type="button"
-              key={key}
-              onClick={() => clearOne(key)}
-              aria-label={`Remove ${filterLabels[key]} filter`}
+              key={`${key}:${value}`}
+              onClick={() => clearOne(key, value)}
+              aria-label={`Remove ${filterLabels[key]} filter${chipText(key, value) ? `: ${chipText(key, value)}` : ''}`}
             >
               {filterLabels[key]}
               {chipText(key, value) ? `: ${chipText(key, value)}` : ''}
               <X size={14} aria-hidden="true" />
             </button>
           ))}
-          <button type="button" onClick={clearAll}>Clear all</button>
+          <button type="button" onClick={clearAll}>Clear All</button>
         </div>
       )}
 
@@ -369,7 +378,7 @@ export default function ProductCatalogPage({
         <div className="zs-grid-wrap"><ProductGridSkeleton /></div>
       ) : filtered.length > 0 ? (
         <div className="af-product-grid zs-grid" aria-busy={refreshing}>
-          {filtered.slice(0, limit).map(p => card(p, page === 'most-shared', false))}
+          {filtered.slice(0, limit).map(p => card(p, page === 'most-shared', false, page === 'store'))}
         </div>
       ) : null}
 
@@ -380,7 +389,7 @@ export default function ProductCatalogPage({
               <Search size={32} aria-hidden="true" />
               <h2>No matching products</h2>
               <p>Try another search or clear your filters.</p>
-              {chips.length > 0 && <button type="button" onClick={clearAll}>Clear all</button>}
+              {chips.length > 0 && <button type="button" onClick={clearAll}>Clear All</button>}
             </div>
           )
           : <CollectionComingSoon collection={page === 'store' ? 'store' : page} variant="empty" />
@@ -409,110 +418,61 @@ export default function ProductCatalogPage({
           {titleId => (
             <form onSubmit={apply} noValidate>
               <header className="zs-filter-header">
-                <span className="zs-sheet-handle" aria-hidden="true" />
                 <h2 id={titleId}>Filter products</h2>
               </header>
 
               <div className="zs-filter-content">
-                {hierarchy.length === 1 && subcategories.length <= 1 ? (
-                  <div className="zs-filter-summary-card" aria-label="Category summary">
-                    <div>
-                      <span className="zs-filter-summary-kicker">Category</span>
-                      <strong>
-                        {hierarchy[0].name}
-                        {subcategories[0] ? ` · ${subcategories[0].name}` : ''}
-                      </strong>
-                    </div>
-                    <span className="zs-filter-summary-count">{hierarchy[0].count}</span>
-                  </div>
-                ) : (
-                  <>
-                    {hierarchy.length === 1 ? (
-                      <div className="zs-filter-summary-card" aria-label="Category summary">
-                        <div>
-                          <span className="zs-filter-summary-kicker">Category</span>
-                          <strong>{hierarchy[0].name}</strong>
-                        </div>
-                        <span className="zs-filter-summary-count">{hierarchy[0].count}</span>
-                      </div>
-                    ) : hierarchy.length > 1 && (
-                      <fieldset className="zs-filter-section">
-                        <legend>Categories</legend>
-                        <div className="zs-facet-options">
-                          {hierarchy.map(cat => (
-                            <label className="zs-checkbox" key={cat.id}>
-                              <input
-                                type="checkbox"
-                                checked={selectedCategories.includes(cat.id)}
-                                onChange={() => toggleFacet('category', cat.id)}
-                              />
-                              <span className="zs-facet-name">{cat.name}</span>
-                              <span className="zs-facet-count">{facetCount('category', cat.id)}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                    )}
+                <FilterSection title="Categories" initiallyOpen>
+                  {hierarchy.length ? hierarchy.map(category => renderFacet('category', category.id, category.name))
+                    : <p className="zs-filter-note">No categories available.</p>}
+                </FilterSection>
 
-                    {subcategories.length === 1 ? (
-                      <div className="zs-filter-summary-card" aria-label="Subcategory summary">
-                        <div>
-                          <span className="zs-filter-summary-kicker">Subcategory</span>
-                          <strong>{subcategories[0].name}</strong>
-                        </div>
-                        <span className="zs-filter-summary-count">{facetCount('subcategory', subcategories[0].id)}</span>
-                      </div>
-                    ) : subcategories.length > 1 && (
-                      <fieldset className="zs-filter-section">
-                        <legend>Subcategories</legend>
-                        <div className="zs-facet-options">
-                          {subcategories.map(sub => (
-                            <label className="zs-checkbox" key={sub.id}>
-                              <input
-                                type="checkbox"
-                                checked={selectedSubcategories.includes(sub.id)}
-                                onChange={() => toggleFacet('subcategory', sub.id)}
-                              />
-                              <span className="zs-facet-name">{sub.name}</span>
-                              <span className="zs-facet-count">{facetCount('subcategory', sub.id)}</span>
-                            </label>
-                          ))}
-                        </div>
+                {categoryGroups.some(category => category.subcategories.length > 0) && (
+                  <FilterSection title="Subcategories">
+                    {categoryGroups.filter(category => category.subcategories.length > 0).map(category => (
+                      <fieldset className="zs-subcategory-group" key={category.id}>
+                        <legend>{category.name}</legend>
+                        {category.subcategories.map(sub => renderFacet('subcategory', sub.id, sub.name))}
                       </fieldset>
-                    )}
-                  </>
+                    ))}
+                  </FilterSection>
                 )}
 
-                {brands.length === 1 ? (
-                  <div className="zs-filter-summary-card" aria-label="Brand summary">
-                    <div>
-                      <span className="zs-filter-summary-kicker">Brand</span>
-                      <strong>{brands[0]}</strong>
+                {hasEarnings && (
+                  <FilterSection title="Potential earnings (₹)">
+                    <div className="zs-range">
+                      <label>
+                        Minimum
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          placeholder="From ₹0"
+                          value={draft.minEarnings === null ? '' : String(draft.minEarnings)}
+                          onKeyDown={blockNegativeKey}
+                          onChange={e => handleNumberInput('minEarnings', e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Maximum
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          placeholder="No limit"
+                          value={draft.maxEarnings === null ? '' : String(draft.maxEarnings)}
+                          onKeyDown={blockNegativeKey}
+                          onChange={e => handleNumberInput('maxEarnings', e.target.value)}
+                        />
+                      </label>
                     </div>
-                    <span className="zs-filter-summary-count">{facetCount('brand', brands[0])}</span>
-                  </div>
-                ) : brands.length > 1 && (
-                  <fieldset className="zs-filter-section">
-                    <legend>Brands</legend>
-                    <div className="zs-facet-options">
-                      {brands.map(brand => (
-                        <label className="zs-checkbox" key={brand}>
-                          <input
-                            type="checkbox"
-                            checked={selectedBrands.includes(brand)}
-                            onChange={() => toggleFacet('brand', brand)}
-                          />
-                          <span className="zs-facet-name">{brand}</span>
-                          <span className="zs-facet-count">{facetCount('brand', brand)}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                  </FilterSection>
                 )}
 
                 {priceBounds.count > 0 && (
-                  <fieldset className="zs-filter-section">
-                    <legend>Price range (₹)</legend>
+                  <FilterSection title="Price range (₹)">
                     {priceBounds.hasRange ? (
                       <div className="zs-dual-slider">
                         <div className="zs-dual-slider-track" role="group" aria-label="Price range slider">
@@ -550,11 +510,7 @@ export default function ProductCatalogPage({
                           <span>{productMoney(priceBounds.max)}</span>
                         </div>
                       </div>
-                    ) : (
-                      <p className="zs-filter-note">
-                        {priceBounds.count === 1 ? 'This eligible product is' : 'All eligible products are'} priced at {productMoney(priceBounds.min)}.
-                      </p>
-                    )}
+                    ) : null}
 
                     <div className="zs-range">
                       <label>
@@ -584,12 +540,11 @@ export default function ProductCatalogPage({
                         />
                       </label>
                     </div>
-                  </fieldset>
+                  </FilterSection>
                 )}
 
                 {discountOptions.length > 0 && (
-                  <fieldset className="zs-filter-section">
-                    <legend>Minimum discount</legend>
+                  <FilterSection title="Customer discount">
                     <div className="zs-discount-chips" role="group" aria-label="Minimum discount options">
                       {discountOptions.map(option => (
                         <button
@@ -604,60 +559,33 @@ export default function ProductCatalogPage({
                         </button>
                       ))}
                     </div>
-                  </fieldset>
-                )}
-
-                {capabilities.earnings && (
-                  <fieldset className="zs-filter-section">
-                    <legend>Potential earnings (₹)</legend>
-                    <div className="zs-range">
-                      <label>
-                        Minimum
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          inputMode="decimal"
-                          placeholder="From ₹0"
-                          value={draft.minEarnings === null ? '' : String(draft.minEarnings)}
-                          onKeyDown={blockNegativeKey}
-                          onChange={e => handleNumberInput('minEarnings', e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        Maximum
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          inputMode="decimal"
-                          placeholder="No limit"
-                          value={draft.maxEarnings === null ? '' : String(draft.maxEarnings)}
-                          onKeyDown={blockNegativeKey}
-                          onChange={e => handleNumberInput('maxEarnings', e.target.value)}
-                        />
-                      </label>
-                    </div>
-                  </fieldset>
+                  </FilterSection>
                 )}
 
                 {offerKeys.length > 0 && (
-                  <fieldset className="zs-filter-section">
-                    <legend>Offers</legend>
-                    <div className="zs-facet-options">
-                      {offerKeys.map(key => (
-                        <label className="zs-checkbox" key={key}>
-                          <input
-                            type="checkbox"
-                            checked={draft[key] === true}
-                            onChange={e => setDraft(current => ({ ...current, [key]: e.target.checked }))}
-                          />
-                          <span className="zs-facet-name">{filterLabels[key]}</span>
-                          <span className="zs-facet-count">{facetCount(key, 'true')}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                  <FilterSection title="Offers">
+                    {offerKeys.map(key => (
+                      <FacetRow
+                        key={key}
+                        name={filterLabels[key]}
+                        count={facetCount(key, true)}
+                        checked={draft[key]}
+                        onChange={() => setDraft(current => ({ ...current, [key]: !current[key] }))}
+                      />
+                    ))}
+                  </FilterSection>
+                )}
+
+                {availabilityOptions.length > 0 && (
+                  <FilterSection title="Availability">
+                    {availabilityOptions.map(id => renderFacet('availability', id, availabilityLabels[id]))}
+                  </FilterSection>
+                )}
+
+                {brands.length > 1 && (
+                  <FilterSection title="Brands">
+                    {brands.map(([id, name]) => renderFacet('brand', id, name))}
+                  </FilterSection>
                 )}
 
                 {draftError && (
@@ -666,11 +594,11 @@ export default function ProductCatalogPage({
               </div>
 
               <footer className="zs-filter-footer">
-                <button type="button" className="zs-filter-reset" onClick={resetFilters}>
-                  Reset all
+                <button type="button" className="zs-filter-reset" onClick={() => setDraft(EMPTY_FILTER_DRAFT)}>
+                  Clear All
                 </button>
                 <button type="submit" className="zs-filter-apply" disabled={Boolean(draftError)}>
-                  {formatProductCountLabel(draftMatches.length)}
+                  <span aria-live="polite">{formatProductCountLabel(draftMatchCount)}</span>
                 </button>
               </footer>
             </form>

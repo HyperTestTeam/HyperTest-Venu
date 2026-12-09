@@ -158,7 +158,7 @@ export default function AffiliateDashboardLayout() {
       userId: auth?.email || '',
       isAuthenticated: Boolean(auth && getAuthToken(sessionStorage) && auth?.email?.trim()),
       authResolved: true,
-      demoMode: environment.mockCatalogEnabled,
+      demoMode: environment.demoAffiliateLinksEnabled,
     });
   }, [auth]);
   const recordAutomaticIntroduction = useWelcomeController({ auth, onboard, setOnboard });
@@ -188,6 +188,9 @@ export default function AffiliateDashboardLayout() {
     copyText,
     notify: setToast,
     mockContentEnabled: environment.mockCatalogEnabled,
+    // Keep the affiliate provider mode in the same authenticated outlet
+    // context consumed by AffiliateDashboardPage and product cards.
+    demoMode: environment.demoAffiliateLinksEnabled,
     logout,
     modalBlocked: onboard !== null || menu || Boolean(panel),
     replayIntroduction: () => {
@@ -252,6 +255,7 @@ export default function AffiliateDashboardLayout() {
       <nav className="af-bottom" aria-label="Quick navigation">
         {['dashboard', 'store', 'converter', 'activity', 'account']
           .map(path => navigation.find(([route]) => route === path))
+          .filter(Boolean)
           .map(([path, label, Icon]) => (
             <NavLink
               end

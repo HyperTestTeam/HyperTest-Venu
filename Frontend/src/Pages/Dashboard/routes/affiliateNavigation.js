@@ -1,7 +1,7 @@
-import { House, Link2, Store, UserRound, Wallet, Activity, Zap, Share2, Tag, GraduationCap, CircleHelp } from 'lucide-react';
+import { House, /* Link2, */ Store, UserRound, Wallet, Activity, Zap, Share2, Tag, GraduationCap, CircleHelp } from 'lucide-react';
 export const navigation = [
   ['dashboard', 'Home', House],
-  ['converter', 'Link Converter', Link2],
+  // ['converter', 'Link Converter', Link2],
   ['store', 'Zaylo Store', Store],
   ['account', 'My Account', UserRound],
   ['earnings', 'My Earnings', Wallet],

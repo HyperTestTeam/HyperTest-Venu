@@ -215,6 +215,10 @@ export default function App() {
                         path="/r/:membershipId/:uniqueId"
                         element={<PublicAffiliateProductPage />}
                     />
+                      <Route
+                        path="/r/:membershipId/:productId/:uniqueId"
+                        element={<PublicAffiliateProductPage />}
+                      />
                     <Route
                         path="/r/:uniqueId"
                         element={<PublicAffiliateProductPage />}

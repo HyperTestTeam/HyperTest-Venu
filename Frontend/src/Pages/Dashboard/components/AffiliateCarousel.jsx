@@ -5,6 +5,7 @@ export default function AffiliateCarousel({ children, label, autoplay = false, s
   const [index, setIndex] = useState(0);
   const [end, setEnd] = useState(false);
   const [pages, setPages] = useState(1);
+  const [overflow, setOverflow] = useState(false);
   const [paused, setPaused] = useState(false);
   const [hover, setHover] = useState(false);
   const count = Array.isArray(children) ? children.length : 1;
@@ -29,6 +30,7 @@ export default function AffiliateCarousel({ children, label, autoplay = false, s
       if (!step || !Number.isFinite(step)) return;
       setIndex(Math.round(el.scrollLeft / step));
       setPages(Math.max(1, Math.min(count, Math.ceil((el.scrollWidth - el.clientWidth - 3) / step) + 1)));
+      setOverflow(el.scrollWidth > el.clientWidth + 3);
       setEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 3);
     };
     const observer = new ResizeObserver(update);
@@ -63,7 +65,7 @@ export default function AffiliateCarousel({ children, label, autoplay = false, s
       }}
     >
       <div className="af-track" ref={track}>{children}</div>
-      <div className="af-carousel-controls">
+      {overflow && <div className="af-carousel-controls">
         <button aria-label={`Previous ${label}`} disabled={index === 0} onClick={() => move(-1)}>
           <ChevronLeft size={17} />
         </button>
@@ -95,7 +97,7 @@ export default function AffiliateCarousel({ children, label, autoplay = false, s
         <button aria-label={`Next ${label}`} disabled={end} onClick={() => move(1)}>
           <ChevronRight size={17} />
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

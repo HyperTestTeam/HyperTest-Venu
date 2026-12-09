@@ -119,3 +119,69 @@ test('ProductCard replaces duplicate unavailable earnings lines and keeps unique
   assert.ok(withRate.includes('60.00'));
   assert.ok(!withRate.includes('Earnings rate not available'));
 });
+
+test('ProductCard displays promotional badges only when showPromotionalBadge is true and preserves stock/availability labels', () => {
+  const cases = [
+    ['Flash Deal', { is_flash_deal: true }],
+    ['Top Deal', { is_today_top_deal: true }],
+    ['Best Seller', { is_best_seller: true }],
+    ['Trending', { is_trending: true }],
+    ['Most Shared', { share_count: 14 }],
+  ];
+  cases.forEach(([label, fields], index) => {
+    const p = product(100 + index, fields);
+    const storeHtml = renderToString(React.createElement(ProductCard, {
+      product: p,
+      popular: true,
+      showPromotionalBadge: true,
+      authContext: { isAuthenticated: false, authResolved: true, demoMode: false },
+    }));
+    assert.ok(storeHtml.includes(`>${label}<`), `Expected ${label} on Store card`);
+
+    const collectionHtml = renderToString(React.createElement(ProductCard, {
+      product: p,
+      popular: true,
+      showPromotionalBadge: false,
+      authContext: { isAuthenticated: false, authResolved: true, demoMode: false },
+    }));
+    assert.ok(!collectionHtml.includes(`>${label}<`), `Did not expect ${label} when showPromotionalBadge=false`);
+    assert.ok(!collectionHtml.includes('zp-card-badges'));
+    assert.ok(!collectionHtml.includes('zp-popular-chip'));
+  });
+
+  // Stock/availability indicator remains visible even when promotional badges are hidden
+  const outOfStockFlash = product('OOS-1', { is_flash_deal: true, in_stock: false, stock_quantity: 0 });
+  const oosHtml = renderToString(React.createElement(ProductCard, {
+    product: outOfStockFlash,
+    showPromotionalBadge: false,
+    authContext: { isAuthenticated: false, authResolved: true, demoMode: false },
+  }));
+  assert.ok(oosHtml.includes('UNAVAILABLE'));
+  assert.ok(!oosHtml.includes('Flash Deal'));
+
+  // Dedicated collection pages receive showPromotionalBadge=false while Store receives true
+  const badgesReceived = [];
+  for (const page of ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate']) {
+    renderToString(React.createElement(MemoryRouter, null, React.createElement(Store, {
+      page,
+      catalog: [product('CHECK-1', { is_flash_deal: true })],
+      filtered: [product('CHECK-1', { is_flash_deal: true })],
+      catalogState: {},
+      params: new URLSearchParams(),
+      setSort() {},
+      updateFilter() {},
+      setParams() {},
+      card: (_p, _popular, _compact, showPromotionalBadge) => {
+        badgesReceived.push({ page, showPromotionalBadge });
+        return React.createElement('article', { key: _p.id });
+      },
+    })));
+  }
+  assert.deepEqual(badgesReceived, [
+    { page: 'store', showPromotionalBadge: true },
+    { page: 'flash-deals', showPromotionalBadge: false },
+    { page: 'most-shared', showPromotionalBadge: false },
+    { page: 'top-deals', showPromotionalBadge: false },
+    { page: 'smart-affiliate', showPromotionalBadge: false },
+  ]);
+});

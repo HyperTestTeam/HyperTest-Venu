@@ -110,8 +110,9 @@ function TablePagination({
 }
 
 function MyEarnings({ demoMode = false }) {
-    const token = sessionStorage.getItem("zaylopeToken") || "";
-    const email = sessionStorage.getItem("zaylopeEmail") || "";
+    const storage = typeof sessionStorage !== "undefined" ? sessionStorage : null;
+    const token = storage?.getItem("zaylopeToken") || "";
+    const email = storage?.getItem("zaylopeEmail") || "";
     const cachedWallet = readWalletCache(email);
 
     const [wallet, setWallet] = useState(() => cachedWallet?.wallet || {

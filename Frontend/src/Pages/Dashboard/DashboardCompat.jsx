@@ -10,6 +10,12 @@ export const environment={
   footerEarningsDisclaimerApproved:false,
   // Sample catalog content is opt-in for any deployment.
   mockCatalogEnabled: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ENABLE_MOCK_CATALOG : undefined) === 'true',
+  // Local development uses the existing demo provider by default so real
+  // Django products remain shareable while production tracking is offline.
+  // Deployed builds remain opt-in through the existing flag.
+  demoAffiliateLinksEnabled: (typeof import.meta !== 'undefined' && import.meta.env?.DEV)
+    ? true
+    : (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ENABLE_DEMO_AFFILIATE_LINKS : undefined) === 'true',
   zayloStoreDomains: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_DOMAINS : undefined) || '',
   zayloStoreUrl: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_URL : undefined) || '',
 };

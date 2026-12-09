@@ -41,7 +41,7 @@ export function resolveProductionAffiliateUrl(product, referralOrigin = getConfi
 }
 
 function defaultOrigin() {
-  return typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+  return getConfiguredReferralOrigin() || 'https://zaylope.in';
 }
 
 function defaultBasePath() {
@@ -244,9 +244,13 @@ export function createAffiliateLinkService({
 
       if (!demoMode) {
         if (!shouldUseProduction(demoMode) || typeof productionProvider !== 'function' || !callReferralOrigin) {
+          // No stored link is not an unavailable product. Leave the card idle so
+          // the user can initiate the existing production request on demand.
+          // prepareProductLink still fails closed if the provider/origin is not
+          // configured and exposes a retryable error when appropriate.
           return {
-            status: 'unavailable',
-            mode: 'unavailable',
+            status: 'idle',
+            mode: 'production',
             isDemo: false,
             url: null,
             shortUrl: null,
@@ -254,7 +258,7 @@ export function createAffiliateLinkService({
             isNew: false,
             trackingCode: null,
             productId: product.id,
-            reason: 'Affiliate link unavailable until backend tracking is connected.',
+            reason: null,
           };
         }
         return null;
@@ -358,6 +362,20 @@ export function createAffiliateLinkService({
       catch (error) {
         return membershipFailure(error, product, demoMode);
       }
+
+      // Explicit demo mode is an intentional provider choice. Resolve the
+      // persistent demo mapping immediately after the shared membership and
+      // eligibility checks so the production endpoint is never contacted.
+      if (demoMode) {
+        return demoProvider.getOrCreateLink({
+          userId: normalizedUser,
+          membershipId,
+          product,
+          origin,
+          basePath,
+        });
+      }
+
       // 1. Always prefer existing backend-generated affiliate URL when available.
     const directProductionUrl = resolveProductionAffiliateUrl(product, callReferralOrigin, membershipId);
       if (directProductionUrl) {
@@ -472,18 +490,12 @@ export function createAffiliateLinkService({
           isNew: false,
           trackingCode: null,
           productId: product.id,
-          reason: 'Affiliate link unavailable until backend tracking is connected.',
+          reason: 'Sharing is temporarily unavailable.',
         };
       }
 
-      // 4. Explicit demo mode only: retrieve or create persistent user-product demo mapping.
-      return demoProvider.getOrCreateLink({
-        userId: normalizedUser,
-        membershipId,
-        product,
-        origin,
-        basePath,
-      });
+      // Demo mode returns above, before any production provider branch.
+      return null;
     })();
 
     inFlight.set(key, task);

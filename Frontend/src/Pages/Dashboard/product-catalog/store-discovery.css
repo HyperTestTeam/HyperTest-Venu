@@ -22,27 +22,27 @@
 .zs-filter-button { display: flex; align-items: center; gap: 8px; }
 .zs-toolbar select { max-width: 200px; }
 .zs-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
-.zs-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px; border-radius: 6px; border: 1px solid #d5e6dc; background: #eef7f2; color: #006644; }
+.zs-chips button { max-width: 100%; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px; border-radius: 6px; border: 1px solid #d5e6dc; background: #eef7f2; color: #006644; }
 .zs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .zs-load-more { display: block; margin: 24px auto; min-height: 44px; }
 .zs-store :focus-visible { outline: 2px solid var(--af-green, #007c59); outline-offset: 3px; }
 .zs-sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 
 dialog.af-dialog.zs-filter-dialog {
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
+  inset: 0 0 0 auto;
+  transform: none;
   margin: 0;
-  width: min(460px, calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
-  height: auto;
-  max-height: 85vh;
-  max-height: 85dvh;
+  width: min(420px, 100vw);
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
   padding: 0;
   overflow: hidden;
-  display: flex;
   flex-direction: column;
   gap: 0;
-  border-radius: 18px;
+  border-radius: 18px 0 0 18px;
   border: 1px solid var(--af-border, #e3e9e5);
   background: var(--zp-surface, #fff);
   color: var(--zp-ink, #142820);
@@ -102,9 +102,6 @@ dialog.af-dialog.zs-filter-dialog .zs-filter-header {
   border-bottom: 1px solid var(--af-border, #e3e9e5);
   background: var(--zp-surface, #fff);
 }
-dialog.af-dialog.zs-filter-dialog .zs-sheet-handle {
-  display: none;
-}
 dialog.af-dialog.zs-filter-dialog .zs-filter-header h2 {
   margin: 0;
   padding: 0;
@@ -120,84 +117,73 @@ dialog.af-dialog.zs-filter-dialog .zs-filter-content {
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #b9cbbf transparent;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  padding: 0 16px;
 }
-dialog.af-dialog.zs-filter-dialog .zs-filter-summary-card {
+dialog.af-dialog.zs-filter-dialog .zs-filter-section {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--af-border, #e3e9e5);
+}
+dialog.af-dialog.zs-filter-dialog .zs-filter-section:last-child {
+  border-bottom: 0;
+}
+dialog.af-dialog.zs-filter-dialog .zs-filter-section summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--af-border, #e3e9e5);
-  border-radius: 10px;
-  background: #f6faf7;
+  min-height: 48px;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
 }
-dialog.af-dialog.zs-filter-dialog .zs-filter-summary-card > div {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+dialog.af-dialog.zs-filter-dialog .zs-filter-section summary::-webkit-details-marker {
+  display: none;
 }
-dialog.af-dialog.zs-filter-dialog .zs-filter-summary-kicker {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
+dialog.af-dialog.zs-filter-dialog .zs-filter-section summary:focus-visible {
+  outline-offset: -3px;
+}
+dialog.af-dialog.zs-filter-dialog .zs-filter-section summary svg {
+  flex: none;
   color: var(--af-muted, #61736a);
 }
-dialog.af-dialog.zs-filter-dialog .zs-filter-summary-card strong {
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--zp-forest, #083d31);
-  overflow-wrap: anywhere;
+dialog.af-dialog.zs-filter-dialog .zs-filter-section[open] summary svg {
+  transform: rotate(180deg);
 }
-dialog.af-dialog.zs-filter-dialog .zs-filter-summary-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 26px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #e9f5ef;
-  color: #006644;
-  font-size: 12px;
-  font-weight: 700;
-  flex-shrink: 0;
+dialog.af-dialog.zs-filter-dialog .zs-filter-options {
+  padding-bottom: 12px;
 }
-dialog.af-dialog.zs-filter-dialog .zs-filter-section {
+dialog.af-dialog.zs-filter-dialog .zs-subcategory-group {
+  min-inline-size: 0;
+  padding: 0 0 0 10px;
   border: 0;
-  padding: 0;
   margin: 0;
-  display: grid;
-  gap: 10px;
 }
-dialog.af-dialog.zs-filter-dialog .zs-filter-section legend {
-  margin: 0;
+dialog.af-dialog.zs-filter-dialog .zs-subcategory-group + .zs-subcategory-group {
+  margin-top: 8px;
+}
+dialog.af-dialog.zs-filter-dialog .zs-subcategory-group legend {
+  max-width: 100%;
   padding: 0;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 650;
-  color: var(--zp-ink, #142820);
-}
-dialog.af-dialog.zs-filter-dialog .zs-facet-options {
-  display: grid;
-  gap: 8px;
+  color: var(--af-muted, #61736a);
+  overflow-wrap: anywhere;
 }
 dialog.af-dialog.zs-filter-dialog .zs-checkbox {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
-  padding: 6px 10px;
+  height: 44px;
+  padding: 0 6px;
   margin: 0;
-  border: 1px solid var(--af-border, #e3e9e5);
-  border-radius: 10px;
-  background: var(--zp-surface, #fff);
+  border: 0;
+  border-radius: 6px;
   font-size: 13.5px;
   font-weight: 500;
-  color: #273e33;
+  color: var(--zp-ink, #142820);
   cursor: pointer;
 }
 dialog.af-dialog.zs-filter-dialog .zs-checkbox:hover {
@@ -207,6 +193,7 @@ dialog.af-dialog.zs-filter-dialog .zs-checkbox input {
   width: 18px;
   height: 18px;
   min-height: 18px;
+  padding: 0;
   margin: 0;
   flex-shrink: 0;
   accent-color: var(--af-green, #007c59);
@@ -214,15 +201,25 @@ dialog.af-dialog.zs-filter-dialog .zs-checkbox input {
 dialog.af-dialog.zs-filter-dialog .zs-facet-name {
   flex: 1;
   min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 dialog.af-dialog.zs-filter-dialog .zs-facet-count {
   color: var(--af-muted, #61736a);
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  flex: none;
 }
 dialog.af-dialog.zs-filter-dialog .zs-dual-slider {
   display: grid;
   gap: 6px;
+  margin-bottom: 12px;
 }
 dialog.af-dialog.zs-filter-dialog .zs-dual-slider-track {
   position: relative;
@@ -416,8 +413,12 @@ dialog.af-dialog.zs-filter-dialog .zs-filter-footer {
   background: var(--zp-surface, #fff);
 }
 dialog.af-dialog.zs-filter-dialog .zs-filter-footer button {
-  min-height: 44px;
-  padding: 10px 20px;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 48px;
+  min-height: 48px;
+  padding: 4px 8px;
   border: 1px solid #dce5df;
   border-radius: 10px;
   background: var(--zp-surface, #fff);
@@ -454,38 +455,13 @@ dialog.af-dialog.zs-filter-dialog .zs-filter-footer button:disabled {
   .zs-toolbar label { flex: 1; }
   .zs-toolbar select { width: 100%; max-width: none; }
   dialog.af-dialog.zs-filter-dialog {
-    inset: auto 0 0 0;
-    transform: none;
+    inset: 0;
     width: 100%;
-    max-width: 100%;
-    height: auto;
-    max-height: 85vh;
-    max-height: calc(85dvh - env(safe-area-inset-top, 0px));
-    margin: 0;
-    border-radius: 20px 20px 0 0;
-    border-bottom: 0;
-  }
-  dialog.af-dialog.zs-filter-dialog[open] > button.af-close.af-close {
-    top: 12px;
-    right: 12px;
-  }
-  dialog.af-dialog.zs-filter-dialog .zs-filter-header {
-    padding: 10px 56px 14px 16px;
-  }
-  dialog.af-dialog.zs-filter-dialog .zs-sheet-handle {
-    display: block;
-    width: 36px;
-    height: 4px;
-    border-radius: 999px;
-    background: #d0ddd4;
-    margin: 0 auto 10px;
+    border: 0;
+    border-radius: 0;
   }
   dialog.af-dialog.zs-filter-dialog .zs-filter-footer {
-    padding: 16px 16px max(16px, env(safe-area-inset-bottom, 0px));
-  }
-  dialog.af-dialog.zs-filter-dialog .zs-filter-footer button {
-    flex: 1;
-    padding: 10px 14px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
   }
 }
 @media (max-width: 380px) {

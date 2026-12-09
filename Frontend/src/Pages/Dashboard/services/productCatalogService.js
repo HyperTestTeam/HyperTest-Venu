@@ -11,6 +11,12 @@ const CATEGORY_TINTS = { women: '#f5eef3', men: '#ecf1f6', kids: '#eef5ea', fash
 const text = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 const numeric = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
 function getEnvValue(key) { return import.meta.env?.[key] || (typeof process !== 'undefined' ? process.env[key] : '') || ''; }
+function commissionConfig(raw) {
+  const type = text(raw.commission_type || raw.commissionType).toLowerCase();
+  const value = numeric(raw.commission_value ?? raw.commissionValue ?? raw.commission_rate);
+  const backendEarnings = numeric(raw.potential_earnings ?? raw.estimated_earnings ?? raw.affiliate_earnings ?? raw.earnings);
+  return { commissionType: ['fixed', 'percentage', 'percent'].includes(type) ? (type === 'percent' ? 'percentage' : type) : (raw.commission_rate != null ? 'percentage' : null), commissionValue: value, backendEarnings };
+}
 
 export function extractProductList(data) {
   if (Array.isArray(data)) return data;
@@ -55,7 +61,13 @@ export function normalizeApiProduct(raw, { now = Date.now() } = {}) {
   // Derive savings from verified prices; never show 100% off a non-zero price.
   const discountPercentage = original ? Math.floor((1 - price / original) * 10_000) / 100 : 0;
   const commission = numeric(raw.commission_rate);
-  const rate = commission > 0 && commission <= 100 ? commission : null;
+  const commissionInfo = commissionConfig(raw);
+  const rate = commissionInfo.commissionType === 'percentage' && commissionInfo.commissionValue > 0 && commissionInfo.commissionValue <= 100 ? commissionInfo.commissionValue : null;
+  const earningsAmount = commissionInfo.backendEarnings !== null && commissionInfo.backendEarnings >= 0
+    ? commissionInfo.backendEarnings
+    : commissionInfo.commissionType === 'fixed' && commissionInfo.commissionValue !== null && commissionInfo.commissionValue >= 0
+      ? commissionInfo.commissionValue
+      : rate !== null && price > 0 ? price * rate / 100 : null;
   const shareCount = numeric(raw.share_count);
   const salesCount = numeric(raw.sales_count ?? raw.units_sold ?? raw.orders_count);
   const stockQuantity = numeric(raw.stock_quantity);
@@ -65,15 +77,20 @@ export function normalizeApiProduct(raw, { now = Date.now() } = {}) {
     id, apiId: raw.id ?? null, productId: raw.product_id ?? null,
     category, categoryKey: normalizeSearchText(category), subCategory: text(raw.subcategory),
     name: text(raw.product_name) || 'Untitled Zaylo product', slug: text(raw.slug), sku: String(raw.product_id || id),
-    brand: text(raw.brand), description: text(raw.description), qualityFabricType: text(raw.quality_fabric_type), sizes: text(raw.sizes),
+    brand: text(raw.brand), description: text(raw.description),
+    qualityFabricType: text(raw.quality_fabric_type || raw.fabric_type || raw.fabric || raw.material),
+    material: text(raw.material || raw.material_type),
+    sizes: text(raw.sizes || raw.available_sizes || raw.size),
     image: gallery[0] || '', gallery, imageRevision: now, sellingPrice, price, original, discountPercentage, rate,
+    commissionType: commissionInfo.commissionType, commissionValue: commissionInfo.commissionValue, backendEarnings: commissionInfo.backendEarnings, earningsAmount,
     color: CATEGORY_TINTS[normalizeSearchText(category)] || '#f4f7f5',
     shares: shareCount !== null && shareCount >= 0 ? shareCount : null,
     salesCount: salesCount !== null && salesCount >= 0 ? salesCount : null,
     stockQuantity, inStock: raw.in_stock === true,
     status: raw.status === true ? 'active' : 'unavailable', available: raw.status === true && raw.in_stock === true,
     eligible: raw.affiliate_enabled === true, affiliateEligible: raw.affiliate_enabled === true,
-    isTrending: raw.is_trending === true, ...deal,
+    isTrending: raw.is_trending === true, isBestSeller: raw.is_best_seller === true,
+    ...deal,
     isTodayTopDeal: raw.is_today_top_deal === true,
     topDealStart: raw.top_deal_start || raw.deal_start || null,
     topDealEnd: raw.top_deal_end || raw.deal_end || null,
@@ -93,32 +110,43 @@ export function currentCatalog(catalog = [], now = Date.now()) {
   return catalog.filter(isCatalogProductEligible).map(p => {
     const price = isActiveFlashDeal(p, now) && p.flashDealPrice > 0 ? p.flashDealPrice : p.sellingPrice;
     if (p.price === price) return p;
-    return { ...p, price, discountPercentage: p.original > price ? Math.floor((1 - price / p.original) * 10_000) / 100 : 0 };
+    const earningsAmount = p.backendEarnings !== null && p.backendEarnings >= 0 ? p.backendEarnings
+      : p.commissionType === 'fixed' && p.commissionValue !== null ? p.commissionValue
+        : p.rate !== null && price > 0 ? price * p.rate / 100 : null;
+    return { ...p, price, earningsAmount, discountPercentage: p.original > price ? Math.floor((1 - price / p.original) * 10_000) / 100 : 0 };
   });
 }
 export function deriveHomeSections(catalog = [], _apiSections = {}, { limit = 8, now = Date.now() } = {}) {
   const items = currentCatalog(catalog, now);
-  const flashDeals = items
-    // Development-phase rule: the backend flag is sufficient when optional
-    // deal price/date fields are incomplete; never invent a ranking.
-    .filter(p => isActiveFlashDeal(p, now))
-    .sort((a, b) => (b.salesCount ?? -1) - (a.salesCount ?? -1))
-    .slice(0, limit);
   return {
     trending: items.filter(p => p.isTrending).slice(0, limit),
-    flashDeals,
-    mostShared: items.filter(p => p.shares > 0).sort((a, b) => b.shares - a.shares).slice(0, limit),
-    topDeals: items.filter(p => isActiveTopDeal(p, now)).slice(0, limit),
+    flashDeals: scopeCurrentProducts(items, 'flash-deals', now).slice(0, limit),
+    mostShared: scopeCurrentProducts(items, 'most-shared', now).slice(0, limit),
+    topDeals: scopeCurrentProducts(items, 'top-deals', now).slice(0, limit),
   };
 }
 export function resolveCatalogProduct(value, catalog = []) {
   if (!value) return null;
   return catalog.find(p => [p.id, p.apiId, p.productId, p.slug].some(id => id != null && String(id) === String(value))) || null;
 }
+// Category and brand selections are comma-separated in the URL. Escape the
+// separator and the delimiter used to qualify a subcategory with its parent.
+export function catalogFacetId(value) {
+  return normalizeSearchText(value).replace(/[%:,]/g, char => encodeURIComponent(char).toLowerCase());
+}
+
+export function catalogCategoryId(product) {
+  return catalogFacetId(product.categoryKey || product.category);
+}
+
+export function catalogSubcategoryId(product) {
+  return `${catalogCategoryId(product)}::${catalogFacetId(product.subCategory)}`;
+}
+
 export function extractCatalogCategories(catalog = []) {
   const categories = new Map();
   for (const p of catalog.filter(isCatalogProductEligible)) {
-    const key = p.categoryKey || normalizeSearchText(p.category);
+    const key = catalogCategoryId(p);
     if (!categories.has(key)) categories.set(key, { id: key, name: p.category, count: 0 });
     categories.get(key).count += 1;
   }
@@ -130,16 +158,42 @@ export function supportedCatalogSorts(catalog = [], query = '') {
   if (catalog.some(p => p.createdAt)) options.push({ value: 'newest', label: 'Newest arrivals' });
   options.push({ value: 'low', label: 'Price: low to high' }, { value: 'high', label: 'Price: high to low' });
   if (catalog.some(p => p.discountPercentage > 0)) options.push({ value: 'discount', label: 'Highest discount' });
-  if (catalog.some(p => p.rate > 0)) options.push({ value: 'earnings', label: 'Highest potential earnings' });
+  if (catalog.some(p => Number.isFinite(p.earningsAmount))) options.push({ value: 'earnings', label: 'Highest potential earnings' });
   if (catalog.some(p => Number.isFinite(p.shares))) options.push({ value: 'shared', label: 'Most shared' });
   return options;
 }
-export function filterCatalogProducts(catalog = [], collections = {}, filters = {}) {
-  const { page = 'store', category = 'All', query = '', selectedProduct = null, sort = 'featured',
+export function catalogOfferMatches(product, offer, now = Date.now()) {
+  if (offer === 'flash') return isActiveFlashDeal(product, now);
+  if (offer === 'trending') return product.isTrending === true;
+  if (offer === 'top') return isActiveTopDeal(product, now);
+  return false;
+}
+
+export function catalogAvailability(product) {
+  return product.inStock && product.stockQuantity > 0 ? 'in-stock' : 'out-of-stock';
+}
+
+export function catalogPageProducts(catalog = [], page = 'store', now = Date.now()) {
+  return scopeCurrentProducts(currentCatalog(catalog, now), page, now);
+}
+
+function scopeCurrentProducts(items, page, now) {
+  if (page === 'flash-deals') return items.filter(p => isActiveFlashDeal(p, now))
+    .sort((a, b) => (b.salesCount ?? -1) - (a.salesCount ?? -1));
+  if (page === 'most-shared') return items.filter(p => p.shares > 0).sort((a, b) => b.shares - a.shares);
+  if (page === 'top-deals') return items.filter(p => isActiveTopDeal(p, now));
+  return items;
+}
+
+export function filterCatalogProducts(catalog = [], _collections = {}, filters = {}) {
+  const now = Date.now();
+  return filterScopedCatalogProducts(catalogPageProducts(catalog, filters.page, now), filters, now);
+}
+
+export function filterScopedCatalogProducts(source, filters = {}, now = Date.now()) {
+  const { category = 'All', query = '', selectedProduct = null, sort = 'featured',
     brand = '', subcategory = '', minPrice = '', maxPrice = '', minDiscount = '', maxDiscount = '',
-    minEarnings = '', maxEarnings = '', flash = false, trending = false, top = false } = filters;
-  const sections = deriveHomeSections(catalog, collections, { limit: Infinity });
-  const source = ({ 'flash-deals': sections.flashDeals, 'most-shared': sections.mostShared, 'top-deals': sections.topDeals })[page] || currentCatalog(catalog);
+    minEarnings = '', maxEarnings = '', flash = false, trending = false, top = false, availability = '' } = filters;
   const hasBound = bound => bound !== '' && bound !== null && bound !== undefined && Number.isFinite(Number(bound));
   const range = (value, min, max) => (!hasBound(min) || (value !== null && value >= Number(min))) && (!hasBound(max) || (value !== null && value <= Number(max)));
   const q = normalizeSearchText(query);
@@ -147,15 +201,20 @@ export function filterCatalogProducts(catalog = [], collections = {}, filters = 
   const categoryValues = values(category === 'All' ? '' : category);
   const brandValues = values(brand);
   const subcategoryValues = values(subcategory);
+  const availabilityValues = values(availability);
+  const offers = Object.entries({ flash, trending, top }).filter(([, active]) => active === true || active === 'true').map(([key]) => key);
   const matchesFacet = (selected, productValue) => !selected.length || selected.includes(normalizeSearchText(productValue));
   const items = source.filter(p => (!selectedProduct || p.id === selectedProduct.id)
-    && (!categoryValues.length || categoryValues.includes(normalizeSearchText(p.categoryKey)) || categoryValues.includes(normalizeSearchText(p.category)))
-    && matchesFacet(brandValues, p.brand)
-    && matchesFacet(subcategoryValues, p.subCategory)
+    && (!categoryValues.length || categoryValues.includes(catalogCategoryId(p)) || categoryValues.includes(normalizeSearchText(p.category)))
+    && (!brandValues.length || brandValues.includes(catalogFacetId(p.brand)) || matchesFacet(brandValues, p.brand))
+    && (!subcategoryValues.length || subcategoryValues.includes(normalizeSearchText(p.subCategory))
+      || subcategoryValues.includes(catalogSubcategoryId(p)))
     && (!q || scoreProductMatch(p, q) > 0)
     && range(p.price, minPrice, maxPrice) && range(p.discountPercentage, minDiscount, maxDiscount)
-    && range(p.rate > 0 ? p.price * p.rate / 100 : null, minEarnings, maxEarnings)
-    && (!flash || isActiveFlashDeal(p)) && (!trending || p.isTrending) && (!top || p.isTodayTopDeal));
+    && range(p.earningsAmount, minEarnings, maxEarnings)
+    && matchesFacet(availabilityValues, catalogAvailability(p))
+    && (!offers.length || offers.some(offer => catalogOfferMatches(p, offer, now))));
+  if (sort === null) return items;
   const allowed = supportedCatalogSorts(source, query).some(o => o.value === sort);
   const effectiveSort = allowed ? sort : 'featured';
   const comparators = {
@@ -163,7 +222,7 @@ export function filterCatalogProducts(catalog = [], collections = {}, filters = 
     relevance: (a, b) => scoreProductMatch(b, q) - scoreProductMatch(a, q),
     newest: (a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0),
     discount: (a, b) => b.discountPercentage - a.discountPercentage,
-    earnings: (a, b) => (b.rate > 0 ? b.price * b.rate : -1) - (a.rate > 0 ? a.price * a.rate : -1),
+    earnings: (a, b) => (b.earningsAmount ?? -1) - (a.earningsAmount ?? -1),
     shared: (a, b) => (b.shares ?? -1) - (a.shares ?? -1),
   };
   if (comparators[effectiveSort]) items.sort(comparators[effectiveSort]);

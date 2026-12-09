@@ -166,6 +166,7 @@ export default function DashboardPreviewLayout() {
       <nav className="af-bottom" aria-label="Quick navigation">
         {['dashboard', 'store', 'converter', 'activity', 'account']
           .map(path => navigation.find(([route]) => route === path))
+          .filter(Boolean)
           .map(([path, label, Icon]) => (
             <NavLink end to={`/dashboard-preview/${path}`} key={path} onClick={go}>
               <Icon size={20} aria-hidden="true" />

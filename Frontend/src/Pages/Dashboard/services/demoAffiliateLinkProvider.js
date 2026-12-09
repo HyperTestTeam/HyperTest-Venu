@@ -760,6 +760,7 @@ export async function resolvePublicProductDestination({
   queryRef = '',
   catalog = products,
   storageArea,
+  demo = false,
 } = {}) {
   if (membershipId !== undefined && (!isValidMembershipId(membershipId) || !/^[A-Za-z0-9]{12}$/.test(uniqueId))) {
     return { status: 'invalid_membership', product: null, error: 'This referral URL has an invalid Membership ID or referral ID.' };
@@ -801,7 +802,12 @@ export async function resolvePublicProductDestination({
     };
   }
 
-  const canonicalQueryId = queryProductId ? resolveCanonicalProductId(queryProductId) : null;
+  // Real Django product IDs are already canonical. Only use the legacy map
+  // when resolving older demo-catalog identifiers.
+  const exactCatalogProduct = queryProductId
+    ? catalog.find(item => item?.id != null && String(item.id) === String(queryProductId))
+    : null;
+  const canonicalQueryId = exactCatalogProduct?.id || (queryProductId ? resolveCanonicalProductId(queryProductId) : null);
   if (membershipId !== undefined && (!canonicalQueryId || queryProductId !== canonicalQueryId)) {
     return { status: 'invalid_product', product: null, error: 'A canonical product ID is required for this referral.' };
   }
@@ -843,7 +849,7 @@ export async function resolvePublicProductDestination({
         error: null,
       };
     }
-    if (uniqueId || queryRef) {
+    if ((uniqueId || queryRef) && !(demo && canonicalQueryId)) {
       return {
         status: 'not_found',
         product: null,
@@ -876,6 +882,17 @@ export async function resolvePublicProductDestination({
       trackingRef: rawToken || '',
       source: 'query_fallback',
       error: null,
+    };
+  }
+
+  // Explicit demo links for API products are intentionally cross-device:
+  // demo mode validates the token shape and resolves the real product from
+  // the public catalog, without requiring the creator's localStorage.
+  if (demo && rawToken && canonicalQueryId) {
+    const product = getProductById(canonicalQueryId, catalog);
+    if (product) return {
+      status: 'resolved', product, canonicalProductId: product.id,
+      trackingRef: rawToken, source: 'demo_api_catalog', error: null,
     };
   }
 

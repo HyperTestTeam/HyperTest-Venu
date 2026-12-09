@@ -312,31 +312,44 @@ test('production mode fails closed and prefers backend affiliate URLs', async ()
   assert.equal(missingInProd.status, 'unavailable');
   assert.equal(missingInProd.url, null);
 
-  const failingProdApi = createAffiliateLinkService({
-    demoProvider: createDemoAffiliateLinkProvider({ storage: createMemoryLinkStorage() }),
+  let productionCalls = 0;
+  let demoCalls = 0;
+  const demoProvider = createDemoAffiliateLinkProvider({ storage: createMemoryLinkStorage() });
+  const trackedDemoProvider = {
+    getExistingLink: (...args) => demoProvider.getExistingLink(...args),
+    getOrCreateLink: async (...args) => {
+      demoCalls += 1;
+      return demoProvider.getOrCreateLink(...args);
+    },
+  };
+  const demoFirst = createAffiliateLinkService({
+    demoProvider: trackedDemoProvider,
     productionProvider: async () => {
+      productionCalls += 1;
       throw new Error('503 Service Unavailable');
     },
   });
-  const apiFailure = await prepareAs(failingProdApi, {
+  const demoResult = await prepareAs(demoFirst, {
     userId: 'user@example.com',
-    product: { id: 'tote', name: 'Tote' },
+    product: { id: 'ZAYLO-1796814838468-668', name: 'Real Django product', affiliateEligible: true, eligible: true },
     isAuthenticated: true,
     authResolved: true,
-    demoMode: true, // Even if demoMode is true, failed prod API must NOT silently fall back!
-    origin: ORIGIN,
+    demoMode: true,
+    origin: 'https://hyper-test-venu.vercel.app',
   });
-  assert.equal(apiFailure.status, 'unavailable');
-  assert.equal(apiFailure.url, null);
+  assert.equal(demoResult.status, 'ready');
+  assert.match(demoResult.url, /^https:\/\/hyper-test-venu\.vercel\.app\/r\/ZP-MEM-\d{6}\/[A-Za-z0-9]{12}\?product=ZAYLO-1796814838468-668&demo=1$/);
+  assert.equal(demoCalls, 1);
+  assert.equal(productionCalls, 0);
 
-  // Backend-generated URL on product is always preferred over demo generation
+  // Production mode still prefers a backend-generated URL.
   const backendUrl = 'https://go.zaylope.com/VPmk1tjGsvsC';
   const withBackend = await prepareAs(prodDisabled, {
     userId: 'user@example.com',
     product: { id: 'ZYL100001', name: 'Verified Tote', uniqueId: 'VPmk1tjGsvsC', affiliateUrl: backendUrl },
     isAuthenticated: true,
     authResolved: true,
-    demoMode: true,
+    demoMode: false,
     origin: ORIGIN,
     referralOrigin: 'https://go.zaylope.com',
   });

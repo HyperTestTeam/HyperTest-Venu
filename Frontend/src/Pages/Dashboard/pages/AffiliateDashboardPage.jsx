@@ -69,7 +69,7 @@ export default function AffiliateDashboardPage() {
       (demoMode || (getAuthToken(sessionStorage) && context.email?.trim()))
     ),
     authResolved: Boolean(context.authResolved ?? true),
-    demoMode: catalogMode,
+    demoMode,
   };
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -157,7 +157,7 @@ export default function AffiliateDashboardPage() {
   // =====================================================
   // PRODUCT CARD
   // =====================================================
-  const card = (product, popular = false, compact = false) => (
+  const card = (product, popular = false, compact = false, showPromotionalBadge = true) => (
     <ProductCard
       key={product.id}
       product={product}
@@ -166,6 +166,7 @@ export default function AffiliateDashboardPage() {
       onPreview={setPreview}
       popular={popular}
       compact={compact}
+      showPromotionalBadge={showPromotionalBadge}
     />
   );
   const productSection = (title, products, to = 'store', className = '', collectionKey = to) => {
@@ -207,7 +208,7 @@ export default function AffiliateDashboardPage() {
           <ProductCarousel
             title={title}
             products={products}
-            renderCard={product => card(product, to === 'most-shared', compact)}
+            renderCard={product => card(product, to === 'most-shared', compact, false)}
           />
         )}
       </Section>
@@ -459,11 +460,6 @@ export default function AffiliateDashboardPage() {
       {sharing && !context.modalBlocked && (
         <ProductDialog
           title="Share a little inspiration"
-          subtitle={
-            sharing.linkState?.isDemo
-              ? 'Choose how to share this demo product.'
-              : 'Choose how to share this product.'
-          }
           onClose={() => setSharing(null)}
           footer={
             <WhatsAppShareButton
@@ -476,11 +472,6 @@ export default function AffiliateDashboardPage() {
           }
         >
           <p>{sharing.product.name}</p>
-          <p>
-            {sharing.linkState?.isDemo
-              ? 'Demonstration link · no live commission tracking.'
-              : 'Share your affiliate link across channels.'}
-          </p>
           <DemoProductLink
             key={`${authContext.userId || 'guest'}::${sharing.product.id}`}
             product={sharing.product}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  catalogPageProducts,
   deriveHomeSections,
   extractApiProductImage,
   loadCatalog,
@@ -28,6 +29,7 @@ import {
   getSubcategoriesForSelection,
   parseDraftFromParams,
   resetFilterParams,
+  scopeFilterDraft,
   selectStoreProducts,
   validateFilterDraft,
 } from '../src/Pages/Dashboard/product-catalog/storeFilterHelpers.js';
@@ -210,14 +212,14 @@ test('deriveHomeSections respects optional top deal windows and verified sales r
   assert.equal(sections.topDeals.length, 0);
 });
 
-test('affiliate link service disables sharing without production resolver and resolves duplicate names by product ID', async () => {
+test('affiliate link service leaves eligible products ready to initiate production sharing and resolves duplicate names by product ID', async () => {
   const prodDisabled = createAffiliateLinkService({
     membershipResolver: async () => 'ZP-MEM-000001',
     referralOrigin: '',
   });
   prodDisabled.setAuthContext({ userId: 'u@test.com', isAuthenticated: true, authResolved: true, demoMode: false });
   const existing = await prodDisabled.getExistingLink({ product: normalizeApiProduct(sampleApiProducts[0]) });
-  assert.equal(existing.status, 'unavailable');
+  assert.equal(existing.status, 'idle');
   assert.equal(existing.url, null);
 
   const g1 = normalizeApiProduct({ ...sampleApiProducts[0], id: 17, product_id: 'ZAYLO-17', product_name: 'glases' });
@@ -286,4 +288,37 @@ test('Store filter helpers compute decimal price bounds, preserve null unapplied
   assert.equal(formatProductCountLabel(0), 'Show 0 products');
   assert.equal(formatProductCountLabel(1), 'Show 1 product');
   assert.equal(formatProductCountLabel(2), 'Show 2 products');
+});
+
+
+test('shared filters distinguish repeated subcategories and combine offer choices within the page scope', () => {
+  const product = (id, category, fields) => normalizeApiProduct({
+    ...sampleApiProducts[0], product_id: id, category, subcategory: 'Men', ...fields,
+  });
+  const fashion = product('F', 'Fashion, Clothing', {
+    selling_price: 100, is_flash_deal: true, commission_type: 'fixed', commission_value: 30,
+  });
+  const shoes = product('S', 'Footwear', {
+    selling_price: 200, is_trending: true, commission_type: 'percentage', commission_value: 20,
+  });
+  const home = product('H', 'Home', { selling_price: 250 });
+  const hidden = product('X', 'Footwear', { in_stock: false });
+  const catalog = [fashion, shoes, home, hidden];
+  const hierarchy = buildCategoryHierarchy(catalog);
+  const fashionGroup = hierarchy.find(group => group.name === fashion.category);
+  const shoesGroup = hierarchy.find(group => group.name === shoes.category);
+  const fashionSub = fashionGroup.subcategories[0].id;
+  const shoesSub = shoesGroup.subcategories[0].id;
+  assert.notEqual(fashionSub, shoesSub);
+
+  const combined = {
+    ...EMPTY_FILTER_DRAFT, category: [fashionGroup.id, shoesGroup.id].join(','),
+    subcategory: [fashionSub, shoesSub].join(','), availability: 'in-stock', flash: true, trending: true,
+  };
+  const roundTrip = parseDraftFromParams(applyFilterDraft(new URLSearchParams(), combined));
+  assert.deepEqual(selectStoreProducts(catalog, { filters: roundTrip, sort: 'earnings' }).map(p => p.id), ['S', 'F']);
+  assert.deepEqual(selectStoreProducts(catalog, { filters: { ...roundTrip, minPrice: 150 } }).map(p => p.id), ['S']);
+  assert.deepEqual(catalogPageProducts(catalog, 'flash-deals').map(p => p.id), ['F']);
+  assert.equal(scopeFilterDraft({ ...roundTrip, category: fashionGroup.id }, hierarchy).subcategory, fashionSub);
+  assert.deepEqual(selectStoreProducts(catalog, { filters: { ...roundTrip, subcategory: fashionSub } }).map(p => p.id), ['F']);
 });

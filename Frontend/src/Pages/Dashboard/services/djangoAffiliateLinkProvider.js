@@ -58,7 +58,8 @@ export function validateAffiliateResponseUrl(candidate, referralOrigin = getConf
  * Proposed API contract:
  * POST /api/v1/affiliate/links/
  * Request:  { productId: string, variantId?: string }
- * Response: { productId: string, uniqueId: string, shortUrl: string, isNew: boolean }
+ * Response: { productId: string, uniqueId?: string, uniqueToken?: string,
+ *   shortUrl?: string, affiliateUrl?: string, isNew: boolean }
  *
  * Membership-aware responses additionally return membershipId and a URL under
  * /r/{membershipId}/{uniqueId}. The backend must resolve uniqueId to its stored
@@ -95,8 +96,10 @@ export function createDjangoAffiliateLinkProvider({
       throw new Error('Backend affiliate link response productId mismatch.');
     }
 
-    const uniqueId = typeof data.uniqueId === 'string' ? data.uniqueId.trim() : '';
-    const shortUrl = validateAffiliateResponseUrl(data.shortUrl, referralOrigin, uniqueId, membershipId, productId);
+    const uniqueId = typeof (data.uniqueId || data.uniqueToken) === 'string'
+      ? (data.uniqueId || data.uniqueToken).trim() : '';
+    const returnedUrl = data.shortUrl || data.affiliateUrl;
+    const shortUrl = validateAffiliateResponseUrl(returnedUrl, referralOrigin, uniqueId, membershipId, productId);
 
     if (data.membershipId != null && data.membershipId !== membershipId) throw new Error('Backend referral membership mismatch.');
     if (shortUrl?.includes('/r/') && (!membershipId || data.membershipId !== membershipId)) throw new Error('Backend must return the stored referral membership.');

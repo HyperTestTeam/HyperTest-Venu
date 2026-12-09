@@ -85,9 +85,11 @@ function toBackendProfile(p) {
   };
 }
 
+const getSessionValue = key => typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) || '' : '';
+
 export default function MyAccount({ context = {} }) {
-  const email = sessionStorage.getItem('zaylopeEmail') || context.email || '';
-  const token = sessionStorage.getItem('zaylopeToken') || '';
+  const email = getSessionValue('zaylopeEmail') || context.email || '';
+  const token = getSessionValue('zaylopeToken');
   const identity = `${token}:${email.trim().toLowerCase()}`;
   return <AccountPortal key={identity} {...{ context, email, token, identity }} />;
 }
@@ -99,7 +101,7 @@ function AccountPortal({ context, email, token, identity }) {
   const [initialProfileError] = useState(() => (!initialAuthoritative ? accountSessionStore.getProfileError({ token, email }) : null));
   const [seed] = useState(() =>
     mapProfile(initialProfileData || {}, {
-      name: (context.email === email ? context.name : '') || sessionStorage.getItem('zaylopeUserName') || '',
+      name: (context.email === email ? context.name : '') || getSessionValue('zaylopeUserName'),
       email,
     }),
   );
@@ -164,7 +166,7 @@ function AccountPortal({ context, email, token, identity }) {
         if (isAuthInvalidError(err) || !accountSessionStore.peekDisplayProfile({ token, email })) {
           const fallbackReset = isAuthInvalidError(err)
             ? mapProfile({}, {})
-            : mapProfile({}, { name: sessionStorage.getItem('zaylopeUserName') || '', email });
+            : mapProfile({}, { name: getSessionValue('zaylopeUserName'), email });
           setSavedProfile(fallbackReset);
           if (!editingRef.current) setProfile(fallbackReset);
         }
@@ -204,7 +206,7 @@ function AccountPortal({ context, email, token, identity }) {
         if (isAuthInvalidError(err) || !accountSessionStore.peekDisplayProfile({ token, email })) {
           const fallbackReset = isAuthInvalidError(err)
             ? mapProfile({}, {})
-            : mapProfile({}, { name: sessionStorage.getItem('zaylopeUserName') || '', email });
+            : mapProfile({}, { name: getSessionValue('zaylopeUserName'), email });
           setSavedProfile(fallbackReset);
           if (!editingRef.current) setProfile(fallbackReset);
         }

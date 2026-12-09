@@ -17,7 +17,7 @@ export default function ProductShareActions({
   const isReady = linkState?.status === 'ready' && Boolean(linkState?.url);
   const isIdle = linkState?.status === 'idle';
   const isPreparing = linkState?.status === 'preparing' || sharingPending;
-  const isUnavailable = !isReady && !isIdle && !isPreparing;
+  const isUnavailable = !isReady && !isIdle && !isPreparing && !linkState?.canRetry;
   const affiliateUrl = isReady ? linkState.url : '';
 
   const handleShare = async () => {

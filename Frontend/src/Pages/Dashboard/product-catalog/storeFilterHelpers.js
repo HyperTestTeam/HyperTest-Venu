@@ -1,7 +1,7 @@
-import { filterCatalogProducts, isCatalogProductEligible, normalizeSearchText } from '../services/productCatalogService.js';
+import { catalogCategoryId, catalogSubcategoryId, filterCatalogProducts, isCatalogProductEligible, normalizeSearchText } from '../services/productCatalogService.js';
 
 export const FILTER_PARAM_KEYS = [
-  'category', 'subcategory', 'brand',
+  'category', 'subcategory', 'brand', 'availability',
   'minPrice', 'maxPrice',
   'minDiscount', 'maxDiscount',
   'minEarnings', 'maxEarnings',
@@ -12,6 +12,7 @@ export const EMPTY_FILTER_DRAFT = Object.freeze({
   category: '',
   subcategory: '',
   brand: '',
+  availability: '',
   minPrice: null,
   maxPrice: null,
   minDiscount: null,
@@ -41,6 +42,7 @@ export function parseDraftFromParams(params) {
     category: category && category !== 'All' ? category : '',
     subcategory: get('subcategory') || '',
     brand: get('brand') || '',
+    availability: get('availability') || '',
     minPrice: parseNullableNumber(get('minPrice')),
     maxPrice: parseNullableNumber(get('maxPrice')),
     minDiscount: parseNullableNumber(get('minDiscount'), { min: 0, max: 100 }),
@@ -55,7 +57,7 @@ export function parseDraftFromParams(params) {
 
 export function applyFilterDraft(params, draft = EMPTY_FILTER_DRAFT) {
   const next = new URLSearchParams(params);
-  for (const key of ['category', 'subcategory', 'brand']) {
+  for (const key of ['category', 'subcategory', 'brand', 'availability']) {
     const val = String(draft[key] || '').trim();
     if (val && val !== 'All') next.set(key, val);
     else next.delete(key);
@@ -137,7 +139,7 @@ export function clampMaxSliderValue(rawValue, draftMin, priceBounds) {
 export function buildCategoryHierarchy(catalog = []) {
   const categories = new Map();
   for (const product of catalog.filter(isCatalogProductEligible)) {
-    const categoryKey = product.categoryKey || normalizeSearchText(product.category);
+    const categoryKey = catalogCategoryId(product);
     if (!categoryKey) continue;
     if (!categories.has(categoryKey)) {
       categories.set(categoryKey, {
@@ -149,8 +151,8 @@ export function buildCategoryHierarchy(catalog = []) {
     }
     const entry = categories.get(categoryKey);
     entry.count += 1;
-    const subKey = normalizeSearchText(product.subCategory);
-    if (subKey) {
+    if (normalizeSearchText(product.subCategory)) {
+      const subKey = catalogSubcategoryId(product);
       if (!entry.subcategoriesMap.has(subKey)) {
         entry.subcategoriesMap.set(subKey, { id: subKey, name: product.subCategory, count: 0 });
       }
@@ -163,21 +165,31 @@ export function buildCategoryHierarchy(catalog = []) {
   }));
 }
 
+export function selectedFacets(value) {
+  return String(value || '').split(',').map(normalizeSearchText).filter(Boolean);
+}
+
+export function getCategoryGroups(hierarchy, categoryIds) {
+  return hierarchy.filter(category => !categoryIds.length || categoryIds.includes(category.id));
+}
+
 export function getSubcategoriesForSelection(hierarchy = [], selectedCategoryIds = []) {
-  const activeCategories = selectedCategoryIds.length
-    ? hierarchy.filter(cat => selectedCategoryIds.includes(cat.id))
-    : hierarchy;
-  const merged = new Map();
-  for (const cat of activeCategories) {
-    for (const sub of cat.subcategories) {
-      if (!merged.has(sub.id)) {
-        merged.set(sub.id, { ...sub });
-      } else {
-        merged.get(sub.id).count += sub.count;
-      }
-    }
-  }
-  return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return getCategoryGroups(hierarchy, selectedCategoryIds)
+    .flatMap(category => category.subcategories)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function scopeFilterDraft(draft, hierarchy) {
+  const categoryIds = selectedFacets(draft.category);
+  const subcategoryIds = selectedFacets(draft.subcategory);
+  if (!subcategoryIds.length) return draft;
+
+  const available = getSubcategoriesForSelection(hierarchy, categoryIds);
+  return {
+    ...draft,
+    subcategory: available.filter(sub => subcategoryIds.includes(sub.id)
+      || subcategoryIds.includes(normalizeSearchText(sub.name))).map(sub => sub.id).join(','),
+  };
 }
 
 export function buildDiscountOptions(catalog = []) {
@@ -189,8 +201,8 @@ export function buildDiscountOptions(catalog = []) {
 
   const maxDiscount = Math.max(...discounts);
   const candidates = [10, 20, 30, 40, 50, 60, 70, 80, 90].filter(tier => tier <= maxDiscount);
-  if (!candidates.length && maxDiscount >= 1) {
-    candidates.push(Math.floor(maxDiscount));
+  if (!candidates.length) {
+    candidates.push(Math.floor(maxDiscount) || maxDiscount);
   }
 
   // Group thresholds that match the exact same product subset and keep the highest threshold per bucket.

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { resolveProductImage } from '../../services/productCatalogService.js';
 
-export default function ProductArtwork({ product, className = '', isDemo = true, unavailable = false }) {
+export default function ProductArtwork({ product, className = '', isDemo = false, unavailable = false, imageSrc = '' }) {
   const [failedKey, setFailedKey] = useState(null);
   const [loadedKey, setLoadedKey] = useState(null);
-  const source = (product?.isApiProduct ? resolveProductImage(product?.image) : product?.image)
+  const source = (product?.isApiProduct ? resolveProductImage(imageSrc || product?.image) : (imageSrc || product?.image))
     || (product?.assetId ? `/affiliate/products/${product.assetId}.svg` : (!product?.isApiProduct && product?.id ? `/affiliate/products/${product.id}.svg` : ''));
 
   const imageKey = source ? `${source}::${product?.updatedAt || ''}` : '';

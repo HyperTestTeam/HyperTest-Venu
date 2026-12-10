@@ -1,5 +1,8 @@
 import { useLayoutEffect, useId, useRef } from 'react';
 
+let activeDialogCount = 0;
+let lockedBaseStyles = null;
+
 export default function AffiliateDialog({ title, children, onClose, className = '', hideTitle = false }) {
   const ref = useRef(null);
   const titleId = useId();
@@ -9,17 +12,28 @@ export default function AffiliateDialog({ title, children, onClose, className = 
     const dialog = ref.current;
     const root = document.documentElement;
     const body = document.body;
-    const saved = { rootOverflow: root.style.overflow, bodyOverflow: body.style.overflow, bodyPadding: body.style.paddingRight };
-    const scrollbarWidth = window.innerWidth - root.clientWidth;
-    if (scrollbarWidth) body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight) + scrollbarWidth}px`;
-    root.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
-    dialog.showModal();
+    if (activeDialogCount === 0) {
+      lockedBaseStyles = {
+        rootOverflow: root.style.overflow,
+        bodyOverflow: body.style.overflow,
+        bodyPadding: body.style.paddingRight,
+      };
+      const scrollbarWidth = window.innerWidth - root.clientWidth;
+      if (scrollbarWidth) body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight) + scrollbarWidth}px`;
+      root.style.overflow = 'hidden';
+      body.style.overflow = 'hidden';
+    }
+    activeDialogCount += 1;
+    if (!dialog.open) dialog.showModal();
     return () => {
-      dialog.close();
-      root.style.overflow = saved.rootOverflow;
-      body.style.paddingRight = saved.bodyPadding;
-      body.style.overflow = saved.bodyOverflow;
+      if (dialog.open) dialog.close();
+      activeDialogCount = Math.max(0, activeDialogCount - 1);
+      if (activeDialogCount === 0 && lockedBaseStyles) {
+        root.style.overflow = lockedBaseStyles.rootOverflow;
+        body.style.paddingRight = lockedBaseStyles.bodyPadding;
+        body.style.overflow = lockedBaseStyles.bodyOverflow;
+        lockedBaseStyles = null;
+      }
       if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);

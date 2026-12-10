@@ -70,13 +70,20 @@ export default function AffiliateDashboardLayout() {
 
   useEffect(() => {
     if (!hasToken) return undefined;
-    syncBackendNotifications();
+    const initialTimer = setTimeout(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncBackendNotifications();
+      }
+    }, 1500);
     const interval = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         syncBackendNotifications();
       }
     }, 30000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
   }, [hasToken]);
   const [onboard, setOnboard] = useState(null); const header = useRef(null); const sidebar = useRef(null); const main = useRef(null); const dashboardScroll = useRef(null); const panelButton = useRef(null);
   const menu = menuState.open && menuState.routeKey === routeKey && onboard === null;

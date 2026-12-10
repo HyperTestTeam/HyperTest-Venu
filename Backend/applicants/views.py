@@ -690,20 +690,34 @@ class GoogleLoginView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
-        return Response(
-            {
-                "message": "Login successful.",
-                "token": token.key,
-                "email": applicant.email,
-                "role": applicant.role,
-                "user": {
-                    "first_name": user.first_name,
-                    "email": user.email,
-                    "role": applicant.role
-                }
-            },
-            status=status.HTTP_200_OK
-        )
+        applicants = Applicant.objects.filter(email__iexact=google_user["email"])
+
+        if not applicants.exists():
+            return Response(
+                {
+                    "error": "No account found with this Google email. Please complete registration.",
+                    "needs_registration": True,
+                    "email": google_user["email"],
+                    "name": google_user.get("name", ""),
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if applicants.count() != 1:
+            return Response(
+                {"error": "Multiple applicant accounts found for this email."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        applicant = applicants.first()
+
+        if not applicant.email_verified:
+            return Response(
+                {"error": "Please verify your email during registration first."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        return _issue_applicant_auth_response(applicant)
 
 
 # =========================================================

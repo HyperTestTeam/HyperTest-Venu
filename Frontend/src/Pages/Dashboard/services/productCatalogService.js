@@ -230,7 +230,7 @@ export function filterScopedCatalogProducts(source, filters = {}, now = Date.now
   return items;
 }
 
-const defaultFetcher = (endpoint, { signal } = {}) => productAPI.get(endpoint, { signal, timeout: 15_000 });
+const defaultFetcher = (endpoint, { signal } = {}) => productAPI.get(endpoint, { signal, timeout: 45_000 });
 
 export function createCatalogResource({ fetcher = defaultFetcher, now = Date.now, freshnessMs = CATALOG_FRESHNESS_MS } = {}) {
   let catalog = null, updatedAt = 0, pending = null, version = 0, controller = null;

@@ -21,7 +21,21 @@ export const environment={
 };
 export const getAuthToken=session=>session.getItem('zaylopeToken');
 export const clearAuthSession=session=>{session.removeItem('zaylopeToken');session.removeItem('zaylopeUserName');session.removeItem('zaylopeEmail');session.removeItem('zaylope:account_profile_display:v1');session.removeItem('zaylopeEarningsCache');};
-export const createInFlightRequest=()=> (key,fn)=>fn();
+export const createInFlightRequest = () => {
+  const pending = new Map();
+  return (key, fn) => {
+    if (pending.has(key)) return pending.get(key);
+    const request = Promise.resolve()
+      .then(fn)
+      .finally(() => {
+        if (pending.get(key) === request) {
+          pending.delete(key);
+        }
+      });
+    pending.set(key, request);
+    return request;
+  };
+};
 export const apiClient=API;
 export const supportContact={email:'support@zaylope.com',phone:'+91 87546 49852'};
 export { default as BrandLogo } from '../../Components/BrandLogo/BrandLogo';

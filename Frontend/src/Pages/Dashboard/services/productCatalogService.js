@@ -10,6 +10,31 @@ export const CATALOG_FRESHNESS_MS = Number(import.meta.env?.VITE_CATALOG_FRESHNE
 const CATEGORY_TINTS = { women: '#f5eef3', men: '#ecf1f6', kids: '#eef5ea', fashion: '#f3efe8' };
 const text = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 const numeric = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+const textId = value => (typeof value === 'string' || typeof value === 'number') ? String(value).trim() : '';
+
+export function pickCategoryDisplayLabel(current, candidate) {
+  const cleanCandidate = text(candidate);
+  if (!current) return cleanCandidate;
+  if (!cleanCandidate) return current;
+  const currentHasUpper = /[A-Z]/.test(current);
+  const candidateHasUpper = /[A-Z]/.test(cleanCandidate);
+  if (!currentHasUpper && candidateHasUpper) return cleanCandidate;
+  return current;
+}
+
+function parseTaxonomyField(rawValue, explicitId = null) {
+  if (rawValue && typeof rawValue === 'object' && !Array.isArray(rawValue)) {
+    return {
+      name: text(rawValue.name ?? rawValue.title ?? rawValue.label ?? ''),
+      id: textId(explicitId ?? rawValue.id ?? rawValue.slug ?? ''),
+    };
+  }
+  return {
+    name: text(rawValue),
+    id: textId(explicitId),
+  };
+}
+
 function getEnvValue(key) { return import.meta.env?.[key] || (typeof process !== 'undefined' ? process.env[key] : '') || ''; }
 function commissionConfig(raw) {
   const type = text(raw.commission_type || raw.commissionType).toLowerCase();
@@ -25,32 +50,119 @@ export function extractProductList(data) {
   throw new Error('The product API returned an unsupported response.');
 }
 
-export function resolveProductImage(value) {
-  if (typeof value !== 'string' || !value.trim() || !/^(https?:\/\/|\/)/i.test(value.trim())) return '';
+const ADMIN_OR_AUTH_PATH_PATTERN = /(?:^|\/)(?:admin|wp-admin|django-admin|login|signin|signup|dashboard)(?:\/|$)/i;
+const NON_IMAGE_EXTENSION_PATTERN = /\.(?:html?|php|aspx?|jsp)$/i;
+const LOCALHOST_PATTERN = /^(localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])$/i;
+
+function parseValidatedHttpsUrl(value, { allowRoot = false, allowNonImageExtensions = false } = {}) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  const isRelativeMedia = !allowNonImageExtensions && /^media\//i.test(trimmed);
+  if (!trimmed || (!isRelativeMedia && !/^(https?:\/\/|\/(?!\/))/i.test(trimmed))) return null;
+  if (/[,\s]/.test(trimmed) || (trimmed.match(/https?:\/\//gi) || []).length > 1) return null;
+  const candidate = isRelativeMedia ? `/${trimmed}` : trimmed;
   try {
-    const url = new URL(value.trim(), `${PRODUCT_MEDIA_ORIGIN}/`);
-    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password
-      || /^(localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])$/i.test(url.hostname)
-      || url.hostname.endsWith('.localhost') || /[,\s]/.test(url.href)) return '';
-    // Public HTTPS pages cannot render insecure HTTP images.
-    if (url.protocol !== 'https:') return '';
-    return url.href;
-  } catch { return ''; }
+    const url = new URL(candidate, `${PRODUCT_MEDIA_ORIGIN}/`);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (LOCALHOST_PATTERN.test(url.hostname) || url.hostname.endsWith('.localhost') || url.hostname.endsWith('.local')) return null;
+    if (/[,\s]/.test(url.href) || (url.href.match(/https?:\/\//gi) || []).length > 1) return null;
+    if (!allowRoot && (!url.pathname || url.pathname === '/')) return null;
+    if (ADMIN_OR_AUTH_PATH_PATTERN.test(url.pathname)) return null;
+    if (!allowNonImageExtensions && NON_IMAGE_EXTENSION_PATTERN.test(url.pathname)) return null;
+    return url;
+  } catch { return null; }
 }
 
-function extractApiGallery(raw) {
-  const candidates = [...(Array.isArray(raw?.product_images) ? raw.product_images : []),
-    ...(Array.isArray(raw?.images) ? raw.images : typeof raw?.images === 'string' ? raw.images.split(',') : [])];
-  return [...new Set(candidates.map(entry => resolveProductImage(typeof entry === 'string'
-    ? entry : entry?.image_url || entry?.image || entry?.image_file || entry?.url)).filter(Boolean))];
+export function resolveProductImage(value) {
+  return parseValidatedHttpsUrl(value)?.href || '';
 }
+
+export function resolveProductDestinationUrl(value) {
+  const url = parseValidatedHttpsUrl(value, { allowNonImageExtensions: true });
+  return url ? url.href : '';
+}
+
+function resolveGalleryEntries(source) {
+  const list = Array.isArray(source) ? source : typeof source === 'string' ? source.split(',') : [];
+  const seen = new Set();
+  const resolved = [];
+  for (const entry of list) {
+    const rawUrl = typeof entry === 'string'
+      ? entry
+      : entry?.image ?? entry?.image_url ?? entry?.image_file ?? entry?.url ?? entry?.src ?? '';
+    const valid = resolveProductImage(rawUrl);
+    if (valid && !seen.has(valid)) {
+      seen.add(valid);
+      resolved.push(valid);
+    }
+  }
+  return resolved;
+}
+
+export function extractApiGallery(raw) {
+  const primary = resolveGalleryEntries(raw?.product_images);
+  if (primary.length > 0) return primary;
+  return resolveGalleryEntries(raw?.images);
+}
+
 export function extractApiProductImage(raw) { return extractApiGallery(raw)[0] || ''; }
+
+export function getProductGalleryImages(product) {
+  if (!product || typeof product !== 'object') return [];
+  if (product.isApiProduct) {
+    const seen = new Set();
+    const resolved = [];
+    const candidates = Array.isArray(product.gallery) && product.gallery.length
+      ? product.gallery
+      : product.image ? [product.image] : [];
+    for (const item of candidates) {
+      const valid = resolveProductImage(item);
+      if (valid && !seen.has(valid)) {
+        seen.add(valid);
+        resolved.push(valid);
+      }
+    }
+    if (resolved.length > 0) return resolved;
+    if (product.product_images !== undefined || product.images !== undefined) {
+      return extractApiGallery(product);
+    }
+    return [];
+  }
+  const candidates = Array.isArray(product.gallery) && product.gallery.length
+    ? product.gallery
+    : product.image ? [product.image] : [];
+  const seen = new Set();
+  const resolved = [];
+  for (const item of candidates) {
+    if (typeof item === 'string' && item.trim() && !seen.has(item.trim())) {
+      seen.add(item.trim());
+      resolved.push(item.trim());
+    }
+  }
+  if (resolved.length > 0) return resolved;
+  const fallbackAsset = product.assetId
+    ? `/affiliate/products/${product.assetId}.svg`
+    : product.id ? `/affiliate/products/${product.id}.svg` : '';
+  return fallbackAsset ? [fallbackAsset] : [];
+}
+
+export function getPrimaryProductImage(product) {
+  return getProductGalleryImages(product)[0] || '';
+}
 
 export function normalizeApiProduct(raw, { now = Date.now() } = {}) {
   if (!raw || typeof raw !== 'object') return null;
   const id = String(raw.product_id ?? raw.id ?? '').trim();
   if (!id) return null;
-  const category = text(raw.category) || 'Uncategorized';
+  const categoryInfo = parseTaxonomyField(
+    raw.category,
+    raw.category_id ?? raw.categoryId ?? raw.category_slug,
+  );
+  const subCategoryInfo = parseTaxonomyField(
+    raw.subcategory ?? raw.sub_category,
+    raw.subcategory_id ?? raw.subcategoryId ?? raw.sub_category_id,
+  );
+  const category = categoryInfo.name;
   const sellingPrice = numeric(raw.selling_price);
   const flashDealPrice = numeric(raw.flash_deal_price);
   const deal = { isFlashDeal: raw.is_flash_deal === true, flashDealPrice,
@@ -60,7 +172,6 @@ export function normalizeApiProduct(raw, { now = Date.now() } = {}) {
   const original = mrp > 0 && price > 0 && mrp > price ? mrp : null;
   // Derive savings from verified prices; never show 100% off a non-zero price.
   const discountPercentage = original ? Math.floor((1 - price / original) * 10_000) / 100 : 0;
-  const commission = numeric(raw.commission_rate);
   const commissionInfo = commissionConfig(raw);
   const rate = commissionInfo.commissionType === 'percentage' && commissionInfo.commissionValue > 0 && commissionInfo.commissionValue <= 100 ? commissionInfo.commissionValue : null;
   const earningsAmount = commissionInfo.backendEarnings !== null && commissionInfo.backendEarnings >= 0
@@ -75,7 +186,9 @@ export function normalizeApiProduct(raw, { now = Date.now() } = {}) {
   const gallery = extractApiGallery(raw);
   return {
     id, apiId: raw.id ?? null, productId: raw.product_id ?? null,
-    category, categoryKey: normalizeSearchText(category), subCategory: text(raw.subcategory),
+    category, categoryKey: normalizeSearchText(category), categoryRawId: categoryInfo.id,
+    subCategory: subCategoryInfo.name, subCategoryRawId: subCategoryInfo.id,
+    productType: text(raw.product_type),
     name: text(raw.product_name) || 'Untitled Zaylo product', slug: text(raw.slug), sku: String(raw.product_id || id),
     brand: text(raw.brand), description: text(raw.description),
     qualityFabricType: text(raw.quality_fabric_type || raw.fabric_type || raw.fabric || raw.material),
@@ -95,7 +208,7 @@ export function normalizeApiProduct(raw, { now = Date.now() } = {}) {
     topDealStart: raw.top_deal_start || raw.deal_start || null,
     topDealEnd: raw.top_deal_end || raw.deal_end || null,
     createdAt: Number.isFinite(Date.parse(createdAt)) ? createdAt : null,
-    updatedAt: text(raw.updated_at) || null, productUrl: resolveProductImage(raw.product_url),
+    updatedAt: text(raw.updated_at) || null, productUrl: resolveProductDestinationUrl(raw.product_url),
     priceVerified: true, isDemo: false, isApiProduct: true,
   };
 }
@@ -136,19 +249,32 @@ export function catalogFacetId(value) {
 }
 
 export function catalogCategoryId(product) {
-  return catalogFacetId(product.categoryKey || product.category);
+  if (product?.categoryRawId) return catalogFacetId(product.categoryRawId);
+  return catalogFacetId(product?.categoryKey || product?.category);
 }
 
 export function catalogSubcategoryId(product) {
-  return `${catalogCategoryId(product)}::${catalogFacetId(product.subCategory)}`;
+  const child = product?.subCategoryRawId ? catalogFacetId(product.subCategoryRawId) : catalogFacetId(product?.subCategory);
+  if (!child) return '';
+  const parent = catalogCategoryId(product) || '_';
+  return `${parent}::${child}`;
+}
+
+export function productMatchesCommissionType(product, type) {
+  if (type === 'percentage') return product?.commissionType === 'percentage' && Number.isFinite(product.rate) && product.rate > 0;
+  if (type === 'fixed') return product?.commissionType === 'fixed' && Number.isFinite(product.commissionValue) && product.commissionValue > 0;
+  return false;
 }
 
 export function extractCatalogCategories(catalog = []) {
   const categories = new Map();
   for (const p of catalog.filter(isCatalogProductEligible)) {
     const key = catalogCategoryId(p);
-    if (!categories.has(key)) categories.set(key, { id: key, name: p.category, count: 0 });
-    categories.get(key).count += 1;
+    if (!key) continue;
+    if (!categories.has(key)) categories.set(key, { id: key, name: text(p.category), count: 0 });
+    const entry = categories.get(key);
+    entry.name = pickCategoryDisplayLabel(entry.name, p.category);
+    entry.count += 1;
   }
   return [...categories.values()];
 }
@@ -193,15 +319,19 @@ export function filterCatalogProducts(catalog = [], _collections = {}, filters =
 export function filterScopedCatalogProducts(source, filters = {}, now = Date.now()) {
   const { category = 'All', query = '', selectedProduct = null, sort = 'featured',
     brand = '', subcategory = '', minPrice = '', maxPrice = '', minDiscount = '', maxDiscount = '',
-    minEarnings = '', maxEarnings = '', flash = false, trending = false, top = false, availability = '' } = filters;
+    minEarnings = '', maxEarnings = '', commissionType = '', minCommission = '', maxCommission = '',
+    flash = false, trending = false, top = false, availability = '' } = filters;
   const hasBound = bound => bound !== '' && bound !== null && bound !== undefined && Number.isFinite(Number(bound));
-  const range = (value, min, max) => (!hasBound(min) || (value !== null && value >= Number(min))) && (!hasBound(max) || (value !== null && value <= Number(max)));
+  const range = (value, min, max) => (!hasBound(min) || (value !== null && Number.isFinite(value) && value >= Number(min)))
+    && (!hasBound(max) || (value !== null && Number.isFinite(value) && value <= Number(max)));
   const q = normalizeSearchText(query);
   const values = value => String(value || '').split(',').map(normalizeSearchText).filter(Boolean);
   const categoryValues = values(category === 'All' ? '' : category);
   const brandValues = values(brand);
   const subcategoryValues = values(subcategory);
   const availabilityValues = values(availability);
+  const commissionTypeValues = values(commissionType);
+  const hasCommissionRange = hasBound(minCommission) || hasBound(maxCommission);
   const offers = Object.entries({ flash, trending, top }).filter(([, active]) => active === true || active === 'true').map(([key]) => key);
   const matchesFacet = (selected, productValue) => !selected.length || selected.includes(normalizeSearchText(productValue));
   const items = source.filter(p => (!selectedProduct || p.id === selectedProduct.id)
@@ -212,6 +342,8 @@ export function filterScopedCatalogProducts(source, filters = {}, now = Date.now
     && (!q || scoreProductMatch(p, q) > 0)
     && range(p.price, minPrice, maxPrice) && range(p.discountPercentage, minDiscount, maxDiscount)
     && range(p.earningsAmount, minEarnings, maxEarnings)
+    && (!commissionTypeValues.length || commissionTypeValues.some(type => productMatchesCommissionType(p, type)))
+    && (!hasCommissionRange || (productMatchesCommissionType(p, 'percentage') && range(p.rate, minCommission, maxCommission)))
     && matchesFacet(availabilityValues, catalogAvailability(p))
     && (!offers.length || offers.some(offer => catalogOfferMatches(p, offer, now))));
   if (sort === null) return items;

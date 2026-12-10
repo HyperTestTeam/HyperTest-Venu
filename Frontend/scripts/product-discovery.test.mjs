@@ -2,9 +2,9 @@ import { buildWhatsAppMessage } from '../src/Pages/Dashboard/affiliate-links/wha
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createCatalogResource, normalizeApiProduct, normalizeCollection, isCatalogProductEligible, extractCatalogCategories, supportedCatalogSorts, filterCatalogProducts, deriveHomeSections, resolveProductImage, isActiveFlashDeal } from '../src/Pages/Dashboard/services/productCatalogService.js';
+import { createCatalogResource, extractApiGallery, normalizeApiProduct, normalizeCollection, isCatalogProductEligible, extractCatalogCategories, supportedCatalogSorts, filterCatalogProducts, deriveHomeSections, resolveProductDestinationUrl, resolveProductImage, isActiveFlashDeal } from '../src/Pages/Dashboard/services/productCatalogService.js';
 import { searchCatalogProducts, getEmptySearchSuggestions } from '../src/Pages/Dashboard/services/productSearchService.js';
-import { productPresentation, productMoney } from '../src/Pages/Dashboard/product-catalog/components/productPresentation.js';
+import { detectProductDomain, getProductSpecifications, productPresentation, productMoney } from '../src/Pages/Dashboard/product-catalog/components/productPresentation.js';
 import productAPI from '../src/Services/productAPI.js';
 const now = Date.parse('2026-12-08T10:00:00Z');
 const raw = (id = 'REAL-1', fields = {}) => ({ product_id: id, id: 1, product_name: 'Cotton Shirt', brand: 'Real Brand', category: ' Fashion ', subcategory: 'Shirts', selling_price: '100', mrp: '200', status: true, in_stock: true, stock_quantity: 3, affiliate_enabled: true, created_at: '2026-12-01T00:00:00Z', ...fields });
@@ -40,12 +40,122 @@ test('one eligibility rule excludes disabled, missing, unavailable, zero-stock a
   }
 });
 
-test('images resolve against media origin, reject localhost/malformed/insecure sources and prefer valid API galleries', () => {
+test('images resolve against media origin, reject localhost/malformed/insecure/admin sources, preserve order, and use legacy images only as fallback', () => {
   assert.equal(resolveProductImage('/media/products/shirt.jpg'), 'https://ecommerce-version1-8.onrender.com/media/products/shirt.jpg');
-  for (const value of ['http://localhost:5173/a','https://localhost/a','https://127.0.0.1/a','https://[::1]/a','data:image/png,x','javascript:alert(1)','https://user:pass@example.com/a','http://example.com/image.jpg']) assert.equal(resolveProductImage(value),'');
-  const product = p('REAL-1', {images:'http://localhost/a,http://localhost/b',product_images:[{image:'/media/one.jpg'},{image:'/media/one.jpg'},{image:'https://cdn.example.com/two.jpg'}]});
-  assert.equal(product.gallery.length,2);
+  for (const value of [
+    'http://localhost:5173/a',
+    'https://localhost/a',
+    'https://127.0.0.1/a',
+    'https://[::1]/a',
+    'data:image/png,x',
+    'javascript:alert(1)',
+    'https://user:pass@example.com/a',
+    'http://example.com/image.jpg',
+    'https://ecommerce-version1.vercel.app/admin',
+    'https://example.com/admin/products',
+    '/admin',
+    '/login',
+    '//cdn.example.com/a.jpg',
+    'https://a.com/1.jpghttps://b.com/2.jpg',
+  ]) {
+    assert.equal(resolveProductImage(value), '', `Expected rejection for ${value}`);
+    assert.equal(resolveProductDestinationUrl(value), '', `Expected destination rejection for ${value}`);
+  }
+  assert.equal(resolveProductImage('https://example.com/index.html'), '');
+  const product = p('REAL-1', {images:'https://cdn.example.com/fallback.jpg,http://localhost/a',product_images:[{image:'/media/one.jpg'},{image:'/media/one.jpg'},{image:'https://cdn.example.com/two.jpg'}]});
+  assert.deepEqual(product.gallery, [
+    'https://ecommerce-version1-8.onrender.com/media/one.jpg',
+    'https://cdn.example.com/two.jpg',
+  ]);
   assert.equal(product.image, 'https://ecommerce-version1-8.onrender.com/media/one.jpg');
+  // Legacy images field is used only when product_images has no usable URLs.
+  assert.deepEqual(
+    extractApiGallery({
+      product_images: [{ image: 'http://localhost:5173/admin' }],
+      images: 'http://localhost:5173/admin,https://cdn.example.com/fallback.jpg',
+    }),
+    ['https://cdn.example.com/fallback.jpg'],
+  );
+});
+
+test('live API product 30 (jewellery) and product 29 (disabled + expired flash + invalid images) normalize accurately', () => {
+  const raw30 = {
+    id: 30,
+    product_images: [
+      { id: 8, image: 'https://ecommerce-version1-8.onrender.com/media/products/jhumka1.jpg' },
+      { id: 9, image: 'https://ecommerce-version1-8.onrender.com/media/products/jhumka1_MUtb1OJ.jpg' },
+      { id: 10, image: 'https://ecommerce-version1-8.onrender.com/media/products/jhumka1_zuIyPEX.jpg' },
+    ],
+    product_id: 'ZAYLO-1796876214205-257',
+    product_type: 'New Arrival',
+    product_name: 'Gold Plated Traditional Jhumka Earrings with Bangles Combo Set for Women',
+    slug: 'gold-plated-traditional-jhumka-earrings-with-bangles-combo-set-for-women',
+    brand: '',
+    category: 'Fashion',
+    subcategory: 'Women',
+    description: 'These beautifully crafted earrings feature a stunning dual peacock design.',
+    quality_fabric_type: 'Gold Plated',
+    sizes: '',
+    mrp: '899.00',
+    selling_price: '649.00',
+    images: '',
+    stock_quantity: 20,
+    in_stock: true,
+    affiliate_enabled: true,
+    product_url: 'https://ecommerce-version1.vercel.app/admin',
+    commission_type: 'Percentage',
+    commission_value: '8.00',
+    status: true,
+  };
+  const p30 = normalizeApiProduct(raw30, { now });
+  assert.equal(p30.gallery.length, 3);
+  assert.equal(p30.image, 'https://ecommerce-version1-8.onrender.com/media/products/jhumka1.jpg');
+  assert.equal(p30.productUrl, '');
+  assert.equal(p30.rate, 8);
+  assert.equal(p30.earningsAmount, 51.92);
+  assert.equal(p30.eligible, true);
+  assert.equal(detectProductDomain(p30), 'jewellery');
+  const specs30 = getProductSpecifications(p30);
+  assert.ok(specs30.some(s => s.label === 'Material / Finish' && s.value === 'Gold Plated'));
+  assert.equal(specs30.some(s => s.label === 'Fabric' || s.label === 'Size' || s.label === 'Available sizes'), false);
+
+  const raw29 = {
+    id: 29,
+    product_images: [],
+    product_id: 'ZAYLO-1796842502755-967',
+    product_type: 'Flash Deal',
+    product_name: 'shirts',
+    category: 'Fashion',
+    subcategory: 'Men',
+    description: 'kjjknjbbui',
+    quality_fabric_type: '',
+    sizes: '',
+    mrp: '1100.00',
+    selling_price: '999.81',
+    images: 'http://localhost:5173/admin,http://localhost:5173/admin,http://localhost:5173/adminhttp://localhost:5173/admin',
+    stock_quantity: 10,
+    in_stock: true,
+    affiliate_enabled: false,
+    product_url: '',
+    commission_type: 'Percentage',
+    commission_value: '0.00',
+    status: true,
+    is_flash_deal: true,
+    flash_deal_price: '100.00',
+    flash_deal_start: '2026-12-10T00:24:00+05:30',
+    flash_deal_end: '2026-12-10T00:26:00+05:30',
+  };
+  const after29End = Date.parse('2026-12-10T12:30:00+05:30');
+  const p29 = normalizeApiProduct(raw29, { now: after29End });
+  assert.deepEqual(p29.gallery, []);
+  assert.equal(p29.image, '');
+  assert.equal(p29.eligible, false);
+  assert.equal(isActiveFlashDeal(p29, after29End), false);
+  assert.equal(p29.price, 999.81);
+  assert.equal(p29.original, 1100);
+  assert.equal(p29.earningsAmount, null);
+  const specs29 = getProductSpecifications(p29);
+  assert.equal(specs29.some(s => /fabric|material|size/i.test(s.label)), false);
 });
 
 test('flash deals require flag, positive price and a valid active window; expired/upcoming deals use the selling price', () => {
@@ -67,11 +177,21 @@ test('flash deals require flag, positive price and a valid active window; expire
   assert.equal(deriveHomeSections([incomplete],{}, {now}).flashDeals.length, 1);
 });
 
-test('dynamic categories deduplicate case/whitespace and new categories appear without hardcoded entries', () => {
-  const products = [p('1',{category:'Fashion'}),p('2',{category:' fashion '}),p('3',{category:'New   category'})];
-  assert.equal(extractCatalogCategories(products).length,2);
-  assert.equal(extractCatalogCategories(products)[0].count,2);
-  assert.equal(extractCatalogCategories(products)[1].name,'New category');
+test('dynamic categories support category IDs/objects, whitespace, missing fields, and future additions', () => {
+  const products = [
+    p('1', { category: 'Fashion' }),
+    p('2', { category: ' fashion ' }),
+    p('3', { category: 'New   category' }),
+    p('4', { category: { id: 12, name: 'Beauty & Glow' }, subcategory: { id: 41, name: 'Skincare' } }),
+    p('5', { category: null, subcategory: null }),
+  ];
+  const cats = extractCatalogCategories(products);
+  assert.equal(cats.length, 3);
+  assert.equal(cats[0].count, 2);
+  assert.equal(cats[1].name, 'New category');
+  assert.deepEqual(cats[2], { id: '12', name: 'Beauty & Glow', count: 1 });
+  assert.equal(filterCatalogProducts(products, {}, { category: '12' }).length, 1);
+  assert.equal(filterCatalogProducts(products, {}, { category: 'Beauty & Glow' }).length, 1);
 });
 
 test('search supports whitespace, brand, IDs and combined filters; numeric sort never compares strings', () => {

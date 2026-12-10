@@ -4,8 +4,8 @@ import Navbar from '../../Components/Navbar/Navbar';
 import Footer from '../../Components/Footer/Footer';
 import { products as demoCatalog } from '../Dashboard/mocks/productCatalogMockData';
 import { loadCatalog } from '../Dashboard/services/productCatalogService';
-import ProductArtwork from '../Dashboard/product-catalog/components/ProductArtwork';
-import { productPresentation, productMoney as money } from '../Dashboard/product-catalog/components/productPresentation';
+import ProductImageGallery from '../Dashboard/product-catalog/components/ProductImageGallery';
+import { getProductSpecifications, productPresentation, productMoney as money } from '../Dashboard/product-catalog/components/productPresentation';
 import {
   resolveApprovedStoreUrl,
   resolvePublicProductDestination,
@@ -78,9 +78,14 @@ export default function PublicAffiliateProductPage() {
   const product = resolution?.status === 'resolved' ? resolution.product : null;
   const trackingRef = resolution?.trackingRef || '';
   const info = productPresentation(product);
-  const approvedProductUrl = product?.productUrl
-    ? validateStoreUrl(product.productUrl, import.meta.env.VITE_ZAYLO_STORE_DOMAINS || '')
-    : '';
+  let approvedProductUrl = '';
+  if (product?.productUrl) {
+    try {
+      approvedProductUrl = validateStoreUrl(product.productUrl, import.meta.env.VITE_ZAYLO_STORE_DOMAINS || '');
+    } catch {
+      approvedProductUrl = '';
+    }
+  }
 
   useEffect(() => {
     if ((!approvedStoreOrigin && !approvedProductUrl) || resolution?.status !== 'resolved' || !product?.id) return;
@@ -130,15 +135,17 @@ export default function PublicAffiliateProductPage() {
             </section>
           ) : (
             <article className="zp-public-card zp-public-product-grid" data-product-id={product.id}>
-              <ProductArtwork
+              <ProductImageGallery
                 product={product}
-                className="zp-public-artwork"
+                className="zp-public-gallery"
                 isDemo={info.isDemo}
                 unavailable={!info.eligible}
               />
 
               <div className="zp-public-details">
-                <p className="zp-public-brand">{product.brand || 'ZAYLO'} · {product.category}</p>
+                <p className="zp-public-brand">
+                  {[product.brand || 'ZAYLO', product.category, product.subCategory].filter(Boolean).join(' · ')}
+                </p>
                 <h1>{product.name}</h1>
 
                 <div className="zp-public-pricing">
@@ -153,6 +160,25 @@ export default function PublicAffiliateProductPage() {
                   )}
                 </div>
 
+                {product.description && (
+                  <p className="zp-public-description">{product.description}</p>
+                )}
+
+                {(() => {
+                  const specs = getProductSpecifications(product).slice(0, 4);
+                  if (!specs.length) return null;
+                  return (
+                    <dl className="zp-public-specs">
+                      {specs.map(spec => (
+                        <div key={spec.key} className="zp-public-spec-row">
+                          <dt>{spec.label}</dt>
+                          <dd>{spec.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  );
+                })()}
+
                 <p className="zp-public-ref">
                   Canonical ID: <code>{product.id}</code>
                   {trackingRef && (
@@ -163,9 +189,11 @@ export default function PublicAffiliateProductPage() {
                 </p>
 
                 <p className="zp-public-note">
-                  {info.hasRate && info.earnings
-                    ? `Estimated affiliate earnings: ${info.earnings} (${product.rate}%).`
-                    : 'Earnings rate not available.'}
+                  {product.commissionType === 'fixed' && info.earnings
+                    ? `Estimated affiliate earnings: ${info.earnings} (Fixed commission).`
+                    : info.hasRate && info.earnings
+                      ? `Estimated affiliate earnings: ${info.earnings} (${product.rate}%).`
+                      : 'Earnings rate not available.'}
                 </p>
 
                 <div className="zp-public-actions">

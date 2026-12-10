@@ -229,6 +229,7 @@ export default function AffiliateDashboardPage() {
   const updateFilter = (key, value) => {
     const next = new URLSearchParams(params);
     next.delete('product');
+    if (key !== 'page') next.delete('page');
     if (key === 'category') next.delete('subcategory');
     if (value) {
       next.set(key, value);

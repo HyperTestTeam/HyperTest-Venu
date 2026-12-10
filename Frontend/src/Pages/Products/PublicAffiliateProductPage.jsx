@@ -33,7 +33,7 @@ export default function PublicAffiliateProductPage() {
     const controller = new AbortController();
     if (invalidMemberQuery) return undefined;
 
-    const timeout = setTimeout(() => controller.abort(), 15_000);
+    const timeout = setTimeout(() => controller.abort(), 45_000);
     loadCatalog({ signal: controller.signal })
       .then(apiCatalog => {
         const mergedMap = new Map();

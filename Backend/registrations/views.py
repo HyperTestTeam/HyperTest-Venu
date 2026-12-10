@@ -735,23 +735,37 @@ def _serialize_withdrawal(item):
 
 def _sync_processing_withdrawals(wallet):
 
-    processing_items = Withdrawal.objects.filter(
-        wallet=wallet,
-        status="PROCESSING",
-    ).exclude(payout_reference="")
+    processing_items = (
+        Withdrawal.objects.filter(
+            wallet=wallet,
+            status="PROCESSING",
+        )
+        .exclude(payout_reference="")
+        .order_by("-created_at")[:3]
+    )
 
     for item in processing_items:
 
         try:
 
             payout_data = fetch_razorpayx_payout(
-                item.payout_reference
+                item.payout_reference,
+                timeout=4,
             )
 
             apply_payout_status_to_withdrawal(
                 item.id,
                 payout_data,
             )
+
+        except RazorpayXConfigurationError as exc:
+
+            logger.warning(
+                "Skipping RazorpayX payout sync (%s): %s",
+                item.payout_reference,
+                exc,
+            )
+            break
 
         except RazorpayXError as exc:
 
@@ -761,6 +775,8 @@ def _sync_processing_withdrawals(wallet):
                 item.id,
                 exc,
             )
+            if exc.error_code in ("timeout", "network_error"):
+                break
 
         except Exception as exc:
 
@@ -793,7 +809,8 @@ class WithdrawalView(APIView):
             applicant=applicant
         )
 
-        _sync_processing_withdrawals(wallet)
+        if request.query_params.get("sync") != "0":
+            _sync_processing_withdrawals(wallet)
 
         withdrawals = Withdrawal.objects.filter(
             wallet=wallet

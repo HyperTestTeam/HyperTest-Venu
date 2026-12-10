@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import API from "../../Services/api";
 import { earningsSessionStore } from "../Dashboard/services/earningsSessionStore";
+import { getCouponCoins, getWithdrawals } from "../Dashboard/services/earningsService";
 import { pushNotification } from "../Dashboard/notifications/notificationStore";
 import "./MyEarnings.css";
 
@@ -365,7 +366,7 @@ function MyEarnings({ demoMode = false }) {
         setRefreshing(true);
         setError("");
 
-        const walletReq = API.get("registrations/coupon-coins/", { timeout: 12000 })
+        const walletReq = getCouponCoins({ timeout: 25000 })
             .then((res) => {
                 const data = res.data;
                 const nextWallet = {
@@ -399,7 +400,7 @@ function MyEarnings({ demoMode = false }) {
                 setEarningsLoading(false);
             });
 
-        const withdrawalsReq = API.get("registrations/withdrawals/", { timeout: 12000 })
+        const withdrawalsReq = getWithdrawals({ sync: true, timeout: 25000 })
             .then((res) => {
                 const nextWithdrawals = res.data?.withdrawals ?? [];
                 setWithdrawals(nextWithdrawals);

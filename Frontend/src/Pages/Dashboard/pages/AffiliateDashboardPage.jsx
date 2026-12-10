@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductDetailsDialog, {
@@ -8,22 +8,23 @@ import ProductDetailsDialog, {
 import AffiliateDialog from '../components/AffiliateDialog';
 import ProductCard from '../product-catalog/components/ProductCard';
 import WhatsAppShareButton from '../affiliate-links/WhatsAppShareButton';
-import CampaignCalendar from '../promotions/components/CampaignCalendar';
 import ProductCarousel from '../product-catalog/components/ProductCarousel';
 import SectionHeader from '../components/AffiliateSectionHeader';
-import AffiliateLinksPage from '../affiliate-links/AffiliateLinksPage';
-import SocialDraftPage from '../affiliate-links/SocialDraftPage';
 import DashboardHomePage from '../dashboard-home/DashboardHomePage';
-import MyActivityPage from '../activity/MyActivityPage';
-import EarningsHistoryPage from '../../MyEarnings/MyEarnings';
-import NotificationsPage from '../notifications/NotificationsPage';
-import ProductCatalogPage from '../product-catalog/ProductCatalogPage';
-import ProfileSummaryPage from '../../MyAccount/MyAccount';
-import ContestPreviewPage from '../promotions/ContestPreviewPage';
-import MarketingToolsPage from '../promotions/MarketingToolsPage';
-import SupportPage from '../support/SupportPage';
-import TutorialsPage from '../tutorials/TutorialsPage';
-import MemberRewardsPage from '../reward-store/MemberRewardsPage';
+
+const CampaignCalendar = lazy(() => import('../promotions/components/CampaignCalendar'));
+const AffiliateLinksPage = lazy(() => import('../affiliate-links/AffiliateLinksPage'));
+const SocialDraftPage = lazy(() => import('../affiliate-links/SocialDraftPage'));
+const MyActivityPage = lazy(() => import('../activity/MyActivityPage'));
+const EarningsHistoryPage = lazy(() => import('../../MyEarnings/MyEarnings'));
+const NotificationsPage = lazy(() => import('../notifications/NotificationsPage'));
+const ProductCatalogPage = lazy(() => import('../product-catalog/ProductCatalogPage'));
+const ProfileSummaryPage = lazy(() => import('../../MyAccount/MyAccount'));
+const ContestPreviewPage = lazy(() => import('../promotions/ContestPreviewPage'));
+const MarketingToolsPage = lazy(() => import('../promotions/MarketingToolsPage'));
+const SupportPage = lazy(() => import('../support/SupportPage'));
+const TutorialsPage = lazy(() => import('../tutorials/TutorialsPage'));
+const MemberRewardsPage = lazy(() => import('../reward-store/MemberRewardsPage'));
 import { productMoney as money } from '../product-catalog/components/productPresentation';
 import {
   deriveHomeSections,
@@ -444,7 +445,9 @@ export default function AffiliateDashboardPage() {
   // =====================================================
   return (
     <>
-      {content}
+      <Suspense fallback={<div className="af-empty" role="status" aria-busy="true"><p>Loading page…</p></div>}>
+        {content}
+      </Suspense>
       {/* PRODUCT DETAILS */}
       {(preview || selectedProduct) &&
         !sharing &&

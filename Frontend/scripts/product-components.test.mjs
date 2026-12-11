@@ -255,6 +255,7 @@ test('ProductImageGallery hides navigation for fewer than 2 images and renders f
   assert.ok(!emptyHtml.includes('Previous product image'));
   assert.ok(!emptyHtml.includes('zp-gallery-counter'));
   assert.ok(!emptyHtml.includes('zp-product-thumbnails'));
+  assert.ok(!emptyHtml.includes('zp-gallery-toolbar'));
 
   const singleHtml = renderToString(React.createElement(Gallery, {
     product: product('ONE', { product_images: [{ image: '/media/one.jpg' }] }),
@@ -263,6 +264,8 @@ test('ProductImageGallery hides navigation for fewer than 2 images and renders f
   assert.ok(!singleHtml.includes('Previous product image'));
   assert.ok(!singleHtml.includes('zp-gallery-counter'));
   assert.ok(!singleHtml.includes('zp-product-thumbnails'));
+  assert.ok(singleHtml.includes('zp-gallery-toolbar'));
+  assert.ok(singleHtml.includes('zp-gallery-zoom'));
 
   for (const imageCount of [2, 3, 4, 6, 10, 20]) {
     const imagePaths = Array.from({ length: imageCount }, (_, index) => `/media/${imageCount}-${index}.jpg`);
@@ -277,6 +280,8 @@ test('ProductImageGallery hides navigation for fewer than 2 images and renders f
     assert.ok(multiHtml.includes('Next product image'));
     assert.ok(multiHtml.includes(`1 / ${imageCount}`));
     assert.ok(multiHtml.includes('zp-product-thumbnails'));
+    assert.ok(multiHtml.includes('zp-gallery-toolbar has-multiple'));
+    assert.equal((multiHtml.match(/class="zp-gallery-counter"/g) || []).length, 1);
     assert.equal((multiHtml.match(/class="zp-thumb-btn/g) || []).length, imageCount);
     assert.equal((multiHtml.match(/loading="lazy"/g) || []).length, imageCount);
     assert.ok(multiHtml.includes('aria-pressed="true"'));

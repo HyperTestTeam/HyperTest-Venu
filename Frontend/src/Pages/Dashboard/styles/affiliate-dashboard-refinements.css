@@ -784,17 +784,23 @@
 
   .af-bottom {
     display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    justify-items: stretch;
     gap: 0;
     min-height: 52px;
     padding: 3px 2px max(4px, env(safe-area-inset-bottom, 0px));
   }
 
   .af-bottom a {
+    display: flex;
+    width: 100%;
     gap: 1px;
     min-width: 0;
     min-height: 44px;
+    align-items: center;
+    justify-content: center;
     padding: 2px 0;
+    text-align: center;
   }
 
   .af-bottom a svg {
@@ -2307,21 +2313,25 @@
     flex: none;
     width: 100%;
   }
+
+  .af-tutorial-carousel-section {
+    margin: 0 0 12px;
+  }
 }
 
 @media (max-width: 600px) and (max-height: 540px) {
   .af-app {
-    --af-header-height: 91px;
+    --af-header-height: 93px;
   }
 
   .af-app .af-header {
-    grid-template-rows: 44px 40px;
+    grid-template-rows: 44px 42px;
     gap: 2px 6px;
     padding: max(2px, env(safe-area-inset-top, 0px)) 10px 5px;
   }
 
   .af-app .af-header .af-search {
-    height: 40px;
+    height: 42px;
   }
 
   .af-app .af-header .af-header-action>button {

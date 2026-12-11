@@ -69,6 +69,36 @@ export function ProductDialog({
     };
   }, [title]);
 
+  function handleResponsiveTabOrder(event) {
+    if (event.key !== 'Tab' || !window.matchMedia('(max-width: 767px)').matches) return;
+    const dialog = contentRef.current?.closest('dialog');
+    if (!dialog) return;
+
+    const getOrder = element => {
+      if (element.matches('.af-close')) return 0;
+      if (element === contentRef.current) return 1;
+      if (element.closest('.zp-details-overview')) return 2;
+      if (element.closest('.zp-details-affiliate')) return 3;
+      if (element.closest('.zp-details-secondary')) return 4;
+      if (element.closest('.zp-how-card')) return 5;
+      if (element.closest('.zp-dialog-footer')) return 6;
+      return 2;
+    };
+
+    const focusables = [...dialog.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )]
+      .filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0)
+      .map((element, index) => ({ element, index, order: getOrder(element) }))
+      .sort((left, right) => left.order - right.order || left.index - right.index);
+    const currentIndex = focusables.findIndex(({ element }) => element === document.activeElement);
+    if (currentIndex < 0 || !focusables.length) return;
+
+    const nextIndex = (currentIndex + (event.shiftKey ? -1 : 1) + focusables.length) % focusables.length;
+    event.preventDefault();
+    focusables[nextIndex].element.focus();
+  }
+
   function close() {
     if (closing) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -87,7 +117,7 @@ export function ProductDialog({
       onClose={close}
     >
       {titleId => (
-        <div className="zp-dialog-shell">
+        <div className="zp-dialog-shell" onKeyDown={handleResponsiveTabOrder}>
           <header className="zp-dialog-header">
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
@@ -322,69 +352,71 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
     >
       <div className="zp-details-layout">
         <div className="zp-details-primary">
-          <ProductImageGallery
-            product={product}
-            images={gallery}
-            isDemo={!product?.isApiProduct && info.isDemo}
-            unavailable={!info.eligible}
-          />
+          <div className="zp-details-overview">
+            <ProductImageGallery
+              product={product}
+              images={gallery}
+              isDemo={!product?.isApiProduct && info.isDemo}
+              unavailable={!info.eligible}
+            />
 
-          <section className="zp-details-summary" aria-label="Product summary">
-            <div className="zp-details-meta-row">
-              <div className="zp-details-identity">
-                <span className="zp-brand-badge">
-                  <span className="zp-brand-z" aria-hidden="true">Z</span>
-                  <span>{product?.brand || 'ZAYLO'}</span>
-                </span>
-                {categoryTrail && (
-                  <>
-                    <span className="zp-meta-sep" aria-hidden="true">·</span>
-                    <span className="zp-details-category">{categoryTrail}</span>
-                  </>
-                )}
-              </div>
-
-              <div className="zp-details-status-group">
-                {hasStockInfo && (
-                  <span
-                    className={`zp-stock-pill ${inStock ? 'is-in-stock' : 'is-out-stock'}`}
-                    title={inStock && Number.isFinite(product.stockQuantity) && product.stockQuantity > 0
-                      ? `${product.stockQuantity} available`
-                      : undefined}
-                  >
-                    {inStock ? 'In stock' : 'Out of stock'}
+            <section className="zp-details-summary" aria-label="Product summary">
+              <div className="zp-details-meta-row">
+                <div className="zp-details-identity">
+                  <span className="zp-brand-badge">
+                    <span className="zp-brand-z" aria-hidden="true">Z</span>
+                    <span>{product?.brand || 'ZAYLO'}</span>
                   </span>
-                )}
-                {isFlash && <span className="zp-product-badge zp-product-badge-flash">Flash Deal</span>}
-                {!isFlash && isTopDeal && <span className="zp-product-badge">Top Deal</span>}
-                {!info.eligible && (
-                  <span className="zp-stock-pill is-affiliate-off">Affiliate disabled</span>
+                  {categoryTrail && (
+                    <>
+                      <span className="zp-meta-sep" aria-hidden="true">·</span>
+                      <span className="zp-details-category">{categoryTrail}</span>
+                    </>
+                  )}
+                </div>
+
+                <div className="zp-details-status-group">
+                  {hasStockInfo && (
+                    <span
+                      className={`zp-stock-pill ${inStock ? 'is-in-stock' : 'is-out-stock'}`}
+                      title={inStock && Number.isFinite(product.stockQuantity) && product.stockQuantity > 0
+                        ? `${product.stockQuantity} available`
+                        : undefined}
+                    >
+                      {inStock ? 'In stock' : 'Out of stock'}
+                    </span>
+                  )}
+                  {isFlash && <span className="zp-product-badge zp-product-badge-flash">Flash Deal</span>}
+                  {!isFlash && isTopDeal && <span className="zp-product-badge">Top Deal</span>}
+                  {!info.eligible && (
+                    <span className="zp-stock-pill is-affiliate-off">Affiliate disabled</span>
+                  )}
+                </div>
+              </div>
+
+              <h3 className="zp-details-title">{product?.name || 'Untitled ZAYLO product'}</h3>
+
+              <div className="zp-details-pricing">
+                <div className="zp-product-prices">
+                  <strong>{info.hasPrice ? money(product.price) : 'Price unavailable'}</strong>
+                  {Number.isFinite(product.original) && product.original > 0 && (
+                    <del className="zp-mrp" aria-label={`MRP ${money(product.original)}`}>
+                      {money(product.original)}
+                    </del>
+                  )}
+                  {info.showDiscount && info.discount > 0 && (
+                    <span className="zp-discount-pill">{info.discount}% OFF</span>
+                  )}
+                </div>
+
+                {info.hasPrice && Number.isFinite(product.original) && product.original > product.price && (
+                  <p className="zp-customer-savings">
+                    You save {money(product.original - product.price)}
+                  </p>
                 )}
               </div>
-            </div>
-
-            <h3 className="zp-details-title">{product?.name || 'Untitled ZAYLO product'}</h3>
-
-            <div className="zp-details-pricing">
-              <div className="zp-product-prices">
-                <strong>{info.hasPrice ? money(product.price) : 'Price unavailable'}</strong>
-                {Number.isFinite(product.original) && product.original > 0 && (
-                  <del className="zp-mrp" aria-label={`MRP ${money(product.original)}`}>
-                    {money(product.original)}
-                  </del>
-                )}
-                {info.showDiscount && info.discount > 0 && (
-                  <span className="zp-discount-pill">{info.discount}% OFF</span>
-                )}
-              </div>
-
-              {info.hasPrice && Number.isFinite(product.original) && product.original > product.price && (
-                <p className="zp-customer-savings">
-                  You save {money(product.original - product.price)}
-                </p>
-              )}
-            </div>
-          </section>
+            </section>
+          </div>
 
           {hasSecondaryContent && (
             <div className="zp-details-secondary">
@@ -435,75 +467,77 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
           )}
         </div>
 
-        <aside
-          className={`zp-details-affiliate ${!info.eligible ? 'is-ineligible' : ''}`.trim()}
-          aria-labelledby={shareEarnHeadingId}
-        >
-          <h3 id={shareEarnHeadingId} className="zp-affiliate-col-heading">Share &amp; Earn</h3>
+        <div className="zp-details-right">
+          <aside
+            className={`zp-details-affiliate ${!info.eligible ? 'is-ineligible' : ''}`.trim()}
+            aria-labelledby={shareEarnHeadingId}
+          >
+            <h3 id={shareEarnHeadingId} className="zp-affiliate-col-heading">Share &amp; Earn</h3>
 
-          {showEarnings ? (
-            <div className="zp-earnings-card">
-              <div className="zp-earnings-label">
-                <Wallet size={20} aria-hidden="true" />
-                <span>Potential earnings</span>
-              </div>
-              <div className="zp-earnings-metrics">
-                <div className="zp-earnings-metric">
-                  <strong className="zp-earnings-amount">{info.earnings}</strong>
-                  <span className="zp-earnings-sub">Per eligible sale</span>
+            {showEarnings ? (
+              <div className="zp-earnings-card">
+                <div className="zp-earnings-label">
+                  <Wallet size={20} aria-hidden="true" />
+                  <span>Potential earnings</span>
                 </div>
-                {commission && (
+                <div className="zp-earnings-metrics">
                   <div className="zp-earnings-metric">
-                    <strong className="zp-earnings-rate">{commission.value}</strong>
-                    <span className="zp-earnings-sub">{commission.label}</span>
+                    <strong className="zp-earnings-amount">{info.earnings}</strong>
+                    <span className="zp-earnings-sub">Per eligible sale</span>
                   </div>
-                )}
+                  {commission && (
+                    <div className="zp-earnings-metric">
+                      <strong className="zp-earnings-rate">{commission.value}</strong>
+                      <span className="zp-earnings-sub">{commission.label}</span>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="zp-earnings-card is-unavailable">
-              <h4 className="zp-earnings-label">
-                <Wallet size={20} aria-hidden="true" />
-                Commission unavailable
-              </h4>
-              <p>Earnings information is currently unavailable for this product.</p>
-            </div>
-          )}
-
-          <section className="zp-affiliate-link-card" aria-busy={isPreparing}>
-            <h4 id={linkHeadingId} className="zp-affiliate-link-heading">
-              <Link2 size={18} aria-hidden="true" />
-              <span>Your affiliate link</span>
-            </h4>
-            <input
-              type="text"
-              readOnly
-              className="zp-footer-link-input"
-              value={resolvedUrl}
-              placeholder={isPreparing ? 'Preparing your affiliate link…' : 'Link unavailable'}
-              title={resolvedUrl || undefined}
-              aria-labelledby={linkHeadingId}
-              onFocus={event => event.target.select()}
-              onClick={event => event.target.select()}
-            />
-            <p
-              className={`zp-tracking-disclosure ${!info.eligible || isUnavailable ? 'is-warning' : isPreviewLink ? 'is-preview' : 'is-verified'}`}
-              role="status"
-            >
-              {!info.eligible || isUnavailable
-                ? <ShieldAlert size={16} aria-hidden="true" />
-                : isPreviewLink
-                  ? <Info size={16} aria-hidden="true" />
-                  : <CheckCircle2 size={16} aria-hidden="true" />}
-              <span>{trackingDisclosure}</span>
-            </p>
-            {canRetryLink && (
-              <button type="button" className="zp-retry-link-btn" onClick={ensurePrepared}>
-                <RefreshCw size={14} aria-hidden="true" />
-                <span>Retry</span>
-              </button>
+            ) : (
+              <div className="zp-earnings-card is-unavailable">
+                <h4 className="zp-earnings-label">
+                  <Wallet size={20} aria-hidden="true" />
+                  Commission unavailable
+                </h4>
+                <p>Earnings information is currently unavailable for this product.</p>
+              </div>
             )}
-          </section>
+
+            <section className="zp-affiliate-link-card" aria-busy={isPreparing}>
+              <h4 id={linkHeadingId} className="zp-affiliate-link-heading">
+                <Link2 size={18} aria-hidden="true" />
+                <span>Your affiliate link</span>
+              </h4>
+              <input
+                type="text"
+                readOnly
+                className="zp-footer-link-input"
+                value={resolvedUrl}
+                placeholder={isPreparing ? 'Preparing your affiliate link…' : 'Link unavailable'}
+                title={resolvedUrl || undefined}
+                aria-labelledby={linkHeadingId}
+                onFocus={event => event.target.select()}
+                onClick={event => event.target.select()}
+              />
+              <p
+                className={`zp-tracking-disclosure ${!info.eligible || isUnavailable ? 'is-warning' : isPreviewLink ? 'is-preview' : 'is-verified'}`}
+                role="status"
+              >
+                {!info.eligible || isUnavailable
+                  ? <ShieldAlert size={16} aria-hidden="true" />
+                  : isPreviewLink
+                    ? <Info size={16} aria-hidden="true" />
+                    : <CheckCircle2 size={16} aria-hidden="true" />}
+                <span>{trackingDisclosure}</span>
+              </p>
+              {canRetryLink && (
+                <button type="button" className="zp-retry-link-btn" onClick={ensurePrepared}>
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <span>Retry</span>
+                </button>
+              )}
+            </section>
+          </aside>
 
           <section className="zp-how-card" aria-label="How affiliate earning works">
             <h4 className="zp-how-heading">How it works</h4>
@@ -543,8 +577,7 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
               </li>
             </ol>
           </section>
-
-        </aside>
+        </div>
       </div>
     </ProductDialog>
   );

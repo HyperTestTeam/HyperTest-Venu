@@ -8,6 +8,7 @@ from .views import (
     OTPResendView,
     LoginOTPRequestView,
     LoginOTPVerifyView,
+    GoogleLoginView,
     MyAccountProfileView,
     MyAccountAddressView,
     MyAccountNotificationView,
@@ -57,6 +58,17 @@ urlpatterns = [
     ),
 
     # MY ACCOUNT
+    path(
+        'login/google/',
+        GoogleLoginView.as_view(),
+        name='google-login'
+    ),
+
+    # =====================================================
+    # MY ACCOUNT - PROFILE
+    # GET / PATCH
+    # =====================================================
+
     path(
         'my-account/',
         MyAccountProfileView.as_view(),

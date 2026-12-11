@@ -402,3 +402,84 @@ class GeneratedCoupon(models.Model):
 
     def __str__(self):
         return self.coupon_code
+
+
+# ==========================================
+# AFFILIATE LINKS & ACTION TRACKING
+# ==========================================
+
+class AffiliateLink(models.Model):
+
+    membership = models.ForeignKey(
+        Membership,
+        on_delete=models.CASCADE,
+        related_name='affiliate_links',
+    )
+
+    product_id = models.CharField(
+        max_length=150,
+        db_index=True,
+    )
+
+    variant_id = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+    )
+
+    unique_id = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+    )
+
+    affiliate_url = models.TextField()
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(
+                fields=['membership', 'product_id'],
+                name='afflink_member_product_idx',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.membership.membership_id or self.membership_id} - {self.product_id}"
+
+
+class AffiliateLinkAction(models.Model):
+
+    ACTION_TYPES = [
+        ('WHATSAPP', 'WhatsApp Share'),
+        ('SHARE', 'More Sharing Options'),
+        ('COPY', 'Copy Link'),
+    ]
+
+    affiliate_link = models.ForeignKey(
+        AffiliateLink,
+        on_delete=models.CASCADE,
+        related_name='actions',
+    )
+
+    action_type = models.CharField(
+        max_length=20,
+        choices=ACTION_TYPES,
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(
+                fields=['action_type', 'created_at'],
+                name='affaction_type_date_idx',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.affiliate_link_id} - {self.action_type}"

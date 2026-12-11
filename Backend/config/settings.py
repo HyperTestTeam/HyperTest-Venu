@@ -48,8 +48,8 @@ INSTALLED_APPS = [
 
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',
+    'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -93,6 +93,7 @@ DATABASES = {
         'PORT': os.getenv('DB_PORT'),
         'OPTIONS': {
             'charset': 'utf8mb4',
+            'connect_timeout': int(os.getenv('DB_CONNECT_TIMEOUT') or 10),
         },
     },
 }
@@ -171,6 +172,15 @@ MEDIA_ROOT = BASE_DIR / 'media'
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET")
 
+# RazorpayX Payouts Configuration
+
+RAZORPAYX_KEY_ID = os.getenv("RAZORPAYX_KEY_ID") or RAZORPAY_KEY_ID
+RAZORPAYX_KEY_SECRET = os.getenv("RAZORPAYX_KEY_SECRET") or RAZORPAY_KEY_SECRET
+RAZORPAYX_ACCOUNT_NUMBER = os.getenv("RAZORPAYX_ACCOUNT_NUMBER")
+RAZORPAYX_CUSTOMER_IDENTIFIER = os.getenv("RAZORPAYX_CUSTOMER_IDENTIFIER")
+RAZORPAYX_WEBHOOK_SECRET = os.getenv("RAZORPAYX_WEBHOOK_SECRET")
+RAZORPAYX_API_TIMEOUT = int(os.getenv("RAZORPAYX_API_TIMEOUT") or 20)
+
 # Email Configuration (Brevo REST API over HTTPS)
 
 BREVO_API_KEY = os.getenv("BREVO_API_KEY")
@@ -178,9 +188,7 @@ BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL")
 BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "ZayloPe")
 BREVO_API_TIMEOUT = int(os.getenv("BREVO_API_TIMEOUT") or 15)
 
-RAZORPAYX_KEY_ID = os.getenv("RAZORPAYX_KEY_ID", "")
-RAZORPAYX_KEY_SECRET = os.getenv("RAZORPAYX_KEY_SECRET", "")
-RAZORPAYX_ACCOUNT_NUMBER = os.getenv("RAZORPAYX_ACCOUNT_NUMBER", "")
+# Google OAuth Configuration
 
 RAZORPAYX_WEBHOOK_SECRET = os.getenv( "RAZORPAYX_WEBHOOK_SECRET","")
 
@@ -193,3 +201,5 @@ AFFILIATE_SYNC_API_KEY = os.getenv(
     "AFFILIATE_SYNC_API_KEY",
     ""
 )
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")

@@ -1,4 +1,3 @@
-
 from django.urls import path
 
 from .views import (
@@ -6,29 +5,43 @@ from .views import (
     AffiliateEarningsWalletView,
     WithdrawalView,
     RazorpayXWebhookView,
+    GeneratedCouponView,
 )
 
 urlpatterns = [
     path(
-        'coupon-coins/',
+        "coupon-coins/",
         CouponCoinWalletView.as_view(),
-        name='coupon-coin-wallet'
+        name="coupon-coin-wallet"
     ),
 
     path(
-        'earnings/',
+        "earnings/",
         AffiliateEarningsWalletView.as_view(),
-        name='affiliate-earnings-wallet'
+        name="affiliate-earnings-wallet"
     ),
 
     path(
-        'withdrawals/',
+        "withdrawals/",
         WithdrawalView.as_view(),
-        name='withdrawal-list-create'
+        name="withdrawal-list-create"
     ),
-     path(
+
+    path(
         "razorpayx/webhook/",
         RazorpayXWebhookView.as_view(),
         name="razorpayx-webhook"
+    ),
+
+    path(
+        "coupons/",
+        GeneratedCouponView.as_view(),
+        name="generated-coupons"
+    ),
+
+    path(
+        "coupons/generate/",
+        GeneratedCouponView.as_view(),
+        name="generate-coupon"
     ),
 ]

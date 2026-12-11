@@ -18,6 +18,13 @@ function MyEarnings() {
 
     const [withdrawals, setWithdrawals] = useState([]);
 
+    // Coupon states
+    const [coupons, setCoupons] = useState([]);
+    const [couponGenerating, setCouponGenerating] = useState(false);
+    const [couponError, setCouponError] = useState("");
+    const [couponMessage, setCouponMessage] = useState("");
+    const [copiedCoupon, setCopiedCoupon] = useState("");
+
     const [amount, setAmount] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("BANK");
     const [upiId, setUpiId] = useState("");
@@ -45,6 +52,7 @@ function MyEarnings() {
                 API.get("registrations/coupon-coins/"),
                 API.get("registrations/earnings/"),
                 API.get("registrations/withdrawals/"),
+                API.get("registrations/coupons/"),
             ]);
 
             // Coupon Coin Wallet
@@ -99,6 +107,19 @@ function MyEarnings() {
                 );
             }
 
+            // Generated Coupon History
+            if (results[3].status === "fulfilled") {
+                const data = results[3].value.data;
+
+                setCoupons(data.coupons ?? []);
+            } else {
+                console.error(
+                    "Generated Coupons API error:",
+                    results[3].reason?.response?.data ||
+                    results[3].reason
+                );
+            }
+
         } catch (err) {
             console.error("My Earnings API error:", err);
 
@@ -107,6 +128,86 @@ function MyEarnings() {
             );
         } finally {
             setLoading(false);
+        }
+    };
+
+    // ==========================================
+    // GENERATE COUPON
+    // ==========================================
+
+    const handleGenerateCoupon = async () => {
+        setCouponError("");
+        setCouponMessage("");
+        setCopiedCoupon("");
+
+        try {
+            setCouponGenerating(true);
+
+            const response = await API.post(
+                "registrations/coupons/generate/",
+                {}
+            );
+
+            const data = response.data;
+
+            if (!data.success || !data.coupon?.coupon_code) {
+                throw new Error(
+                    data.message || "Unable to generate coupon."
+                );
+            }
+
+            const newCoupon = data.coupon;
+
+            // Display the newly generated coupon immediately.
+            // The backend permanently stores every generated coupon.
+            setCoupons((previousCoupons) => [
+                newCoupon,
+                ...previousCoupons.filter(
+                    (coupon) => coupon.id !== newCoupon.id
+                ),
+            ]);
+
+            setCouponMessage(
+                data.message || "Coupon generated successfully."
+            );
+
+        } catch (err) {
+            console.error(
+                "Coupon generation error:",
+                err.response?.data || err
+            );
+
+            setCouponError(
+                err.response?.data?.message ||
+                err.message ||
+                "Unable to generate coupon. Please try again."
+            );
+
+        } finally {
+            setCouponGenerating(false);
+        }
+    };
+
+    // ==========================================
+    // COPY COUPON CODE
+    // ==========================================
+
+    const handleCopyCoupon = async (couponCode) => {
+        try {
+            await navigator.clipboard.writeText(couponCode);
+
+            setCopiedCoupon(couponCode);
+
+            setTimeout(() => {
+                setCopiedCoupon("");
+            }, 2000);
+
+        } catch (err) {
+            console.error("Copy coupon error:", err);
+
+            setCouponError(
+                "Unable to copy automatically. Please select and copy the code."
+            );
         }
     };
 
@@ -134,6 +235,16 @@ function MyEarnings() {
         return Number(value || 0).toLocaleString("en-IN", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
+        });
+    };
+
+    // ==========================================
+    // FORMAT COUPON COINS
+    // ==========================================
+
+    const formatCoins = (value) => {
+        return Number(value || 0).toLocaleString("en-IN", {
+            maximumFractionDigits: 0,
         });
     };
 
@@ -218,7 +329,6 @@ function MyEarnings() {
             setAmount("");
             setUpiId("");
 
-            // Refresh wallet balances and withdrawal history
             await fetchAllData();
 
         } catch (err) {
@@ -289,7 +399,7 @@ function MyEarnings() {
                 <button
                     className="z-earnings-refresh"
                     onClick={fetchAllData}
-                    disabled={loading || submitting}
+                    disabled={loading || submitting || couponGenerating}
                 >
                     {loading ? "Refreshing..." : "Refresh"}
                 </button>
@@ -298,6 +408,7 @@ function MyEarnings() {
             {/* Earnings Cards */}
             <div className="z-earnings-cards">
 
+                {/* Affiliate Earnings */}
                 <div className="z-earnings-card">
                     <div className="z-earnings-card-icon">
                         ₹
@@ -318,23 +429,69 @@ function MyEarnings() {
                     </div>
                 </div>
 
+                {/* Coupon Coin Balance */}
                 <div className="z-earnings-card z-coupon-card">
                     <div className="z-earnings-card-icon">
                         🪙
                     </div>
 
-                    <div>
+                    <div className="z-coupon-card-content">
                         <p>Coupon Coin Balance</p>
 
                         <h3>
                             {loading
                                 ? "Loading..."
-                                : formatAmount(wallet.balance)}
+                                : formatCoins(wallet.balance)}
                         </h3>
 
-                        <span>
-                            Available for shopping in ZayloPe Store
-                        </span>
+                        <button
+                            type="button"
+                            className="z-generate-coupon-btn"
+                            onClick={handleGenerateCoupon}
+                            disabled={couponGenerating || loading}
+                        >
+                            {couponGenerating
+                                ? "Generating..."
+                                : "Generate Coupon"}
+                        </button>
+
+                        {couponMessage && (
+                            <p className="z-coupon-success">
+                                {couponMessage}
+                            </p>
+                        )}
+
+                        {couponError && (
+                            <p className="z-coupon-error">
+                                {couponError}
+                            </p>
+                        )}
+
+                        {coupons.length > 0 && (
+                            <div className="z-generated-coupon">
+                                <p>Your Generated Coupon</p>
+
+                                <div className="z-generated-coupon-code">
+                                    <strong>
+                                        {coupons[0].coupon_code}
+                                    </strong>
+
+                                    <button
+                                        type="button"
+                                        className="z-copy-coupon-btn"
+                                        onClick={() =>
+                                            handleCopyCoupon(
+                                                coupons[0].coupon_code
+                                            )
+                                        }
+                                    >
+                                        {copiedCoupon === coupons[0].coupon_code
+                                            ? "Copied!"
+                                            : "Copy"}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
 

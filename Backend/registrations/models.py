@@ -376,3 +376,29 @@ class Withdrawal(models.Model):
             f"{self.wallet.applicant.full_name} - "
             f"₹{self.amount} - {self.status}"
         )
+
+# ==========================================
+# GENERATED COUPONS
+# ==========================================
+
+class GeneratedCoupon(models.Model):
+
+    applicant = models.ForeignKey(
+        Applicant,
+        on_delete=models.CASCADE,
+        related_name='generated_coupons'
+    )
+
+    coupon_code = models.CharField(
+        max_length=20,
+        unique=True,
+        db_index=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.coupon_code

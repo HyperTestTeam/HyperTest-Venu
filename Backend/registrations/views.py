@@ -3,12 +3,13 @@ import hashlib
 import hmac
 import json
 import requests
+import secrets
+import string
 
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
-from django.db import transaction
-from django.db.models import F
+from django.db import transaction, IntegrityError
 from django.utils import timezone
 
 from rest_framework.views import APIView
@@ -22,6 +23,7 @@ from applicants.encryption import decrypt_account_number
 from .models import (
     CouponCoinWallet,
     CouponCoinTransaction,
+    GeneratedCoupon,
     AffiliateEarningsWallet,
     Withdrawal,
 )
@@ -43,14 +45,20 @@ class RazorpayXAmbiguousError(Exception):
     """The payout request may have reached RazorpayX, but its result is unknown."""
 
 
-def razorpayx_request(endpoint, payload, idempotency_key=None,
-                      payout_creation=False):
+def razorpayx_request(
+    endpoint,
+    payload,
+    idempotency_key=None,
+    payout_creation=False
+):
 
     key_id = getattr(settings, "RAZORPAYX_KEY_ID", "")
     key_secret = getattr(settings, "RAZORPAYX_KEY_SECRET", "")
 
     if not key_id or not key_secret:
-        raise RazorpayXAPIError("RazorpayX API credentials are missing.")
+        raise RazorpayXAPIError(
+            "RazorpayX API credentials are missing."
+        )
 
     headers = {"Content-Type": "application/json"}
 
@@ -65,7 +73,9 @@ def razorpayx_request(endpoint, payload, idempotency_key=None,
             headers=headers,
             timeout=RAZORPAYX_TIMEOUT,
         )
+
     except requests.RequestException as error:
+
         if payout_creation:
             raise RazorpayXAmbiguousError(
                 "The payout request outcome is unknown."
@@ -81,6 +91,7 @@ def razorpayx_request(endpoint, payload, idempotency_key=None,
         data = {}
 
     if response.status_code >= 500:
+
         if payout_creation:
             raise RazorpayXAmbiguousError(
                 "RazorpayX returned a server error. "
@@ -92,11 +103,14 @@ def razorpayx_request(endpoint, payload, idempotency_key=None,
         )
 
     if not response.ok:
+
         error_data = data.get("error", {})
+
         message = (
             error_data.get("description")
             or "RazorpayX rejected the request."
         )
+
         raise RazorpayXAPIError(message)
 
     return data
@@ -107,13 +121,18 @@ def razorpayx_request(endpoint, payload, idempotency_key=None,
 # ==========================================================
 
 def get_logged_in_applicant(request):
+
     try:
-        return Applicant.objects.get(email=request.user.email)
+        return Applicant.objects.get(
+            email=request.user.email
+        )
+
     except Applicant.DoesNotExist:
         return None
 
 
 def serialize_withdrawal(item):
+
     return {
         "id": item.id,
         "amount": str(item.amount),
@@ -142,7 +161,11 @@ def refund_reserved_withdrawal(withdrawal_id, reason):
             .get(pk=withdrawal_id)
         )
 
-        if withdrawal.status in ["SUCCESS", "FAILED", "REJECTED"]:
+        if withdrawal.status in [
+            "SUCCESS",
+            "FAILED",
+            "REJECTED"
+        ]:
             return withdrawal
 
         wallet = (
@@ -167,6 +190,7 @@ def refund_reserved_withdrawal(withdrawal_id, reason):
         withdrawal.status = "FAILED"
         withdrawal.failure_reason = str(reason)[:500]
         withdrawal.completed_at = timezone.now()
+
         withdrawal.save()
 
         return withdrawal
@@ -201,6 +225,7 @@ class CouponCoinWalletView(APIView):
         history = []
 
         for item in transactions:
+
             history.append({
                 "id": item.id,
                 "type": item.transaction_type,
@@ -215,6 +240,104 @@ class CouponCoinWalletView(APIView):
             "balance": str(wallet.balance),
             "transactions": history,
         })
+
+
+# ==========================================================
+# GENERATED COUPON API
+# ==========================================================
+
+class GeneratedCouponView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    # ------------------------------------------------------
+    # GET: FETCH GENERATED COUPONS
+    # ------------------------------------------------------
+
+    def get(self, request):
+
+        applicant = get_logged_in_applicant(request)
+
+        if not applicant:
+            return Response({
+                "success": False,
+                "message": "Applicant account not found."
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        coupons = GeneratedCoupon.objects.filter(
+            applicant=applicant
+        ).order_by("-created_at")
+
+        coupon_history = []
+
+        for coupon in coupons:
+
+            coupon_history.append({
+                "id": coupon.id,
+                "coupon_code": coupon.coupon_code,
+                "created_at": coupon.created_at,
+            })
+
+        return Response({
+            "success": True,
+            "coupons": coupon_history,
+        }, status=status.HTTP_200_OK)
+
+    # ------------------------------------------------------
+    # POST: GENERATE A UNIQUE COUPON
+    # ------------------------------------------------------
+
+    def post(self, request):
+
+        applicant = get_logged_in_applicant(request)
+
+        if not applicant:
+            return Response({
+                "success": False,
+                "message": "Applicant account not found."
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        characters = string.ascii_uppercase + string.digits
+
+        for attempt in range(10):
+
+            random_code = "".join(
+                secrets.choice(characters)
+                for _ in range(10)
+            )
+
+            coupon_code = f"ZP-{random_code}"
+
+            try:
+
+                with transaction.atomic():
+
+                    coupon = GeneratedCoupon.objects.create(
+                        applicant=applicant,
+                        coupon_code=coupon_code
+                    )
+
+                return Response({
+                    "success": True,
+                    "message": "Coupon generated successfully.",
+                    "coupon": {
+                        "id": coupon.id,
+                        "coupon_code": coupon.coupon_code,
+                        "created_at": coupon.created_at,
+                    },
+                }, status=status.HTTP_201_CREATED)
+
+            except IntegrityError:
+                # Retry if the generated code already exists.
+                continue
+
+        return Response({
+            "success": False,
+            "message": (
+                "Unable to generate a unique coupon. "
+                "Please try again."
+            )
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 # ==========================================================
@@ -271,6 +394,7 @@ def create_razorpayx_contact(applicant, withdrawal):
         payload["email"] = applicant.email
 
     if applicant.mobile_number:
+
         phone = "".join(
             character
             for character in str(applicant.mobile_number)
@@ -280,7 +404,10 @@ def create_razorpayx_contact(applicant, withdrawal):
         if phone:
             payload["contact"] = phone
 
-    response_data = razorpayx_request("contacts", payload)
+    response_data = razorpayx_request(
+        "contacts",
+        payload
+    )
 
     contact_id = response_data.get("id")
 
@@ -327,7 +454,9 @@ def create_razorpayx_fund_account(
         account_number = bank_details.account_number
 
         if bank_details.account_number_is_encrypted:
-            account_number = decrypt_account_number(account_number)
+            account_number = decrypt_account_number(
+                account_number
+            )
 
         payload = {
             "contact_id": contact_id,
@@ -411,7 +540,7 @@ class WithdrawalView(APIView):
     permission_classes = [IsAuthenticated]
 
     # ------------------------------------------------------
-    # GET: Withdrawal history
+    # GET: WITHDRAWAL HISTORY
     # ------------------------------------------------------
 
     def get(self, request):
@@ -441,7 +570,7 @@ class WithdrawalView(APIView):
         })
 
     # ------------------------------------------------------
-    # POST: Initiate payout
+    # POST: INITIATE PAYOUT
     # ------------------------------------------------------
 
     def post(self, request):
@@ -454,10 +583,11 @@ class WithdrawalView(APIView):
                 "message": "Applicant account not found."
             }, status=status.HTTP_404_NOT_FOUND)
 
-        # Validate amount.
-
         try:
-            amount = Decimal(str(request.data.get("amount")))
+            amount = Decimal(
+                str(request.data.get("amount"))
+            )
+
         except (InvalidOperation, TypeError, ValueError):
             return Response({
                 "success": False,
@@ -581,15 +711,22 @@ class WithdrawalView(APIView):
                     payout_reference="",
                 )
 
-                # Save the exact reference that will be sent to RazorpayX.
-                withdrawal.payout_reference = f"ZP-WD-{withdrawal.id}"
-                withdrawal.save(update_fields=["payout_reference"])
+                withdrawal.payout_reference = (
+                    f"ZP-WD-{withdrawal.id}"
+                )
+
+                withdrawal.save(
+                    update_fields=["payout_reference"]
+                )
 
                 withdrawal_id = withdrawal.id
 
         except Exception as error:
 
-            print("WITHDRAWAL RESERVATION ERROR:", repr(error))
+            print(
+                "WITHDRAWAL RESERVATION ERROR:",
+                repr(error)
+            )
 
             return Response({
                 "success": False,
@@ -616,7 +753,10 @@ class WithdrawalView(APIView):
 
         except Exception as error:
 
-            print("RAZORPAYX BENEFICIARY ERROR:", repr(error))
+            print(
+                "RAZORPAYX BENEFICIARY ERROR:",
+                repr(error)
+            )
 
             failed_withdrawal = refund_reserved_withdrawal(
                 withdrawal_id,
@@ -629,7 +769,9 @@ class WithdrawalView(APIView):
                     "Unable to create the RazorpayX beneficiary. "
                     "The reserved amount has been returned."
                 ),
-                "withdrawal": serialize_withdrawal(failed_withdrawal),
+                "withdrawal": serialize_withdrawal(
+                    failed_withdrawal
+                ),
             }, status=status.HTTP_400_BAD_REQUEST)
 
         # --------------------------------------------------
@@ -644,10 +786,6 @@ class WithdrawalView(APIView):
             )
 
         except RazorpayXAmbiguousError as error:
-
-            # Do NOT refund: RazorpayX may already have accepted
-            # the payout. The same idempotency key and reference
-            # are retained for safe reconciliation.
 
             print(
                 "RAZORPAYX PAYOUT OUTCOME UNKNOWN:",
@@ -667,12 +805,17 @@ class WithdrawalView(APIView):
                     "The amount remains reserved. Please check "
                     "withdrawal history before trying again."
                 ),
-                "withdrawal": serialize_withdrawal(current_withdrawal),
+                "withdrawal": serialize_withdrawal(
+                    current_withdrawal
+                ),
             }, status=status.HTTP_202_ACCEPTED)
 
         except Exception as error:
 
-            print("RAZORPAYX PAYOUT REJECTED:", repr(error))
+            print(
+                "RAZORPAYX PAYOUT REJECTED:",
+                repr(error)
+            )
 
             failed_withdrawal = refund_reserved_withdrawal(
                 withdrawal_id,
@@ -685,7 +828,9 @@ class WithdrawalView(APIView):
                     "RazorpayX rejected the payout request. "
                     "The reserved amount has been returned."
                 ),
-                "withdrawal": serialize_withdrawal(failed_withdrawal),
+                "withdrawal": serialize_withdrawal(
+                    failed_withdrawal
+                ),
             }, status=status.HTTP_400_BAD_REQUEST)
 
         # --------------------------------------------------
@@ -695,9 +840,6 @@ class WithdrawalView(APIView):
         payout_id = payout_data.get("id")
 
         if not payout_id:
-
-            # No payout ID means we cannot safely assume failure.
-            # Keep the reservation and reconcile using reference ID.
 
             current_withdrawal = Withdrawal.objects.get(
                 pk=withdrawal_id
@@ -710,7 +852,9 @@ class WithdrawalView(APIView):
                     "RazorpayX did not return a payout ID. "
                     "The amount remains reserved pending reconciliation."
                 ),
-                "withdrawal": serialize_withdrawal(current_withdrawal),
+                "withdrawal": serialize_withdrawal(
+                    current_withdrawal
+                ),
             }, status=status.HTTP_202_ACCEPTED)
 
         payout_status = str(
@@ -748,10 +892,10 @@ class WithdrawalView(APIView):
                     .get(pk=locked_withdrawal.wallet_id)
                 )
 
-                # A webhook may have arrived before this API response
-                # was saved. Do not overwrite its final status.
                 if locked_withdrawal.status not in [
-                    "SUCCESS", "FAILED", "REJECTED"
+                    "SUCCESS",
+                    "FAILED",
+                    "REJECTED"
                 ]:
 
                     locked_withdrawal.payout_reference = payout_id
@@ -781,16 +925,22 @@ class WithdrawalView(APIView):
                         wallet.available_balance += amount
 
                         locked_withdrawal.failure_reason = (
-                            payout_data.get("status_details", {}).get(
-                                "description"
-                            )
+                            payout_data.get(
+                                "status_details", {}
+                            ).get("description")
                             or payout_data.get("failure_reason")
-                            or f"RazorpayX payout status: {payout_status}"
+                            or (
+                                "RazorpayX payout status: "
+                                f"{payout_status}"
+                            )
                         )
 
                     if new_status in [
-                        "SUCCESS", "FAILED", "REJECTED"
+                        "SUCCESS",
+                        "FAILED",
+                        "REJECTED"
                     ]:
+
                         wallet.save(update_fields=[
                             "available_balance",
                             "pending_withdrawal",
@@ -807,14 +957,13 @@ class WithdrawalView(APIView):
                     "RazorpayX test payout created. "
                     "The final status will be updated through the webhook."
                 ),
-                "withdrawal": serialize_withdrawal(locked_withdrawal),
+                "withdrawal": serialize_withdrawal(
+                    locked_withdrawal
+                ),
                 "razorpayx_status": payout_status,
             }, status=status.HTTP_201_CREATED)
 
         except Exception as error:
-
-            # Payout creation already succeeded. Never refund here.
-            # The payout exists and can be reconciled by its ID.
 
             print(
                 "PAYOUT DATABASE UPDATE ERROR:",
@@ -833,7 +982,9 @@ class WithdrawalView(APIView):
                     "The payout was created, but its local status "
                     "could not be updated. The amount remains reserved."
                 ),
-                "withdrawal": serialize_withdrawal(current_withdrawal),
+                "withdrawal": serialize_withdrawal(
+                    current_withdrawal
+                ),
                 "razorpayx_payout_id": payout_id,
             }, status=status.HTTP_202_ACCEPTED)
 
@@ -897,6 +1048,7 @@ class RazorpayXWebhookView(APIView):
             payload = json.loads(
                 request.body.decode("utf-8")
             )
+
         except (json.JSONDecodeError, UnicodeDecodeError):
             return Response({
                 "success": False,
@@ -940,7 +1092,6 @@ class RazorpayXWebhookView(APIView):
 
             with transaction.atomic():
 
-                # Match the local reference as well as the payout ID.
                 withdrawal = (
                     Withdrawal.objects
                     .select_for_update()
@@ -975,8 +1126,6 @@ class RazorpayXWebhookView(APIView):
 
                     if event == "payout.reversed":
 
-                        # A processed payout can later be reversed.
-                        # Move the amount back to available balance.
                         wallet.withdrawn_balance = max(
                             Decimal("0.00"),
                             wallet.withdrawn_balance - withdrawal.amount
@@ -991,12 +1140,17 @@ class RazorpayXWebhookView(APIView):
                         ])
 
                         withdrawal.status = "FAILED"
+
                         withdrawal.failure_reason = (
                             payout_entity.get("failure_reason")
-                            or "RazorpayX reversed the processed payout."
+                            or (
+                                "RazorpayX reversed the processed payout."
+                            )
                         )
+
                         withdrawal.completed_at = timezone.now()
                         withdrawal.payout_reference = payout_id
+
                         withdrawal.save()
 
                     return Response({
@@ -1004,7 +1158,10 @@ class RazorpayXWebhookView(APIView):
                         "message": "Webhook processed."
                     }, status=status.HTTP_200_OK)
 
-                # Duplicate terminal events must not change balances.
+                # ------------------------------------------
+                # DUPLICATE TERMINAL EVENTS
+                # ------------------------------------------
+
                 if current_status in ["FAILED", "REJECTED"]:
                     return Response({
                         "success": True,

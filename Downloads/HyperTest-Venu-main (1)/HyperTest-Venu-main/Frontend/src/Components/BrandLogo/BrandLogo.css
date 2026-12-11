@@ -1,0 +1,43 @@
+.zp-brand-logo.zp-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--brand-width, 170px);
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  text-decoration: none;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+.zp-brand-logo:hover { opacity: .82; }
+.zp-brand-logo.zp-brand-logo > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 0;
+}
+.zp-brand-logo.zp-brand-logo--icon { width: var(--brand-width, 36px); }
+.zp-brand-logo:focus-visible { outline: 2px solid #066344; outline-offset: 5px; }
+.af-drawer .zp-brand-logo { --brand-width: 132px; margin: 0; }
+.af-header .zp-brand-logo { --brand-width: 150px; margin-right: 0; }
+.auth-showcase-top > .zp-brand-logo { padding: 10px; background: #fff; box-sizing: content-box; }
+.member-pass-brand .zp-brand-logo { --brand-width: 140px; padding: 6px; background: #fff; }
+.about-brand-mark.zp-brand-logo { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.about-page .about-brand-mark.zp-brand-logo { background: transparent; }
+@media (max-width: 1024px) {
+  .navbar .zp-brand-logo { --brand-width: 150px; }
+}
+@media (max-width: 600px) {
+  .navbar .zp-brand-logo, .af-header .zp-brand-logo, .z-mobile-brand.zp-brand-logo { --brand-width: 130px; }
+}
+@media (max-width: 360px) {
+  .af-header .zp-brand-logo { --brand-width: 120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zp-brand-logo { transition: none; }
+}

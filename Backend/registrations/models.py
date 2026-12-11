@@ -377,87 +377,28 @@ class Withdrawal(models.Model):
             f"₹{self.amount} - {self.status}"
         )
 
-
 # ==========================================
-# AFFILIATE LINK
+# GENERATED COUPONS
 # ==========================================
 
-class AffiliateLink(models.Model):
+class GeneratedCoupon(models.Model):
 
-    membership = models.ForeignKey(
-        Membership,
+    applicant = models.ForeignKey(
+        Applicant,
         on_delete=models.CASCADE,
-        related_name='affiliate_links'
+        related_name='generated_coupons'
     )
 
-    product_id = models.CharField(
-        max_length=150,
+    coupon_code = models.CharField(
+        max_length=20,
+        unique=True,
         db_index=True
     )
 
-    variant_id = models.CharField(
-        max_length=150,
-        blank=True,
-        default=''
-    )
-
-    unique_id = models.CharField(
-        max_length=150,
-        blank=True,
-        default=''
-    )
-
-    affiliate_url = models.TextField()
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ['-created_at']
-        indexes = [
-            models.Index(
-                fields=['membership', 'product_id'],
-                name='afflink_member_product_idx'
-            )
-        ]
-
-    def __str__(self):
-        return f"{self.product_id} - {self.membership}"
-
-
-# ==========================================
-# AFFILIATE LINK ACTION
-# ==========================================
-
-class AffiliateLinkAction(models.Model):
-
-    ACTION_TYPES = [
-        ('WHATSAPP', 'WhatsApp Share'),
-        ('SHARE', 'More Sharing Options'),
-        ('COPY', 'Copy Link'),
-    ]
-
-    affiliate_link = models.ForeignKey(
-        AffiliateLink,
-        on_delete=models.CASCADE,
-        related_name='actions'
-    )
-
-    action_type = models.CharField(
-        max_length=20,
-        choices=ACTION_TYPES
-    )
-
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['-created_at']
-        indexes = [
-            models.Index(
-                fields=['action_type', 'created_at'],
-                name='affaction_type_date_idx'
-            )
-        ]
 
     def __str__(self):
-        return f"{self.action_type} - {self.affiliate_link.product_id}"
+        return self.coupon_code

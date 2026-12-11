@@ -878,343 +878,343 @@ export default function Register() {
                         {isGoogleProfileCompletion
                             ? "Enter your mobile number to continue."
                             : googleMode && currentStep === 3
-                            ? "Complete your membership payment to activate your account."
-                            : "Complete all three sections to finish your ZayloPe registration."}
+                                ? "Complete your membership payment to activate your account."
+                                : "Complete all three sections to finish your ZayloPe registration."}
                     </p>
 
-                {!googleMode && (
-                    <div className="register-progress">
-                        {steps.map((step, index) => {
-                            const stepNumber = index + 1;
+                    {!googleMode && (
+                        <div className="register-progress">
+                            {steps.map((step, index) => {
+                                const stepNumber = index + 1;
 
-                            return (
-                                <span
-                                    key={stepNumber}
-                                    className={
-                                        currentStep === stepNumber
-                                            ? "active-step"
-                                            : currentStep > stepNumber
-                                            ? "completed-step"
-                                            : ""
-                                    }
-                                    onClick={() => handleStepClick(stepNumber)}
-                                >
-                                    {stepNumber}. {step}
-                                </span>
-                            );
-                        })}
-                    </div>
-                )}
-
-                {restoringSession ? (
-                    <div className="register-google-restoring" role="status" aria-live="polite">
-                        <span className="z-btn-loading">
-                            <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
-                            Checking your registration status...
-                        </span>
-                    </div>
-                ) : (
-                <form className="register-form" onSubmit={handleSubmit} noValidate={isGoogleProfileCompletion}>
-
-                    {/* GOOGLE PROFILE COMPLETION */}
-                    {isGoogleProfileCompletion && (
-                        <>
-                            <label htmlFor="register-google-full-name">Full Name</label>
-                            <input
-                                id="register-google-full-name"
-                                type="text"
-                                name="full_name"
-                                value={formData.full_name}
-                                readOnly
-                                aria-readonly="true"
-                            />
-
-                            <div className="register-google-label-row">
-                                <label htmlFor="register-google-email">Email Address</label>
-                                {googleEmailVerified && <AccountVerificationBadge verified />}
-                            </div>
-                            <input
-                                id="register-google-email"
-                                type="email"
-                                name="email"
-                                value={formData.email}
-                                readOnly
-                                aria-readonly="true"
-                            />
-
-                            <label htmlFor="register-google-mobile">Mobile Number</label>
-                            <div
-                                className={[
-                                    "register-phone-input",
-                                    error ? "is-invalid" : "",
-                                    loading ? "is-disabled" : "",
-                                ]
-                                    .filter(Boolean)
-                                    .join(" ")}
-                            >
-                                <span className="register-phone-prefix" aria-hidden="true">+91</span>
-                                <input
-                                    ref={mobileInputRef}
-                                    id="register-google-mobile"
-                                    type="tel"
-                                    name="mobile_number"
-                                    value={formData.mobile_number}
-                                    onChange={(e) => {
-                                        mobileTouchedRef.current = true;
-                                        if (error) setError("");
-                                        if (success) setSuccess("");
-                                        handleChange(e);
-                                    }}
-                                    placeholder="Enter your mobile number"
-                                    inputMode="numeric"
-                                    autoComplete="tel-national"
-                                    pattern="[6-9][0-9]{9}"
-                                    maxLength={10}
-                                    required
-                                    disabled={loading}
-                                    aria-invalid={Boolean(error)}
-                                    aria-describedby={error ? "register-form-error" : undefined}
-                                />
-                            </div>
-
-                            <button
-                                type="submit"
-                                className="register-google-submit"
-                                disabled={loading}
-                            >
-                                {loading ? (
-                                    <span className="z-btn-loading">
-                                        <span className="z-inline-spinner" aria-hidden="true" />
-                                        Saving...
-                                    </span>
-                                ) : (
-                                    "Continue to Payment"
-                                )}
-                            </button>
-                        </>
-                    )}
-
-                    {/* PERSONAL DETAILS (NORMAL REGISTRATION) */}
-                    {!googleMode && currentStep === 1 && (
-                        <>
-                            <h2>Personal Information</h2>
-
-                            <label>Full Name</label>
-                            <input
-                                type="text"
-                                name="full_name"
-                                value={formData.full_name}
-                                onChange={handleChange}
-                                placeholder="Enter your full name"
-                                required
-                                disabled={!!applicantId}
-                            />
-
-                            <label>Mobile Number</label>
-                            <input
-                                type="tel"
-                                name="mobile_number"
-                                value={formData.mobile_number}
-                                onChange={handleChange}
-                                placeholder="Enter your 10-digit mobile number"
-                                maxLength={10}
-                                required
-                                disabled={!!applicantId}
-                            />
-
-                            <label>Email Address</label>
-                            <input
-                                type="email"
-                                name="email"
-                                value={formData.email}
-                                onChange={handleChange}
-                                placeholder="Enter your Gmail address"
-                                required
-                                disabled={!!applicantId}
-                            />
-
-                            <div className="verification-selection">
-                                <h3>Choose OTP Verification Method</h3>
-
-                                <p>
-                                    Select your preferred method. OTP will be sent immediately.
-                                </p>
-
-                                <div className="otp-method-buttons">
-                                    <button
-                                        type="button"
-                                        className={verificationType === "mobile" ? "selected-verification" : ""}
-                                        onClick={() => handleVerificationSelection("mobile")}
-                                        disabled={loading || (!!applicantId && verificationType !== "mobile")}
-                                    >
-                                        {loading && verificationType === "mobile" ? (
-                                            <span className="z-btn-loading">
-                                                <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
-                                                Sending...
-                                            </span>
-                                        ) : (
-                                            "Mobile OTP"
-                                        )}
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        className={verificationType === "email" ? "selected-verification" : ""}
-                                        onClick={() => handleVerificationSelection("email")}
-                                        disabled={loading || (!!applicantId && verificationType !== "email")}
-                                    >
-                                        {loading && verificationType === "email" ? (
-                                            <span className="z-btn-loading">
-                                                <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
-                                                Sending...
-                                            </span>
-                                        ) : (
-                                            "Email OTP"
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-                        </>
-                    )}
-
-                    {/* OTP VERIFICATION */}
-                    {currentStep === 2 && (
-                        <>
-                            <h2>{selectedVerificationName} Verification</h2>
-
-                            <label>{selectedVerificationName}</label>
-
-                            <input
-                                type={verificationType === "mobile" ? "tel" : "email"}
-                                value={selectedContact}
-                                readOnly
-                            />
-
-                            {!otpVerified ? (
-                                <>
-                                    <label>Enter 6-Digit OTP</label>
-
-                                    <input
-                                        type="text"
-                                        value={otp}
-                                        onChange={(e) =>
-                                            setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                                return (
+                                    <span
+                                        key={stepNumber}
+                                        className={
+                                            currentStep === stepNumber
+                                                ? "active-step"
+                                                : currentStep > stepNumber
+                                                    ? "completed-step"
+                                                    : ""
                                         }
-                                        placeholder="Enter your 6-digit OTP"
-                                        maxLength={6}
-                                        inputMode="numeric"
-                                        autoComplete="one-time-code"
+                                        onClick={() => handleStepClick(stepNumber)}
+                                    >
+                                        {stepNumber}. {step}
+                                    </span>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {restoringSession ? (
+                        <div className="register-google-restoring" role="status" aria-live="polite">
+                            <span className="z-btn-loading">
+                                <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                                Checking your registration status...
+                            </span>
+                        </div>
+                    ) : (
+                        <form className="register-form" onSubmit={handleSubmit} noValidate={isGoogleProfileCompletion}>
+
+                            {/* GOOGLE PROFILE COMPLETION */}
+                            {isGoogleProfileCompletion && (
+                                <>
+                                    <label htmlFor="register-google-full-name">Full Name</label>
+                                    <input
+                                        id="register-google-full-name"
+                                        type="text"
+                                        name="full_name"
+                                        value={formData.full_name}
+                                        readOnly
+                                        aria-readonly="true"
                                     />
 
+                                    <div className="register-google-label-row">
+                                        <label htmlFor="register-google-email">Email Address</label>
+                                        {googleEmailVerified && <AccountVerificationBadge verified />}
+                                    </div>
+                                    <input
+                                        id="register-google-email"
+                                        type="email"
+                                        name="email"
+                                        value={formData.email}
+                                        readOnly
+                                        aria-readonly="true"
+                                    />
+
+                                    <label htmlFor="register-google-mobile">Mobile Number</label>
+                                    <div
+                                        className={[
+                                            "register-phone-input",
+                                            error ? "is-invalid" : "",
+                                            loading ? "is-disabled" : "",
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" ")}
+                                    >
+                                        <span className="register-phone-prefix" aria-hidden="true">+91</span>
+                                        <input
+                                            ref={mobileInputRef}
+                                            id="register-google-mobile"
+                                            type="tel"
+                                            name="mobile_number"
+                                            value={formData.mobile_number}
+                                            onChange={(e) => {
+                                                mobileTouchedRef.current = true;
+                                                if (error) setError("");
+                                                if (success) setSuccess("");
+                                                handleChange(e);
+                                            }}
+                                            placeholder="Enter your mobile number"
+                                            inputMode="numeric"
+                                            autoComplete="tel-national"
+                                            pattern="[6-9][0-9]{9}"
+                                            maxLength={10}
+                                            required
+                                            disabled={loading}
+                                            aria-invalid={Boolean(error)}
+                                            aria-describedby={error ? "register-form-error" : undefined}
+                                        />
+                                    </div>
+
                                     <button
-                                        type="button"
-                                        onClick={handleVerifyOTP}
-                                        disabled={loading || otp.length !== 6}
+                                        type="submit"
+                                        className="register-google-submit"
+                                        disabled={loading}
                                     >
                                         {loading ? (
                                             <span className="z-btn-loading">
                                                 <span className="z-inline-spinner" aria-hidden="true" />
-                                                Verifying...
+                                                Saving...
                                             </span>
                                         ) : (
-                                            "Verify OTP"
+                                            "Continue to Payment"
                                         )}
                                     </button>
                                 </>
-                            ) : (
-                                <p className="register-success">
-                                    {selectedVerificationName} verified successfully.
-                                </p>
                             )}
-                        </>
-                    )}
 
-                    {/* PAYMENT */}
-                    {currentStep === 3 && (
-                        <>
-                            <h2>Payment Details</h2>
+                            {/* PERSONAL DETAILS (NORMAL REGISTRATION) */}
+                            {!googleMode && currentStep === 1 && (
+                                <>
+                                    <h2>Personal Information</h2>
 
-                            <p>Complete your registration by paying the membership fee.</p>
+                                    <label>Full Name</label>
+                                    <input
+                                        type="text"
+                                        name="full_name"
+                                        value={formData.full_name}
+                                        onChange={handleChange}
+                                        placeholder="Enter your full name"
+                                        required
+                                        disabled={!!applicantId}
+                                    />
 
-                            <div className="payment-section">
-                                <div className="payment-amount">
-                                    <label>Membership Amount</label>
-                                    <h2>₹{registrationAmount}/-</h2>
-                                </div>
+                                    <label>Mobile Number</label>
+                                    <input
+                                        type="tel"
+                                        name="mobile_number"
+                                        value={formData.mobile_number}
+                                        onChange={handleChange}
+                                        placeholder="Enter your 10-digit mobile number"
+                                        maxLength={10}
+                                        required
+                                        disabled={!!applicantId}
+                                    />
 
-                                <h3>Select Payment Method</h3>
+                                    <label>Email Address</label>
+                                    <input
+                                        type="email"
+                                        name="email"
+                                        value={formData.email}
+                                        onChange={handleChange}
+                                        placeholder="Enter your Gmail address"
+                                        required
+                                        disabled={!!applicantId}
+                                    />
 
-                                <div className="payment-methods">
-                                    {["UPI", "CREDIT_CARD", "DEBIT_CARD"].map((method) => (
-                                        <label
-                                            key={method}
-                                            className={
-                                                paymentMethod === method
-                                                    ? "payment-method selected-payment"
-                                                    : "payment-method"
-                                            }
-                                        >
+                                    <div className="verification-selection">
+                                        <h3>Choose OTP Verification Method</h3>
+
+                                        <p>
+                                            Select your preferred method. OTP will be sent immediately.
+                                        </p>
+
+                                        <div className="otp-method-buttons">
+                                            <button
+                                                type="button"
+                                                className={verificationType === "mobile" ? "selected-verification" : ""}
+                                                onClick={() => handleVerificationSelection("mobile")}
+                                                disabled={loading || (!!applicantId && verificationType !== "mobile")}
+                                            >
+                                                {loading && verificationType === "mobile" ? (
+                                                    <span className="z-btn-loading">
+                                                        <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                                                        Sending...
+                                                    </span>
+                                                ) : (
+                                                    "Mobile OTP"
+                                                )}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className={verificationType === "email" ? "selected-verification" : ""}
+                                                onClick={() => handleVerificationSelection("email")}
+                                                disabled={loading || (!!applicantId && verificationType !== "email")}
+                                            >
+                                                {loading && verificationType === "email" ? (
+                                                    <span className="z-btn-loading">
+                                                        <span className="z-inline-spinner z-inline-spinner-dark" aria-hidden="true" />
+                                                        Sending...
+                                                    </span>
+                                                ) : (
+                                                    "Email OTP"
+                                                )}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {/* OTP VERIFICATION */}
+                            {currentStep === 2 && (
+                                <>
+                                    <h2>{selectedVerificationName} Verification</h2>
+
+                                    <label>{selectedVerificationName}</label>
+
+                                    <input
+                                        type={verificationType === "mobile" ? "tel" : "email"}
+                                        value={selectedContact}
+                                        readOnly
+                                    />
+
+                                    {!otpVerified ? (
+                                        <>
+                                            <label>Enter 6-Digit OTP</label>
+
                                             <input
-                                                type="radio"
-                                                name="payment_method"
-                                                value={method}
-                                                checked={paymentMethod === method}
-                                                onChange={(e) => setPaymentMethod(e.target.value)}
+                                                type="text"
+                                                value={otp}
+                                                onChange={(e) =>
+                                                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                                                }
+                                                placeholder="Enter your 6-digit OTP"
+                                                maxLength={6}
+                                                inputMode="numeric"
+                                                autoComplete="one-time-code"
                                             />
 
-                                            <span>
-                                                {method === "CREDIT_CARD"
-                                                    ? "Credit Card"
-                                                    : method === "DEBIT_CARD"
-                                                    ? "Debit Card"
-                                                    : "UPI"}
-                                            </span>
-                                        </label>
-                                    ))}
+                                            <button
+                                                type="button"
+                                                onClick={handleVerifyOTP}
+                                                disabled={loading || otp.length !== 6}
+                                            >
+                                                {loading ? (
+                                                    <span className="z-btn-loading">
+                                                        <span className="z-inline-spinner" aria-hidden="true" />
+                                                        Verifying...
+                                                    </span>
+                                                ) : (
+                                                    "Verify OTP"
+                                                )}
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <p className="register-success">
+                                            {selectedVerificationName} verified successfully.
+                                        </p>
+                                    )}
+                                </>
+                            )}
+
+                            {/* PAYMENT */}
+                            {currentStep === 3 && (
+                                <>
+                                    <h2>Payment Details</h2>
+
+                                    <p>Complete your registration by paying the membership fee.</p>
+
+                                    <div className="payment-section">
+                                        <div className="payment-amount">
+                                            <label>Membership Amount</label>
+                                            <h2>₹{registrationAmount}/-</h2>
+                                        </div>
+
+                                        <h3>Select Payment Method</h3>
+
+                                        <div className="payment-methods">
+                                            {["UPI", "CREDIT_CARD", "DEBIT_CARD"].map((method) => (
+                                                <label
+                                                    key={method}
+                                                    className={
+                                                        paymentMethod === method
+                                                            ? "payment-method selected-payment"
+                                                            : "payment-method"
+                                                    }
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="payment_method"
+                                                        value={method}
+                                                        checked={paymentMethod === method}
+                                                        onChange={(e) => setPaymentMethod(e.target.value)}
+                                                    />
+
+                                                    <span>
+                                                        {method === "CREDIT_CARD"
+                                                            ? "Credit Card"
+                                                            : method === "DEBIT_CARD"
+                                                                ? "Debit Card"
+                                                                : "UPI"}
+                                                    </span>
+                                                </label>
+                                            ))}
+                                        </div>
+
+                                        <SlideCommit
+                                            label={`Slide to Pay ₹${registrationAmount}`}
+                                            loadingLabel="Processing Payment..."
+                                            doneLabel="Paid! Redirecting..."
+                                            loading={loading}
+                                            done={paymentComplete || success === "Payment successful! Registration completed."}
+                                            onCommit={handleProceedPayment}
+                                        />
+                                    </div>
+                                </>
+                            )}
+
+                            {/* SINGLE MESSAGE AREA */}
+                            {error && <p id="register-form-error" className="register-error" role="alert">{error}</p>}
+                            {success && <p className="register-success" role="status" aria-live="polite">{success}</p>}
+
+                            {/* NAVIGATION */}
+                            {!googleMode && (
+                                <div className="register-buttons">
+                                    {currentStep > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleStepClick(currentStep - 1)}
+                                            disabled={loading}
+                                        >
+                                            Back
+                                        </button>
+                                    )}
+
+                                    {currentStep === 2 && (
+                                        <button
+                                            type="submit"
+                                            disabled={loading || !otpVerified}
+                                        >
+                                            Continue
+                                        </button>
+                                    )}
                                 </div>
-
-                                <SlideCommit
-                                    label={`Slide to Pay ₹${registrationAmount}`}
-                                    loadingLabel="Processing Payment..."
-                                    doneLabel="Paid! Redirecting..."
-                                    loading={loading}
-                                    done={paymentComplete || success === "Payment successful! Registration completed."}
-                                    onCommit={handleProceedPayment}
-                                />
-                            </div>
-                        </>
-                    )}
-
-                    {/* SINGLE MESSAGE AREA */}
-                    {error && <p id="register-form-error" className="register-error" role="alert">{error}</p>}
-                    {success && <p className="register-success" role="status" aria-live="polite">{success}</p>}
-
-                    {/* NAVIGATION */}
-                    {!googleMode && (
-                        <div className="register-buttons">
-                            {currentStep > 1 && (
-                                <button
-                                    type="button"
-                                    onClick={() => handleStepClick(currentStep - 1)}
-                                    disabled={loading}
-                                >
-                                    Back
-                                </button>
                             )}
 
-                            {currentStep === 2 && (
-                                <button
-                                    type="submit"
-                                    disabled={loading || !otpVerified}
-                                >
-                                    Continue
-                                </button>
-                            )}
-                        </div>
+                        </form>
                     )}
-
-                </form>
-                )}
 
                     {!googleMode && !restoringSession && (
                         <>
@@ -1230,10 +1230,12 @@ export default function Register() {
                                     onError={() => {
                                         setSuccess("");
                                         setError("Google sign-in was unsuccessful.");
-                                    }}                                    text="continue_with"
+                                    }}
+                                    text="continue_with"
                                     shape="pill"
                                     size="large"
-                                    theme="outline"                                />
+                                    theme="outline"
+                                />
                             </div>
                         </>
                     )}

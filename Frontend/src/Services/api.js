@@ -1,7 +1,12 @@
 import axios from "axios";
 
 const API = axios.create({
-   baseURL: "http://127.0.0.1:8000/api/v1/",
+   #baseURL: "http://127.0.0.1:8000/api/v1/",
+   
+  baseURL:
+        (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
+        "https://hypertest-venu.onrender.com/api/v1/",
+    timeout: 45000,
     headers: {
         "Content-Type": "application/json",
     },

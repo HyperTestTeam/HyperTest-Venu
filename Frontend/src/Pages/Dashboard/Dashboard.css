@@ -8,6 +8,16 @@
     box-sizing: border-box;
 }
 
+.z-mobile-bottom-nav { display:none; }
+@media (max-width: 700px) {
+  .z-dashboard { padding-bottom: 68px; }
+  .z-mobile-bottom-nav { position:fixed; display:flex; z-index:60; left:0; right:0; bottom:0; min-height:62px; padding:6px 8px max(6px, env(safe-area-inset-bottom)); justify-content:space-around; gap:4px; border-top:1px solid #dce7df; background:rgba(255,255,255,.96); box-shadow:0 -6px 20px rgba(20,45,59,.08); }
+  .z-mobile-bottom-nav button { display:flex; flex:1; min-height:48px; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:0; border-radius:10px; background:transparent; color:#526a70; cursor:pointer; }
+  .z-mobile-bottom-nav button span { font-size:21px; line-height:1; }
+  .z-mobile-bottom-nav button small { font:600 10px/1.2 Arial,sans-serif; }
+  .z-mobile-bottom-nav button.active { color:#087b72; background:#edf5e8; }
+}
+
 .z-dashboard {
     width: 100%;
     min-height: 100vh;

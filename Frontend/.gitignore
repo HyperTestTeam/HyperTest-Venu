@@ -11,6 +11,10 @@ node_modules
 dist
 dist-ssr
 *.local
+.welcome-check-dist/
+.welcome-check.html
+.welcome-check.jsx
+.tmp-welcome-verify*
 
 # Editor directories and files
 .vscode/*

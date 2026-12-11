@@ -1,6 +1,11 @@
 
 from datetime import timedelta
 import logging
+import hmac
+
+from django.conf import settings
+
+from rest_framework.permissions import AllowAny
 
 from django.utils import timezone
 from django.contrib.auth.models import User
@@ -12,7 +17,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.authtoken.models import Token
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 
 from .models import (
     Applicant,
@@ -999,4 +1004,68 @@ class MyAccountChangePasswordView(APIView):
 
         return Response({
             "message": "Password set successfully."
+        })
+# =========================================================
+# AFFILIATE MEMBERS EXPORT API
+# Used by Zaylo E-commerce backend
+# =========================================================
+
+class AffiliateMembersExportView(APIView):
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+
+        # Get API key from Django settings
+        expected_key = getattr(
+            settings,
+            "AFFILIATE_SYNC_API_KEY",
+            ""
+        )
+
+        # Get API key from request header
+        supplied_key = request.headers.get(
+            "X-ZayloPe-Affiliate-Key",
+            ""
+        )
+
+        # Verify API key
+        if not expected_key or not supplied_key:
+            return Response(
+                {"error": "Unauthorized access."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if not hmac.compare_digest(
+            supplied_key,
+            expected_key
+        ):
+            return Response(
+                {"error": "Unauthorized access."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        # Retrieve existing affiliate members
+        affiliates = Applicant.objects.filter(
+            role="ZP-Affiliate"
+        ).order_by("-created_at")
+
+        results = list(
+            affiliates.values(
+                "id",
+                "full_name",
+                "email",
+                "mobile_number",
+                "gender",
+                "whatsapp_link",
+                "mobile_verified",
+                "email_verified",
+                "created_at"
+            )
+        )
+
+        return Response({
+            "count": len(results),
+            "results": results
         })

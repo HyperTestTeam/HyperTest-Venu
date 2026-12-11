@@ -190,5 +190,16 @@ BREVO_API_TIMEOUT = int(os.getenv("BREVO_API_TIMEOUT") or 15)
 
 # Google OAuth Configuration
 
+RAZORPAYX_WEBHOOK_SECRET = os.getenv( "RAZORPAYX_WEBHOOK_SECRET","")
+
+# =========================================================
+# AFFILIATE MEMBERS SYNC
+# Used by Zaylo E-commerce backend
+# =========================================================
+
+AFFILIATE_SYNC_API_KEY = os.getenv(
+    "AFFILIATE_SYNC_API_KEY",
+    ""
+)
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")

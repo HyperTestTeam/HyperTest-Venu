@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link as LinkIcon, Share2 } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Copy, FileText, Link2, Share2 } from 'lucide-react';
+import { resolveProductImage } from '../../services/productCatalogService';
 import AffiliateDialog from '../../components/AffiliateDialog';
 import WhatsAppShareButton from '../../affiliate-links/WhatsAppShareButton';
 import CopyLinkButton from '../../affiliate-links/CopyLinkButton';
@@ -11,29 +12,27 @@ import './product-experience.css';
 
 export function ProductDialog({ title, subtitle, children, footer, onClose, className = '' }) {
   const [closing, setClosing] = useState(false);
+  const [scrollFocusable, setScrollFocusable] = useState(false);
   const timer = useRef(null);
-  const shell = useRef(null);
+  const contentRef = useRef(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  useEffect(() => {
-    const trap = event => {
-      if (event.key !== 'Tab') return;
-      const dialog = shell.current?.closest('dialog');
-      const items = [...(dialog?.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),[tabindex="0"]') || [])];
-      const first = items[0];
-      const last = items.at(-1);
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
+  useLayoutEffect(() => {
+    const node = contentRef.current;
+    if (!node) return undefined;
+    node.scrollTop = 0;
+
+    const syncScrollable = () => {
+      setScrollFocusable(node.scrollHeight > node.clientHeight + 1);
     };
-    document.addEventListener('keydown', trap, true);
-    return () => document.removeEventListener('keydown', trap, true);
-  }, []);
+    syncScrollable();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(syncScrollable);
+    observer.observe(node);
+    observer.observe(node.firstElementChild);
+    return () => observer.disconnect();
+  }, [title]);
 
   function close() {
     if (closing) return;
@@ -53,12 +52,20 @@ export function ProductDialog({ title, subtitle, children, footer, onClose, clas
       onClose={close}
     >
       {titleId => (
-        <div className="zp-dialog-shell" ref={shell}>
+        <div className="zp-dialog-shell">
           <header className="zp-dialog-header">
             <h2 id={titleId}>{title}</h2>
-            <p>{subtitle}</p>
+            {subtitle && <p>{subtitle}</p>}
           </header>
-          <div className="zp-dialog-content">{children}</div>
+          <div
+            className="zp-dialog-content"
+            ref={contentRef}
+            tabIndex={scrollFocusable ? 0 : undefined}
+            role={scrollFocusable ? 'region' : undefined}
+            aria-label={scrollFocusable ? `${title} details` : undefined}
+          >
+            <div className="zp-dialog-body">{children}</div>
+          </div>
           <footer className="zp-dialog-footer">{footer}</footer>
         </div>
       )}
@@ -68,50 +75,54 @@ export function ProductDialog({ title, subtitle, children, footer, onClose, clas
 
 export function DemoProductLink({ product, linkState, userId = '', onEnsurePrepared }) {
   const resolvedUrl = linkState?.status === 'ready' && linkState?.url ? linkState.url : '';
-  const trackingCode = linkState?.trackingCode || '';
-  const isDemo = linkState?.isDemo !== false;
   const isPreparing = linkState?.status === 'preparing';
 
+  const headingId = useId();
+
   return (
-    <div className="zp-demo-link">
-      <label>
-        <span>
-          <LinkIcon size={16} aria-hidden="true" />
-          {isDemo ? 'Unique demo link preview' : 'Affiliate tracking link'}
-          {trackingCode && <code className="zp-tracking-code-badge">{trackingCode}</code>}
-        </span>
-        <input
-          readOnly
-          value={isPreparing ? 'Preparing unique link...' : resolvedUrl}
-          placeholder={linkState?.reason || 'Link unavailable'}
-          aria-label={isDemo ? 'Demo product link preview' : 'Affiliate tracking link'}
-          onFocus={event => event.target.select()}
-          onClick={event => event.target.select()}
-        />
-      </label>
-      <CopyLinkButton
-        linkState={linkState}
-        productId={product?.id || ''}
-        productName={product?.name || 'product'}
-        userId={userId}
-        onEnsurePrepared={onEnsurePrepared}
-        showManualFallback={false}
-        className="zp-dialog-copy-btn"
+    <section className="zp-demo-link" aria-labelledby={headingId} aria-busy={isPreparing}>
+      <h3 id={headingId}><Link2 size={20} aria-hidden="true" /> Your affiliate link</h3>
+      <input
+        readOnly
+        value={resolvedUrl}
+        placeholder={isPreparing ? '' : 'Link unavailable'}
+        aria-labelledby={headingId}
+        onFocus={event => event.target.select()}
+        onClick={event => event.target.select()}
       />
+      {resolvedUrl ? (
+        <CopyLinkButton
+          linkState={linkState}
+          productId={product?.id || ''}
+          productName={product?.name || 'product'}
+          userId={userId}
+          showManualFallback={false}
+          className="zp-dialog-copy-btn"
+        />
+      ) : linkState?.canRetry && !isPreparing && onEnsurePrepared ? (
+        <button type="button" className="zp-copy-btn" onClick={onEnsurePrepared}>Retry link</button>
+      ) : (
+        <button type="button" className="zp-copy-btn" disabled>
+          <Copy size={20} aria-hidden="true" /> Copy Link
+        </button>
+      )}
       <small role="status">
-        {isPreparing
-          ? 'Preparing your user-specific link…'
-          : !resolvedUrl
-            ? linkState?.reason || 'Affiliate link unavailable.'
-            : isDemo
-              ? 'Demo preview only · no live affiliate tracking or cross-device sync'
-              : 'Ready to share'}
+        {isPreparing ? 'Preparing your affiliate link…'
+          : resolvedUrl ? (linkState.isDemo ? 'Preview links do not track purchases.' : 'Qualifying purchases through this link are tracked.')
+            : linkState?.reason}
       </small>
-    </div>
+    </section>
   );
 }
 
-export default function ProductDetailsDialog({ product, onClose, onShare, authContext = {} }) {
+export default function ProductDetailsDialog(props) {
+  return <ProductQuickView key={props.product.id} {...props} />;
+}
+
+function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
+  const [selectedImage, setSelectedImage] = useState('');
+  const [loadedImages, setLoadedImages] = useState([]);
+  const description = typeof product.description === 'string' ? product.description.trim() : '';
   const info = productPresentation(product);
   const { linkState, ensurePrepared } = useAffiliateLink({
     product,
@@ -119,17 +130,21 @@ export default function ProductDetailsDialog({ product, onClose, onShare, authCo
     isAuthenticated: Boolean(authContext.isAuthenticated),
     authResolved: Boolean(authContext.authResolved),
     demoMode: Boolean(authContext.demoMode),
-    autoPrepare: false,
+    autoPrepare: true,
   });
 
   const isReady = linkState.status === 'ready' && Boolean(linkState.url);
-  const isIdle = linkState.status === 'idle';
   const isPreparing = linkState.status === 'preparing';
+  const gallery = Array.isArray(product.gallery)
+    ? [...new Set(product.gallery.map(image => product.isApiProduct ? resolveProductImage(image) : image)
+      .filter(image => typeof image === 'string' && image.trim()))]
+    : [];
+  const imageSrc = selectedImage || product.image || gallery[0];
+  const showThumbnails = gallery.filter(image => loadedImages.includes(image)).length > 1;
 
   return (
     <ProductDialog
-      title="Product details"
-      subtitle="Discover, share and earn."
+      title="Product Details"
       onClose={onClose}
       footer={(
         <>
@@ -139,42 +154,60 @@ export default function ProductDetailsDialog({ product, onClose, onShare, authCo
             isDemo={Boolean(linkState.isDemo)}
             linkStatus={linkState.status}
             preparing={isPreparing}
-            disabled={!isReady && !isIdle}
-            onEnsurePrepared={ensurePrepared}
-            onFallbackShare={onShare}
-            label="Share on WhatsApp"
+            disabled={!isReady}
           />
           <button
             type="button"
-            disabled={(!isReady && !isIdle) || isPreparing}
-            onClick={async () => {
-              if (isReady) {
-                onShare(product, linkState);
-                return;
-              }
-              const resolved = await ensurePrepared();
-              if (resolved?.status === 'ready' && resolved?.url) {
-                onShare(product, resolved);
-              }
-            }}
+            disabled={!isReady}
+            onClick={() => onShare(product, linkState)}
           >
-            <Share2 size={18} aria-hidden="true" /> More sharing options
+            <Share2 size={20} aria-hidden="true" /> Share Product
           </button>
         </>
       )}
     >
       <div className="zp-details-grid">
-        <ProductArtwork
-          product={product}
-          isDemo={linkState.status === 'ready' ? linkState.isDemo : info.isDemo}
-          unavailable={!info.eligible}
-        />
+        <div className="zp-details-gallery">
+          <ProductArtwork
+            product={product}
+            imageSrc={imageSrc}
+            unavailable={!info.eligible}
+          />
+          {gallery.length > 1 && (
+            <div className="zp-product-thumbnails" role="group" aria-label="Product images" hidden={!showThumbnails}>
+              {gallery.map((image, index) => (
+                <button
+                  type="button"
+                  key={image}
+                  hidden={!loadedImages.includes(image)}
+                  onClick={() => setSelectedImage(image)}
+                  aria-label={`View product image ${index + 1}`}
+                  aria-pressed={imageSrc === image}
+                >
+                  <img
+                    src={image}
+                    alt=""
+                    onLoad={() => setLoadedImages(current => current.includes(image) ? current : [...current, image])}
+                    onError={() => setLoadedImages(current => current.filter(loaded => loaded !== image))}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="zp-details-info">
-          <small>ZAYLO · {product.category}</small>
+          {product.category && <small>{product.category}</small>}
           <h3>{product.name}</h3>
           <ProductFacts product={product} />
         </div>
       </div>
+
+      {description && (
+        <section className="zp-description-section">
+          <h3><FileText size={20} aria-hidden="true" /> Product Description</h3>
+          <p className="zp-details-description">{description}</p>
+        </section>
+      )}
 
       <DemoProductLink
         key={`${authContext.userId || 'guest'}::${product.id}`}
@@ -183,12 +216,6 @@ export default function ProductDetailsDialog({ product, onClose, onShare, authCo
         userId={authContext.userId || ''}
         onEnsurePrepared={ensurePrepared}
       />
-
-      <p className="zp-product-disclaimer">
-        {info.isDemo
-          ? 'Demo product. Displayed prices, earning rates and demo link identifiers are illustrative and do not track live purchases.'
-          : 'Affiliate commission rates apply to eligible completed purchases.'}
-      </p>
     </ProductDialog>
   );
 }

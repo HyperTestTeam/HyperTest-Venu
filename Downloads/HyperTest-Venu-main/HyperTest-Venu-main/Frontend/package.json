@@ -8,6 +8,7 @@
     "prebuild": "node scripts/verify-dashboard-css.mjs src",
     "build": "vite build",
     "postbuild": "node scripts/verify-dashboard-css.mjs dist/assets",
+    "test": "node --test scripts/*.test.mjs",
     "test:css": "node --test scripts/verify-dashboard-css.test.mjs",
     "lint": "oxlint",
     "preview": "vite preview"

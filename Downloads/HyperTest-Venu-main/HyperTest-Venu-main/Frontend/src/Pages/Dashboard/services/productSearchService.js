@@ -1,10 +1,6 @@
-import {
-  DASHBOARD_SECTION_PRODUCT_IDS,
-  getProductsByIds,
-  money,
-  products as defaultCatalog,
-} from '../mocks/productCatalogMockData.js';
-import { productPresentation } from '../product-catalog/components/productPresentation.js';
+import { productPresentation, productMoney } from '../product-catalog/components/productPresentation.js';
+import { isCatalogProductEligible, normalizeSearchText } from './productEligibility.js';
+const defaultCatalog = [];
 
 export const RECENT_SEARCHES_KEY = 'zaylope_recent_searches_v1';
 export const MAX_RECENT_SEARCHES = 5;
@@ -14,14 +10,14 @@ export const DEFAULT_TRENDING_LIMIT = 4;
 const SENSITIVE_PATTERN = /(@|zaylopeToken|\b\d{10,}\b)/i;
 
 function normalizeText(value) {
-  return String(value || '').trim().toLowerCase();
+  return normalizeSearchText(value);
 }
 
 export function formatProductSearchItem(product) {
   if (!product || typeof product !== 'object') return null;
   const info = productPresentation(product);
   const image = product.image
-    || (product.assetId ? `/affiliate/products/${product.assetId}.svg` : `/affiliate/products/${product.id}.svg`);
+    || (product.assetId ? `/affiliate/products/${product.assetId}.svg` : (!product.isApiProduct && product.id ? `/affiliate/products/${product.id}.svg` : ''));
   return {
     id: product.id,
     name: product.name || 'Untitled Zaylo product',
@@ -29,7 +25,7 @@ export function formatProductSearchItem(product) {
     subCategory: product.subCategory || '',
     image,
     color: product.color || '#f4f7f5',
-    priceText: info.hasPrice ? money(product.price) : 'Unavailable',
+    priceText: info.hasPrice ? productMoney(product.price) : 'Unavailable',
     earningsText: info.earnings ? `Earn ${info.earnings}` : '',
     product,
   };
@@ -44,15 +40,20 @@ export function scoreProductMatch(product, normalizedQuery) {
   const id = normalizeText(product.id);
   const slug = normalizeText(product.slug).replace(/-/g, ' ');
   const description = normalizeText(product.description);
+  const brand = normalizeText(product.brand);
+  const tokens = normalizedQuery.split(' ').filter(Boolean);
+  const haystack = [name, category, subCategory, sku, id, slug, description, brand].join(' ');
 
   if (name === normalizedQuery || sku === normalizedQuery || id === normalizedQuery || slug === normalizedQuery) return 100;
+  if (tokens.length > 1 && tokens.every(token => haystack.includes(token))) return 60;
   if (name.startsWith(normalizedQuery)) return 85;
   if (name.split(/\s+/).some(word => word.startsWith(normalizedQuery))) return 70;
   if (name.includes(normalizedQuery)) return 55;
-  if (category === normalizedQuery || subCategory === normalizedQuery) return 45;
+  if (category === normalizedQuery || subCategory === normalizedQuery || brand === normalizedQuery) return 45;
   if (category.startsWith(normalizedQuery) || subCategory.startsWith(normalizedQuery)) return 35;
   if (
-    category.includes(normalizedQuery)
+    brand.includes(normalizedQuery)
+    || category.includes(normalizedQuery)
     || subCategory.includes(normalizedQuery)
     || slug.includes(normalizedQuery)
     || sku.includes(normalizedQuery)
@@ -71,7 +72,7 @@ export function searchCatalogProducts(query, catalog = defaultCatalog, { limit =
   }
 
   const scored = [];
-  for (const product of catalog) {
+  for (const product of catalog.filter(p => !p.isApiProduct || isCatalogProductEligible(p))) {
     const score = scoreProductMatch(product, normalized);
     if (score > 0) {
       scored.push({ product, score });
@@ -93,7 +94,7 @@ export function searchCatalogProducts(query, catalog = defaultCatalog, { limit =
 export function getPopularCategories(catalog = defaultCatalog) {
   if (!Array.isArray(catalog)) return [];
   const counts = new Map();
-  for (const product of catalog) {
+  for (const product of catalog.filter(p => !p.isApiProduct || isCatalogProductEligible(p))) {
     const category = typeof product?.category === 'string' ? product.category.trim() : '';
     if (!category) continue;
     counts.set(category, (counts.get(category) || 0) + 1);
@@ -102,9 +103,7 @@ export function getPopularCategories(catalog = defaultCatalog) {
 }
 
 export function getEmptySearchSuggestions(catalog = defaultCatalog, { trendingLimit = DEFAULT_TRENDING_LIMIT } = {}) {
-  const trendingIds = DASHBOARD_SECTION_PRODUCT_IDS.trending || [];
-  const trendingRaw = getProductsByIds(trendingIds, catalog);
-  const trendingSource = trendingRaw.length ? trendingRaw : (Array.isArray(catalog) ? catalog : []);
+  const trendingSource = Array.isArray(catalog) ? catalog.filter(product => product.isTrending && (!product.isApiProduct || isCatalogProductEligible(product))) : [];
   return {
     trending: trendingSource.slice(0, trendingLimit).map(formatProductSearchItem).filter(Boolean),
     categories: getPopularCategories(catalog),

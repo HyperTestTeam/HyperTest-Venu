@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
@@ -14,12 +14,25 @@ import { affiliateLinkService } from '../services/affiliateLinkService';
 export default function DashboardPreviewLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [menu, setMenu] = useState(false);
-  const [panel, setPanel] = useState('');
+  const routeKey = `${location.pathname}${location.search}`;
+  const [menuState, setMenuState] = useState({ open: false, routeKey: '' });
+  const [panelState, setPanelState] = useState({ name: '', routeKey: '' });
   const [search, setSearch] = useState('');
   const [notifications, setNotifications] = useState(initialNotifications);
   const [toast, setToast] = useState('');
   const [onboard, setOnboard] = useState(null);
+  const menu = menuState.open && menuState.routeKey === routeKey && onboard === null;
+  const panel = panelState.routeKey === routeKey ? panelState.name : '';
+  const setMenu = useCallback(updater => setMenuState(prev => {
+    const current = prev.open && prev.routeKey === routeKey;
+    const next = typeof updater === 'function' ? updater(current) : Boolean(updater);
+    return { open: next, routeKey: next ? routeKey : '' };
+  }), [routeKey]);
+  const setPanel = useCallback(updater => setPanelState(prev => {
+    const current = prev.routeKey === routeKey ? prev.name : '';
+    const next = typeof updater === 'function' ? updater(current) : (updater || '');
+    return { name: next, routeKey: next ? routeKey : '' };
+  }), [routeKey]);
   const header = useRef(null);
   const main = useRef(null);
   const panelButton = useRef(null);
@@ -47,7 +60,7 @@ export default function DashboardPreviewLayout() {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [panel]);
+  }, [panel, setPanel]);
 
   const go = () => {
     setMenu(false);
@@ -130,8 +143,12 @@ export default function DashboardPreviewLayout() {
         <div className="af-dashboard-body">
           <aside className="af-sidebar">{sidebar}</aside>
           {menu && (
-            <AffiliateDialog title="Explore ZayloPe" className="af-navigation-dialog" onClose={() => setMenu(false)}>
-              <div className="af-drawer"><AffiliateSidebar name={name} onNavigate={go} showBrand /></div>
+            <AffiliateDialog title="Explore ZayloPe" className="af-navigation-dialog" hideTitle onClose={() => setMenu(false)}>
+              {titleId => (
+                <div className="af-drawer">
+                  <AffiliateSidebar name={name} onNavigate={go} showBrand isDrawer titleId={titleId} />
+                </div>
+              )}
             </AffiliateDialog>
           )}
           <main id="affiliate-main" className="af-main" tabIndex={-1} ref={main}>
@@ -149,6 +166,7 @@ export default function DashboardPreviewLayout() {
       <nav className="af-bottom" aria-label="Quick navigation">
         {['dashboard', 'store', 'converter', 'activity', 'account']
           .map(path => navigation.find(([route]) => route === path))
+          .filter(Boolean)
           .map(([path, label, Icon]) => (
             <NavLink end to={`/dashboard-preview/${path}`} key={path} onClick={go}>
               <Icon size={20} aria-hidden="true" />

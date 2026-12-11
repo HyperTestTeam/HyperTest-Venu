@@ -52,7 +52,7 @@ export default function CopyLinkButton({
 
   const isPreparing = linkState?.status === 'preparing' || retrieving;
   const isIdle = linkState?.status === 'idle';
-  const isUnavailable = !isPreparing && !isIdle && !resolvedUrl;
+  const isUnavailable = !isPreparing && !isIdle && !resolvedUrl && !linkState?.canRetry;
 
   const handleCopy = async () => {
     if (copyingRef.current || isPreparing || isUnavailable) return;
@@ -137,7 +137,7 @@ export default function CopyLinkButton({
       : linkState?.errorCode === 'membership_inactive' ? 'Membership inactive'
       : linkState?.errorCode === 'membership_auth_required' ? 'Sign in to share'
       : linkState?.errorCode === 'product_ineligible' ? 'Product sharing unavailable'
-      : 'Sharing unavailable';
+      : 'Try again later';
     Icon = AlertCircle;
     stateClass = 'zp-copy-unavailable';
   } else if (feedback === 'copied') {

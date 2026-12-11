@@ -305,3 +305,104 @@ class ApplicantOTPFlowTests(APITestCase):
         )
         self.assertNotIn("Access-Control-Allow-Origin", disallowed_res)
         mock_post.assert_not_called()
+
+
+@override_settings(GOOGLE_CLIENT_ID="test-google-client-id.apps.googleusercontent.com")
+class GoogleLoginTests(APITestCase):
+    def setUp(self):
+        self.google_login_url = reverse("google-login")
+
+    def test_missing_credential_returns_400(self):
+        res = self.client.post(self.google_login_url, {}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch("applicants.views.verify_google_id_token")
+    def test_google_login_success_issues_token(self, mock_verify):
+        Applicant.objects.create(
+            full_name="Google Verified User",
+            mobile_number="9876543210",
+            email="guser@gmail.com",
+            email_verified=True,
+        )
+        mock_verify.return_value = {
+            "email": "guser@gmail.com",
+            "name": "Google Verified User",
+            "sub": "google-sub-123",
+        }
+
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-google-jwt"},
+            format="json",
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("token", res.data)
+        self.assertEqual(res.data["email"], "guser@gmail.com")
+        self.assertEqual(res.data["user"]["full_name"], "Google Verified User")
+        self.assertEqual(res.data["user"]["first_name"], "Google")
+
+    @patch("applicants.views.verify_google_id_token")
+    def test_google_login_unregistered_user_returns_404_with_profile(self, mock_verify):
+        mock_verify.return_value = {
+            "email": "newuser@gmail.com",
+            "name": "New Google User",
+            "sub": "google-sub-456",
+        }
+
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-google-jwt"},
+            format="json",
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(res.data["needs_registration"])
+        self.assertEqual(res.data["email"], "newuser@gmail.com")
+        self.assertEqual(res.data["name"], "New Google User")
+
+    @patch("applicants.views.verify_google_id_token")
+    def test_google_login_unverified_applicant_returns_403(self, mock_verify):
+        Applicant.objects.create(
+            full_name="Pending User",
+            mobile_number="9876543210",
+            email="pending@gmail.com",
+            email_verified=False,
+        )
+        mock_verify.return_value = {
+            "email": "pending@gmail.com",
+            "name": "Pending User",
+            "sub": "google-sub-789",
+        }
+
+        res = self.client.post(
+            self.google_login_url,
+            {"credential": "valid-google-jwt"},
+            format="json",
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    @patch("applicants.google_auth_service.requests.get")
+    @patch("applicants.google_auth_service.google_id_token", None)
+    def test_tokeninfo_fallback_verifies_claims_and_rejects_bad_token(self, mock_get):
+        from .google_auth_service import GoogleTokenInvalidError, verify_google_id_token
+
+        mock_get.return_value = _mock_response(
+            200,
+            {
+                "aud": "test-google-client-id.apps.googleusercontent.com",
+                "iss": "https://accounts.google.com",
+                "exp": "9999999999",
+                "email": "fallback@gmail.com",
+                "email_verified": "true",
+                "name": "Fallback User",
+                "sub": "sub-1",
+            },
+        )
+        claims = verify_google_id_token("fake-jwt")
+        self.assertEqual(claims["email"], "fallback@gmail.com")
+
+        mock_get.return_value = _mock_response(400, {"error_description": "Invalid Value"})
+        with self.assertRaises(GoogleTokenInvalidError):
+            verify_google_id_token("expired-jwt")

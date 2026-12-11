@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Bell,
   CheckCheck,
@@ -68,6 +68,7 @@ export default function AffiliateHeader({
   earningsState = DEFAULT_EARNINGS_STATE,
   onRefreshEarnings = null,
 }) {
+  const location = useLocation();
   const [customAvatar, setCustomAvatar] = useState(getSavedAvatar);
 
   useEffect(() => {
@@ -80,6 +81,16 @@ export default function AffiliateHeader({
   const isInitialLoading = Boolean(earningsState?.loading && !earningsState?.hasLoaded);
   const isRefreshing = Boolean(earningsState?.refreshing);
   const earningsError = earningsState?.error || '';
+  const dashboardHomePath = affiliatePath('dashboard');
+  const handleLogoClick = event => {
+    if (location.pathname === dashboardHomePath) {
+      event.preventDefault();
+      const scroller = document.querySelector('.af-dashboard-scroll');
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      if (scroller) scroller.scrollTo({ top: 0, behavior });
+      else window.scrollTo({ top: 0, behavior });
+    }
+  };
 
   const totalEarningsFormatted = formatEarningsAmount(summary);
   const triggerValueText = isInitialLoading ? 'Loading…' : totalEarningsFormatted;
@@ -102,7 +113,7 @@ export default function AffiliateHeader({
         <Menu size={20} aria-hidden="true" />
       </button>
 
-      <BrandLogo />
+      <BrandLogo to={dashboardHomePath} alt="ZayloPe dashboard" onClick={handleLogoClick} />
 
       <ProductSearchBar
         search={search}

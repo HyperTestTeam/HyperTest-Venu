@@ -1,0 +1,5 @@
+.af-tutorial-carousel-section .af-yt-card .af-yt-title { text-align: center; white-space: normal; line-height: 1.5; }
+.af-tutorial-carousel-section .af-guide-action { display: block; width: 100%; margin-top: auto; text-align: center; font-size: 12px; line-height: 1.5; font-weight: 600; color: var(--zp-accent-text, #006644); }
+.af-tutorial-carousel-section .af-yt-thumb-wrap img { object-fit: contain; }
+.af-tutorial-carousel-section .af-yt-play-badge { background: var(--zp-forest, #083d31); color: var(--zp-lime, #d4f578); box-shadow: none; }
+.af-tutorial-carousel-section .af-yt-card:hover .af-yt-play-badge { background: var(--zp-accent-text, #006644); transform: translate(-50%, -50%); }

@@ -26,6 +26,19 @@ export function useViewportObserver(
     const nodes = [...container.querySelectorAll(selector)];
     if (!nodes.length) return undefined;
 
+    const observed = new WeakSet();
+    const revealOrObserve = (node, observer) => {
+      if (observed.has(node)) return;
+      observed.add(node);
+      const rect = node.getBoundingClientRect();
+      if (rect.top < viewportHeight * 0.98) {
+        if (enterClass) node.classList.add(enterClass);
+        if (activeClass && rect.bottom > 0) node.classList.add(activeClass);
+      }
+      observer?.observe(node);
+    };
+
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
     if (reducedMotion || typeof window.IntersectionObserver !== 'function') {
       nodes.forEach(node => {
         if (enterClass) node.classList.add(enterClass);
@@ -33,16 +46,6 @@ export function useViewportObserver(
       });
       return undefined;
     }
-
-    // Ensure elements already visible or scrolled past on initial mount enter immediately.
-    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-    nodes.forEach(node => {
-      const rect = node.getBoundingClientRect();
-      if (rect.top < viewportHeight * 0.98) {
-        if (enterClass) node.classList.add(enterClass);
-        if (activeClass && rect.bottom > 0) node.classList.add(activeClass);
-      }
-    });
 
     const observer = new IntersectionObserver(
       entries => {
@@ -59,7 +62,19 @@ export function useViewportObserver(
       { threshold, rootMargin }
     );
 
-    nodes.forEach(node => observer.observe(node));
-    return () => observer.disconnect();
+    nodes.forEach(node => revealOrObserve(node, observer));
+
+    let mutationObserver;
+    if (typeof window.MutationObserver === 'function') {
+      mutationObserver = new MutationObserver(() => {
+        container.querySelectorAll(selector).forEach(node => revealOrObserve(node, observer));
+      });
+      mutationObserver.observe(container, { childList: true, subtree: true });
+    }
+
+    return () => {
+      mutationObserver?.disconnect();
+      observer.disconnect();
+    };
   }, [containerRef, selector, enterClass, activeClass, threshold, rootMargin, once, reducedMotion]);
 }

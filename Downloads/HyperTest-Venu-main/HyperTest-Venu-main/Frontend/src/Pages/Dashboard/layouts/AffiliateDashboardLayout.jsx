@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import AffiliateHeader from '../navigation/AffiliateHeader';
 import AffiliateSidebar from '../navigation/AffiliateSidebar';
@@ -7,6 +7,13 @@ import { navigation } from '../routes/affiliateNavigation';
 import BrandLogo from '../DashboardCompat';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
+import useWelcomeController from '../onboarding/useWelcomeController';
+import {
+  getStoredNotifications,
+  saveStoredNotifications,
+  subscribeNotifications,
+  syncBackendNotifications,
+} from '../notifications/notificationStore';
 import '../styles/affiliate-dashboard.css';
 import '../styles/affiliate-dashboard-refinements.css';
 import { environment } from '../DashboardCompat';
@@ -39,9 +46,58 @@ export default function AffiliateDashboardLayout() {
       : { summary: getInitialEarningsSummary(), loading: false, refreshing: false, error: '', hasLoaded: false, lastUpdatedAt: null },
   );
   const [hasToken] = useState(() => Boolean(getAuthToken(sessionStorage)));
-  const [menu, setMenu] = useState(false); const [panel, setPanel] = useState(''); const [search, setSearch] = useState('');
-  const [notifications, setNotifications] = useState([]); const [toast, setToast] = useState('');
+  const routeKey = `${location.pathname}${location.search}`;
+  const [menuState, setMenuState] = useState({ open: false, routeKey: '' });
+  const [panelState, setPanelState] = useState({ name: '', routeKey: '' });
+  const [search, setSearch] = useState('');
+  const [notifications, setNotificationsState] = useState(() => getStoredNotifications());
+  const [toast, setToast] = useState('');
+
+  const setNotifications = useCallback((updater) => {
+    setNotificationsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveStoredNotifications(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeNotifications((next) => {
+      setNotificationsState(next);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!hasToken) return undefined;
+    const initialTimer = setTimeout(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncBackendNotifications();
+      }
+    }, 1500);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncBackendNotifications();
+      }
+    }, 30000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [hasToken]);
   const [onboard, setOnboard] = useState(null); const header = useRef(null); const sidebar = useRef(null); const main = useRef(null); const dashboardScroll = useRef(null); const panelButton = useRef(null);
+  const menu = menuState.open && menuState.routeKey === routeKey && onboard === null;
+  const panel = panelState.routeKey === routeKey ? panelState.name : '';
+  const setMenu = useCallback(updater => setMenuState(prev => {
+    const current = prev.open && prev.routeKey === routeKey;
+    const next = typeof updater === 'function' ? updater(current) : Boolean(updater);
+    return { open: next, routeKey: next ? routeKey : '' };
+  }), [routeKey]);
+  const setPanel = useCallback(updater => setPanelState(prev => {
+    const current = prev.routeKey === routeKey ? prev.name : '';
+    const next = typeof updater === 'function' ? updater(current) : (updater || '');
+    return { name: next, routeKey: next ? routeKey : '' };
+  }), [routeKey]);
   const scrollPositions = useRef(new Map());
   const previousRoute = useRef(null);
   const capturedRoute = useRef(null);
@@ -109,7 +165,7 @@ export default function AffiliateDashboardLayout() {
     const key = e => { if (e.key === 'Escape') { setPanel(''); panelButton.current?.focus(); } if (['ArrowDown','ArrowUp'].includes(e.key)) { const items = [...header.current.querySelectorAll('.af-popover a,.af-popover button')]; if (!items.length) return; e.preventDefault(); const next = items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1); items[(next+items.length)%items.length]?.focus(); } };
     document.addEventListener('pointerdown', outside); document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', key); };
-  }, [panel]);
+  }, [panel, setPanel]);
   const dismissIntro = () => setOnboard(null);
   const copyText = async text => { try { await navigator.clipboard.writeText(text); setToast('Copied to clipboard'); } catch {setToast('Copy unavailable. Select and copy the link from its preview.');} };
   const logout = () => {
@@ -142,9 +198,10 @@ export default function AffiliateDashboardLayout() {
       userId: auth?.email || '',
       isAuthenticated: Boolean(auth && getAuthToken(sessionStorage) && auth?.email?.trim()),
       authResolved: true,
-      demoMode: environment.mockCatalogEnabled,
+      demoMode: environment.demoAffiliateLinksEnabled,
     });
   }, [auth]);
+  const recordAutomaticIntroduction = useWelcomeController({ auth, onboard, setOnboard });
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
   const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};
   if (!auth) return <div className="af-gate"><BrandLogo/><h1>{error ? 'Dashboard unavailable' : 'Opening your affiliate space…'}</h1><p role="status">{error || 'Checking your sign-in…'}</p><Link to={ROUTES.login}>Back to login</Link></div>;
@@ -171,6 +228,9 @@ export default function AffiliateDashboardLayout() {
     copyText,
     notify: setToast,
     mockContentEnabled: environment.mockCatalogEnabled,
+    // Keep the affiliate provider mode in the same authenticated outlet
+    // context consumed by AffiliateDashboardPage and product cards.
+    demoMode: environment.demoAffiliateLinksEnabled,
     logout,
     modalBlocked: onboard !== null || menu || Boolean(panel),
     replayIntroduction: () => {
@@ -216,8 +276,12 @@ export default function AffiliateDashboardLayout() {
             {nav}
           </aside>
           {menu && (
-            <AffiliateDialog title="Explore ZayloPe" className="af-navigation-dialog" onClose={() => setMenu(false)}>
-              <div className="af-drawer"><AffiliateSidebar name={name} onNavigate={go} showBrand /></div>
+            <AffiliateDialog title="Explore ZayloPe" className="af-navigation-dialog" hideTitle onClose={() => setMenu(false)}>
+              {titleId => (
+                <div className="af-drawer">
+                  <AffiliateSidebar name={name} isActiveMember={membershipStatus === 'ACTIVE'} onNavigate={go} showBrand isDrawer titleId={titleId} />
+                </div>
+              )}
             </AffiliateDialog>
           )}
           <main id="affiliate-main" className="af-main" tabIndex={-1} ref={main}>
@@ -231,6 +295,7 @@ export default function AffiliateDashboardLayout() {
       <nav className="af-bottom" aria-label="Quick navigation">
         {['dashboard', 'store', 'converter', 'activity', 'account']
           .map(path => navigation.find(([route]) => route === path))
+          .filter(Boolean)
           .map(([path, label, Icon]) => (
             <NavLink
               end
@@ -250,7 +315,7 @@ export default function AffiliateDashboardLayout() {
           ))}
       </nav>
       {toast && <div role="status" className="af-toast">{toast}</div>}
-      {onboard !== null && <WelcomeModal onClose={dismissIntro} />}
+      {onboard !== null && <WelcomeModal onClose={dismissIntro} onOpened={recordAutomaticIntroduction} campaign={onboard?.kind === 'campaign' ? onboard.campaign : null} />}
     </div>
   );
 }

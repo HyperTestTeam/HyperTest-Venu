@@ -1,3 +1,4 @@
+import { products as searchFixture } from '../src/Pages/Dashboard/mocks/productCatalogMockData.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -21,27 +22,27 @@ function createMemoryStorage() {
 }
 
 test('search prioritizes exact matches, supports category/keyword search, limits to 6, and excludes external stores', () => {
-  const exact = searchCatalogProducts('Studio wireless headphones');
+  const exact = searchCatalogProducts('Studio wireless headphones', searchFixture);
   assert.ok(exact.items.length >= 2);
   assert.equal(exact.items[0].name, 'Studio wireless headphones');
   assert.ok(exact.items[0].priceText.includes('₹'));
   assert.ok(exact.items[0].earningsText.startsWith('Earn ₹'));
 
-  const bySubcategory = searchCatalogProducts('audio');
+  const bySubcategory = searchCatalogProducts('audio', searchFixture);
   assert.equal(bySubcategory.items.length, 1);
   assert.equal(bySubcategory.items[0].name, 'Pocket portable speaker');
 
-  const broad = searchCatalogProducts('zyl');
+  const broad = searchCatalogProducts('zyl', searchFixture);
   assert.ok(broad.totalMatches >= 8);
   assert.equal(broad.items.length, DEFAULT_SEARCH_LIMIT);
 
-  const external = searchCatalogProducts('Amazon');
+  const external = searchCatalogProducts('Amazon', searchFixture);
   assert.equal(external.totalMatches, 0);
   assert.equal(external.items.length, 0);
 });
 
 test('empty search suggestions return Trending Zaylo Products and Popular Categories without external stores', () => {
-  const { trending, categories } = getEmptySearchSuggestions();
+  const { trending, categories } = getEmptySearchSuggestions(searchFixture.map(p => ({ ...p, isTrending: true })));
   assert.equal(trending.length, 4);
   assert.ok(categories.some(c => c.name === 'Lifestyle' && c.count > 0));
   assert.ok(categories.some(c => c.name === 'Electronics' && c.count > 0));

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { revalidateAffiliateProduct } from '../services/productCatalogService.js';
 import { affiliateLinkService } from '../services/affiliateLinkService';
 import { isProductEligible, productSharingRestriction } from '../services/demoAffiliateLinkProvider';
 
-const recoverable = result => result?.canRetry ? { ...result, status: 'idle' } : result;
+const recoverable = result =>
+  result?.canRetry && result?.errorCode !== 'affiliate_request_failed'
+    ? { ...result, status: 'idle' }
+    : result;
 
 const INITIAL_STATE = {
   status: 'idle',
@@ -57,13 +61,13 @@ export function useAffiliateLink({
     if (cached) return cached;
     return {
       ...INITIAL_STATE,
-      status: 'preparing',
-      stage: 'membership',
+      status: autoPrepare ? 'preparing' : 'idle',
+      ...(autoPrepare ? { stage: 'membership' } : {}),
       mode: demoMode ? 'demo' : 'production',
       productId: productId || null,
       isDemo: Boolean(demoMode),
     };
-  }, [authResolved, isAuthenticated, normalizedUser, eligible, product, productId, demoMode]);
+  }, [authResolved, isAuthenticated, normalizedUser, eligible, product, productId, demoMode, autoPrepare]);
 
   const [asyncResult, setAsyncResult] = useState({ key: identityKey, state: null });
   const [requestingKey, setRequestingKey] = useState('');
@@ -87,7 +91,7 @@ export function useAffiliateLink({
     ? syncState
     : asyncResult.key === identityKey && asyncResult.state ? asyncResult.state : syncState;
 
-  const linkState = requestingKey === identityKey && baseState.status === 'idle'
+  const linkState = requestingKey === identityKey && baseState.status !== 'ready'
     ? { ...baseState, status: 'preparing' }
     : baseState;
 
@@ -102,14 +106,14 @@ export function useAffiliateLink({
     }
 
     setRequestingKey(startKey);
-    const task = affiliateLinkService
+    const task = revalidateAffiliateProduct(product).then(latest => affiliateLinkService
       .getOrCreateLink(productId, {
-        product,
+        product: latest,
         userId: normalizedUser,
         isAuthenticated,
         authResolved,
         demoMode,
-      })
+      }))
       .then(result => {
         if (mountedRef.current && identityKeyRef.current === startKey && !result?.stale) {
           setAsyncResult({ key: startKey, state: recoverable(result) });
@@ -180,13 +184,14 @@ export function useAffiliateLink({
       })
       .then(existing => {
         if (cancelled || !mountedRef.current || identityKeyRef.current !== identityKey) return;
-        if (existing) {
+        if (existing && (!autoPrepare || existing.status !== 'idle')) {
           setAsyncResult({ key: identityKey, state: recoverable(existing) });
           return;
         }
-        setAsyncResult({ key: identityKey, state: { ...INITIAL_STATE, productId, isDemo: Boolean(demoMode), mode: demoMode ? 'demo' : 'production' } });
         if (autoPrepare) {
           ensurePrepared();
+        } else {
+          setAsyncResult({ key: identityKey, state: { ...INITIAL_STATE, productId, isDemo: Boolean(demoMode), mode: demoMode ? 'demo' : 'production' } });
         }
       })
       .catch(() => {

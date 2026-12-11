@@ -5,7 +5,7 @@ import logoOnDark from '../../assets/brand/zaylope-logo-on-dark.svg';
 import './BrandLogo.css';
 
 /** Use linked={false} inside existing links or decorative illustrations. */
-export default function BrandLogo({ variant = 'full', tone = 'default', className = '', alt = 'ZayloPe', linked = true, width, onClick, ...props }) {
+export default function BrandLogo({ variant = 'full', tone = 'default', className = '', alt = 'ZayloPe', linked = true, width, to = '/', onClick, ...props }) {
   const iconOnly = variant === 'icon';
   const image = <img src={iconOnly ? icon : tone === 'on-dark' ? logoOnDark : logo} alt={alt} width={iconOnly ? 376 : 1412} height="374" decoding="async" draggable="false" />;
   const shared = {
@@ -14,6 +14,6 @@ export default function BrandLogo({ variant = 'full', tone = 'default', classNam
     style: { ...props.style, ...(width ? { '--brand-width': typeof width === 'number' ? `${width}px` : width } : {}) },
   };
   return linked
-    ? <Link {...shared} to="/" aria-label={alt ? `${alt} home` : 'ZayloPe home'} onClick={onClick}>{image}</Link>
+    ? <Link {...shared} to={to} aria-label={alt ? `${alt} home` : 'ZayloPe home'} onClick={onClick}>{image}</Link>
     : <span {...shared}>{image}</span>;
 }

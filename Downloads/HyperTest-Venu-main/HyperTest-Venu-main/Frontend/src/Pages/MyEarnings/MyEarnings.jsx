@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import API from "../../Services/api";
 import { earningsSessionStore } from "../Dashboard/services/earningsSessionStore";
+import { getCouponCoins, getWithdrawals } from "../Dashboard/services/earningsService";
+import { pushNotification } from "../Dashboard/notifications/notificationStore";
 import "./MyEarnings.css";
 
 const EMPTY_EARNINGS = {
@@ -11,36 +13,342 @@ const EMPTY_EARNINGS = {
     withdrawn_balance: 0,
 };
 
-function MyEarnings({ demoMode = false }) {
-    const token = sessionStorage.getItem("zaylopeToken") || "";
-    const email = sessionStorage.getItem("zaylopeEmail") || "";
+const WALLET_CACHE_KEY = "zaylopeEarningsCache";
 
-    const [wallet, setWallet] = useState({
+function readWalletCache(email) {
+    try {
+        const raw = sessionStorage.getItem(WALLET_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return !email || parsed.email === email ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeWalletCache(email, patch) {
+    try {
+        const prev = readWalletCache(email) || {};
+        sessionStorage.setItem(
+            WALLET_CACHE_KEY,
+            JSON.stringify({ ...prev, ...patch, email: email || "" })
+        );
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+const PAGE_SIZE_OPTIONS = [5, 10, 20];
+const DATE_PRESETS = [
+    { value: "all", label: "All" },
+    { value: "today", label: "Today" },
+    { value: "yesterday", label: "Yesterday" },
+    { value: "7d", label: "Last 7 days" },
+    { value: "30d", label: "Last 30 days" },
+];
+const SORT_OPTIONS = [
+    { value: "newest", label: "Newest first" },
+    { value: "oldest", label: "Oldest first" },
+    { value: "amount_desc", label: "Amount: High to Low" },
+    { value: "amount_asc", label: "Amount: Low to High" },
+];
+
+const INITIAL_HISTORY_FILTERS = {
+    preset: "all",
+    fromDate: "",
+    toDate: "",
+    sortOrder: "newest",
+};
+
+function parseLocalDateBound(dateStr, endOfDay = false) {
+    if (!dateStr) return null;
+    const [y, m, d] = dateStr.split("-").map(Number);
+    if (!y || !m || !d) return null;
+    return endOfDay
+        ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime()
+        : new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+}
+
+function getPresetBounds(preset, fromDate, toDate) {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    if (preset === "today") {
+        return { startMs: startOfToday.getTime(), endMs: endOfToday.getTime() };
+    }
+    if (preset === "yesterday") {
+        const start = new Date(startOfToday);
+        start.setDate(start.getDate() - 1);
+        const end = new Date(endOfToday);
+        end.setDate(end.getDate() - 1);
+        return { startMs: start.getTime(), endMs: end.getTime() };
+    }
+    if (preset === "7d") {
+        const start = new Date(startOfToday);
+        start.setDate(start.getDate() - 6);
+        return { startMs: start.getTime(), endMs: endOfToday.getTime() };
+    }
+    if (preset === "30d") {
+        const start = new Date(startOfToday);
+        start.setDate(start.getDate() - 29);
+        return { startMs: start.getTime(), endMs: endOfToday.getTime() };
+    }
+    if (preset === "custom" || fromDate || toDate) {
+        return {
+            startMs: parseLocalDateBound(fromDate, false),
+            endMs: parseLocalDateBound(toDate, true),
+        };
+    }
+    return { startMs: null, endMs: null };
+}
+
+function filterAndSortRecords(items, filters) {
+    const { preset, fromDate, toDate, sortOrder } = filters;
+    const { startMs, endMs } = getPresetBounds(preset, fromDate, toDate);
+
+    const filtered = items.filter((item) => {
+        if (startMs === null && endMs === null) return true;
+        const ts = new Date(item.created_at).getTime();
+        if (!Number.isFinite(ts)) return false;
+        if (startMs !== null && ts < startMs) return false;
+        if (endMs !== null && ts > endMs) return false;
+        return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+        if (sortOrder === "oldest") {
+            return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        }
+        if (sortOrder === "amount_desc") {
+            return Number(b.amount || 0) - Number(a.amount || 0);
+        }
+        if (sortOrder === "amount_asc") {
+            return Number(a.amount || 0) - Number(b.amount || 0);
+        }
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+}
+
+function HistoryFilterBar({ filters, onChange, onReset, label }) {
+    const hasActive =
+        filters.preset !== "all" ||
+        Boolean(filters.fromDate) ||
+        Boolean(filters.toDate) ||
+        filters.sortOrder !== "newest";
+
+    return (
+        <div className="z-history-filters" role="region" aria-label={label}>
+            <div className="z-preset-pills" role="group" aria-label={`${label} quick date presets`}>
+                {DATE_PRESETS.map((p) => (
+                    <button
+                        key={p.value}
+                        type="button"
+                        className={`z-preset-pill${filters.preset === p.value ? " active" : ""}`}
+                        onClick={() =>
+                            onChange({
+                                ...filters,
+                                preset: p.value,
+                                fromDate: "",
+                                toDate: "",
+                            })
+                        }
+                    >
+                        {p.label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="z-date-sort-controls">
+                <label className="z-date-field">
+                    <span>From</span>
+                    <input
+                        type="date"
+                        value={filters.fromDate}
+                        max={filters.toDate || undefined}
+                        onChange={(e) =>
+                            onChange({
+                                ...filters,
+                                preset: e.target.value || filters.toDate ? "custom" : "all",
+                                fromDate: e.target.value,
+                            })
+                        }
+                        aria-label={`${label} from date`}
+                    />
+                </label>
+
+                <label className="z-date-field">
+                    <span>To</span>
+                    <input
+                        type="date"
+                        value={filters.toDate}
+                        min={filters.fromDate || undefined}
+                        onChange={(e) =>
+                            onChange({
+                                ...filters,
+                                preset: filters.fromDate || e.target.value ? "custom" : "all",
+                                toDate: e.target.value,
+                            })
+                        }
+                        aria-label={`${label} to date`}
+                    />
+                </label>
+
+                <label className="z-sort-field">
+                    <span>Sort</span>
+                    <select
+                        value={filters.sortOrder}
+                        onChange={(e) =>
+                            onChange({ ...filters, sortOrder: e.target.value })
+                        }
+                        aria-label={`${label} sort order`}
+                    >
+                        {SORT_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+
+                {hasActive && (
+                    <button
+                        type="button"
+                        className="z-filter-reset-btn"
+                        onClick={onReset}
+                    >
+                        Reset
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function TablePagination({
+    totalItems,
+    page,
+    pageSize,
+    onPageChange,
+    onPageSizeChange,
+    label,
+}) {
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const startItem = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
+    const endItem = Math.min(totalItems, safePage * pageSize);
+
+    return (
+        <div className="z-table-pagination" role="navigation" aria-label={label}>
+            <div className="z-pagination-info">
+                <span>
+                    Showing <strong>{startItem}–{endItem}</strong> of <strong>{totalItems}</strong>
+                </span>
+                <label className="z-page-size-label">
+                    <span>Rows:</span>
+                    <select
+                        value={pageSize}
+                        onChange={(e) => {
+                            onPageSizeChange(Number(e.target.value));
+                            onPageChange(1);
+                        }}
+                        aria-label={`${label} rows per page`}
+                    >
+                        {PAGE_SIZE_OPTIONS.map((size) => (
+                            <option key={size} value={size}>
+                                {size}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            </div>
+
+            <div className="z-pagination-controls">
+                <button
+                    type="button"
+                    className="z-page-btn"
+                    onClick={() => onPageChange(safePage - 1)}
+                    disabled={safePage <= 1}
+                >
+                    Prev
+                </button>
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((num) => (
+                    <button
+                        key={num}
+                        type="button"
+                        className={`z-page-btn${num === safePage ? " active" : ""}`}
+                        onClick={() => onPageChange(num)}
+                        aria-current={num === safePage ? "page" : undefined}
+                    >
+                        {num}
+                    </button>
+                ))}
+                <button
+                    type="button"
+                    className="z-page-btn"
+                    onClick={() => onPageChange(safePage + 1)}
+                    disabled={safePage >= totalPages}
+                >
+                    Next
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function MyEarnings({ demoMode = false }) {
+    const storage = typeof sessionStorage !== "undefined" ? sessionStorage : null;
+    const token = storage?.getItem("zaylopeToken") || "";
+    const email = storage?.getItem("zaylopeEmail") || "";
+    const cachedWallet = readWalletCache(email);
+
+    const [wallet, setWallet] = useState(() => cachedWallet?.wallet || {
         balance: 0,
         transactions: [],
     });
 
     const [earnings, setEarnings] = useState(() => {
         const state = token && email ? earningsSessionStore.getEarningsState({ token, email }) : null;
-        return state?.summary?.raw || EMPTY_EARNINGS;
+        return state?.summary?.raw || cachedWallet?.earnings || EMPTY_EARNINGS;
     });
 
-    const [withdrawals, setWithdrawals] = useState([]);
+    const [withdrawals, setWithdrawals] = useState(() => cachedWallet?.withdrawals || []);
+
+    // Coupon states
+    const [coupons, setCoupons] = useState([]);
+    const [couponGenerating, setCouponGenerating] = useState(false);
+    const [couponError, setCouponError] = useState("");
+    const [couponMessage, setCouponMessage] = useState("");
+    const [copiedCoupon, setCopiedCoupon] = useState("");
 
     const [amount, setAmount] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("BANK");
     const [upiId, setUpiId] = useState("");
 
-    const [loading, setLoading] = useState(() => {
+    const [earningsLoading, setEarningsLoading] = useState(() => {
         if (demoMode || !token) return false;
-        const state = earningsSessionStore.getEarningsState({ token, email });
-        return !state.hasLoaded;
+        if (cachedWallet?.earnings) return false;
+        return !earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
+    });
+    const [walletLoading, setWalletLoading] = useState(() => {
+        if (demoMode || !token) return false;
+        return !cachedWallet?.wallet;
+    });
+    const [withdrawalsLoading, setWithdrawalsLoading] = useState(() => {
+        if (demoMode || !token) return false;
+        return !cachedWallet?.withdrawals;
     });
     const [refreshing, setRefreshing] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
     const [withdrawalMessage, setWithdrawalMessage] = useState("");
     const [withdrawalError, setWithdrawalError] = useState("");
+    const [coinPage, setCoinPage] = useState(1);
+    const [coinPageSize, setCoinPageSize] = useState(5);
+    const [coinFilters, setCoinFilters] = useState(INITIAL_HISTORY_FILTERS);
+    const [withdrawalPage, setWithdrawalPage] = useState(1);
+    const [withdrawalPageSize, setWithdrawalPageSize] = useState(5);
+    const [withdrawalFilters, setWithdrawalFilters] = useState(INITIAL_HISTORY_FILTERS);
 
     useEffect(() => {
         if (demoMode || !token) return undefined;
@@ -52,64 +360,190 @@ function MyEarnings({ demoMode = false }) {
         });
     }, [demoMode, token, email]);
 
-    // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals
-    const fetchAllData = useCallback(async (attempt = 0, { force = false } = {}) => {
-        if (!earningsSessionStore.getEarningsState({ token, email }).hasLoaded) {
-            setLoading(true);
+    // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals independently
+    
+const fetchAllData = useCallback(async (_attempt = 0, { force = false } = {}) => {
+    const currentCache = readWalletCache(email);
+
+    const hasWalletCache = Boolean(currentCache?.wallet);
+    const hasWithdrawalsCache = Boolean(currentCache?.withdrawals);
+    const hasEarningsCache =
+        Boolean(currentCache?.earnings) ||
+        earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
+
+    if (!hasWalletCache) setWalletLoading(true);
+    if (!hasWithdrawalsCache) setWithdrawalsLoading(true);
+    if (!hasEarningsCache) setEarningsLoading(true);
+
+    setRefreshing(true);
+    setError("");
+
+    try {
+        const results = await Promise.allSettled([
+            API.get("registrations/coupon-coins/"),
+            API.get("registrations/earnings/"),
+            API.get("registrations/withdrawals/"),
+            API.get("registrations/coupons/"),
+        ]);
+
+        // Coupon Coin Wallet
+        if (results[0].status === "fulfilled") {
+            const data = results[0].value.data;
+
+            const updatedWallet = {
+                balance: data.balance ?? 0,
+                transactions: data.transactions ?? [],
+            };
+
+            setWallet(updatedWallet);
+            writeWalletCache(email, { wallet: updatedWallet });
+        } else {
+            console.error("Coupon Coins API error:", results[0].reason);
+
+            setError(
+                results[0].reason?.response?.data?.message ||
+                "Unable to load Coupon Coin details."
+            );
         }
-        setRefreshing(true);
-        setError("");
 
-        try {
-            const results = await Promise.allSettled([
-                API.get("registrations/coupon-coins/"),
-                earningsSessionStore.loadEarnings({ token, email, force }),
-                API.get("registrations/withdrawals/"),
-            ]);
+        // Affiliate Earnings
+        if (results[1].status === "fulfilled") {
+            const data = results[1].value.data;
 
-            if (
-                results.every((r) => r.status === "rejected" && r.reason?.code === "ECONNABORTED") &&
-                attempt < 1
-            ) {
-                return fetchAllData(attempt + 1, { force });
-            }
+            const updatedEarnings = {
+                total_earnings: data.total_earnings ?? 0,
+                available_balance: data.available_balance ?? 0,
+                pending_withdrawal: data.pending_withdrawal ?? 0,
+                withdrawn_balance: data.withdrawn_balance ?? 0,
+            };
 
-            // Coupon Coin Wallet
-            if (results[0].status === "fulfilled") {
-                const data = results[0].value.data;
-                setWallet({
-                    balance: data.balance ?? 0,
-                    transactions: data.transactions ?? [],
-                });
-            } else {
-                setError(
-                    results[0].reason?.response?.data?.message ||
-                    "Unable to load Coupon Coin details."
-                );
-            }
-
-            // Affiliate Earnings Wallet (shared session store)
-            if (results[1].status === "fulfilled" && results[1].value?.raw) {
-                setEarnings(results[1].value.raw);
-            }
-
-            // Withdrawal History
-            if (results[2].status === "fulfilled") {
-                const data = results[2].value.data;
-                setWithdrawals(data.withdrawals ?? []);
-            }
-        } catch {
-            setError("Unable to load account details. Please try again.");
-        } finally {
-            setLoading(false);
+            setEarnings(updatedEarnings);
+            writeWalletCache(email, { earnings: updatedEarnings });
+        } else {
+            console.error("Affiliate Earnings API error:", results[1].reason);
         }
-    }, [token, email]);
+
+        // Withdrawal History
+        if (results[2].status === "fulfilled") {
+            const data = results[2].value.data;
+            const updatedWithdrawals = data.withdrawals ?? [];
+
+            setWithdrawals(updatedWithdrawals);
+            writeWalletCache(email, { withdrawals: updatedWithdrawals });
+        } else {
+            console.error("Withdrawal API error:", results[2].reason);
+        }
+
+        // Generated Coupon History
+        if (results[3].status === "fulfilled") {
+            const data = results[3].value.data;
+            setCoupons(data.coupons ?? []);
+        } else {
+            console.error("Generated Coupons API error:", results[3].reason);
+        }
+
+    } catch (err) {
+        console.error("My Earnings API error:", err);
+
+        setError(
+            err.response?.data?.message ||
+            "Unable to load earnings details."
+        );
+
+    } finally {
+        setWalletLoading(false);
+        setEarningsLoading(false);
+        setWithdrawalsLoading(false);
+        setRefreshing(false);
+    }
+}, [token, email]);
+
 
     useEffect(() => {
         if (demoMode || !token) return undefined;
         const timer = Promise.resolve().then(() => fetchAllData(0));
         return () => void timer;
     }, [demoMode, token, fetchAllData]);
+
+    // ==========================================
+    // GENERATE COUPON
+    // ==========================================
+
+    const handleGenerateCoupon = async () => {
+        setCouponError("");
+        setCouponMessage("");
+        setCopiedCoupon("");
+
+        try {
+            setCouponGenerating(true);
+
+            const response = await API.post(
+                "registrations/coupons/generate/",
+                {}
+            );
+
+            const data = response.data;
+
+            if (!data.success || !data.coupon?.coupon_code) {
+                throw new Error(
+                    data.message || "Unable to generate coupon."
+                );
+            }
+
+            const newCoupon = data.coupon;
+
+            // Display the newly generated coupon immediately.
+            // The backend permanently stores every generated coupon.
+            setCoupons((previousCoupons) => [
+                newCoupon,
+                ...previousCoupons.filter(
+                    (coupon) => coupon.id !== newCoupon.id
+                ),
+            ]);
+
+            setCouponMessage(
+                data.message || "Coupon generated successfully."
+            );
+
+        } catch (err) {
+            console.error(
+                "Coupon generation error:",
+                err.response?.data || err
+            );
+
+            setCouponError(
+                err.response?.data?.message ||
+                err.message ||
+                "Unable to generate coupon. Please try again."
+            );
+
+        } finally {
+            setCouponGenerating(false);
+        }
+    };
+
+    // ==========================================
+    // COPY COUPON CODE
+    // ==========================================
+
+    const handleCopyCoupon = async (couponCode) => {
+        try {
+            await navigator.clipboard.writeText(couponCode);
+
+            setCopiedCoupon(couponCode);
+
+            setTimeout(() => {
+                setCopiedCoupon("");
+            }, 2000);
+
+        } catch (err) {
+            console.error("Copy coupon error:", err);
+
+            setCouponError(
+                "Unable to copy automatically. Please select and copy the code."
+            );
+        }
+    };
 
     // ==========================================
     // FORMAT DATE
@@ -135,6 +569,16 @@ function MyEarnings({ demoMode = false }) {
         return Number(value || 0).toLocaleString("en-IN", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
+        });
+    };
+
+    // ==========================================
+    // FORMAT COUPON COINS
+    // ==========================================
+
+    const formatCoins = (value) => {
+        return Number(value || 0).toLocaleString("en-IN", {
+            maximumFractionDigits: 0,
         });
     };
 
@@ -219,6 +663,8 @@ function MyEarnings({ demoMode = false }) {
             setAmount("");
             setUpiId("");
 
+            await fetchAllData();
+
             await fetchAllData(0, { force: true });
         } catch (err) {
             console.error(
@@ -287,16 +733,17 @@ function MyEarnings({ demoMode = false }) {
 
                 <button
                     className="z-earnings-refresh"
-                    onClick={() => fetchAllData(0, { force: true })}
-                    disabled={refreshing}
+                    onClick={fetchAllData}
+                    disabled={loading || submitting || couponGenerating}
                 >
-                    {loading ? "Refreshing..." : "Refresh"}
+                    {refreshing ? "Refreshing..." : "Refresh"}
                 </button>
             </div>
 
             {/* Earnings Cards */}
             <div className="z-earnings-cards">
 
+                {/* Affiliate Earnings */}
                 <div className="z-earnings-card">
                     <div className="z-earnings-card-icon">
                         ₹
@@ -306,7 +753,7 @@ function MyEarnings({ demoMode = false }) {
                         <p>Affiliate Earnings</p>
 
                         <h3>
-                            {loading
+                            {earningsLoading
                                 ? "Loading..."
                                 : `₹${formatAmount(
                                     earnings.total_earnings
@@ -317,23 +764,69 @@ function MyEarnings({ demoMode = false }) {
                     </div>
                 </div>
 
+                {/* Coupon Coin Balance */}
                 <div className="z-earnings-card z-coupon-card">
                     <div className="z-earnings-card-icon">
                         🪙
                     </div>
 
-                    <div>
+                    <div className="z-coupon-card-content">
                         <p>Coupon Coin Balance</p>
 
                         <h3>
-                            {loading
+                            {walletLoading
                                 ? "Loading..."
-                                : formatAmount(wallet.balance)}
+                                : formatCoins(wallet.balance)}
                         </h3>
 
-                        <span>
-                            Available for shopping in ZayloPe Store
-                        </span>
+                        <button
+                            type="button"
+                            className="z-generate-coupon-btn"
+                            onClick={handleGenerateCoupon}
+                            disabled={couponGenerating || loading}
+                        >
+                            {couponGenerating
+                                ? "Generating..."
+                                : "Generate Coupon"}
+                        </button>
+
+                        {couponMessage && (
+                            <p className="z-coupon-success">
+                                {couponMessage}
+                            </p>
+                        )}
+
+                        {couponError && (
+                            <p className="z-coupon-error">
+                                {couponError}
+                            </p>
+                        )}
+
+                        {coupons.length > 0 && (
+                            <div className="z-generated-coupon">
+                                <p>Your Generated Coupon</p>
+
+                                <div className="z-generated-coupon-code">
+                                    <strong>
+                                        {coupons[0].coupon_code}
+                                    </strong>
+
+                                    <button
+                                        type="button"
+                                        className="z-copy-coupon-btn"
+                                        onClick={() =>
+                                            handleCopyCoupon(
+                                                coupons[0].coupon_code
+                                            )
+                                        }
+                                    >
+                                        {copiedCoupon === coupons[0].coupon_code
+                                            ? "Copied!"
+                                            : "Copy"}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -389,20 +882,39 @@ function MyEarnings({ demoMode = false }) {
             </section>
 
             {/* Withdrawal Form */}
-            <section className="z-earnings-section">
-                <h3>Withdraw Earnings</h3>
-
-                <p>
-                    Available balance:{" "}
-                    <strong>
-                        ₹{formatAmount(
-                            earnings.available_balance
-                        )}
-                    </strong>
-                </p>
+            <section className="z-earnings-section z-withdraw-section">
+                <div className="z-withdraw-header">
+                    <div>
+                        <h3>Withdraw Earnings</h3>
+                        <p className="z-withdraw-sub">
+                            Available balance:{" "}
+                            <strong>
+                                ₹{formatAmount(earnings.available_balance)}
+                            </strong>
+                        </p>
+                    </div>
+                    {Number(earnings.available_balance) > 0 && (
+                        <div className="z-quick-amounts" role="group" aria-label="Quick withdrawal amounts">
+                            {[0.25, 0.5, 1].map((ratio) => {
+                                const val = (Number(earnings.available_balance) * ratio).toFixed(2);
+                                return (
+                                    <button
+                                        key={ratio}
+                                        type="button"
+                                        className="z-quick-chip"
+                                        onClick={() => setAmount(val)}
+                                        disabled={submitting}
+                                    >
+                                        {ratio === 1 ? "Max" : `${ratio * 100}%`}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
 
                 <form
-                    className="z-withdrawal-form"
+                    className={`z-withdrawal-form${paymentMethod === "UPI" ? " z-has-upi" : ""}`}
                     onSubmit={handleWithdrawal}
                 >
 
@@ -484,10 +996,10 @@ function MyEarnings({ demoMode = false }) {
 
                     <button
                         type="submit"
-                        className="z-earnings-refresh"
+                        className="z-withdraw-submit"
                         disabled={
                             submitting ||
-                            loading ||
+                            earningsLoading ||
                             Number(earnings.available_balance) <= 0
                         }
                     >
@@ -513,9 +1025,12 @@ function MyEarnings({ demoMode = false }) {
                             View your Coupon Coin credits and deductions.
                         </p>
                     </div>
+                    <span className="z-table-count-pill">
+                        {wallet.transactions.length} {wallet.transactions.length === 1 ? "record" : "records"}
+                    </span>
                 </div>
 
-                {loading ? (
+                {walletLoading ? (
                     <div className="z-earnings-message">
                         Loading transaction history...
                     </div>
@@ -527,72 +1042,113 @@ function MyEarnings({ demoMode = false }) {
                     <div className="z-earnings-message">
                         No Coupon Coin transactions found.
                     </div>
-                ) : (
-                    <div className="z-coin-table-wrapper">
-                        <table className="z-coin-table">
-                            <thead>
-                                <tr>
-                                    <th>Transaction</th>
-                                    <th>Date</th>
-                                    <th>Coins</th>
-                                    <th>Balance After</th>
-                                </tr>
-                            </thead>
+                ) : (() => {
+                    const filteredCoins = filterAndSortRecords(wallet.transactions, coinFilters);
+                    const totalCoins = filteredCoins.length;
+                    const safeCoinPage = Math.min(coinPage, Math.max(1, Math.ceil(totalCoins / coinPageSize)));
+                    const coinSlice = filteredCoins.slice(
+                        (safeCoinPage - 1) * coinPageSize,
+                        safeCoinPage * coinPageSize
+                    );
+                    return (
+                        <>
+                            <HistoryFilterBar
+                                filters={coinFilters}
+                                onChange={(next) => {
+                                    setCoinFilters(next);
+                                    setCoinPage(1);
+                                }}
+                                onReset={() => {
+                                    setCoinFilters(INITIAL_HISTORY_FILTERS);
+                                    setCoinPage(1);
+                                }}
+                                label="Coupon Coin History filters"
+                            />
+                            {totalCoins === 0 ? (
+                                <div className="z-earnings-message z-filter-empty">
+                                    <span>No Coupon Coin transactions match the selected date range.</span>
+                                    <button
+                                        type="button"
+                                        className="z-filter-reset-btn"
+                                        onClick={() => {
+                                            setCoinFilters(INITIAL_HISTORY_FILTERS);
+                                            setCoinPage(1);
+                                        }}
+                                    >
+                                        Reset filters
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="z-coin-table-wrapper">
+                                        <table className="z-coin-table z-structured-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Transaction</th>
+                                                    <th>Date</th>
+                                                    <th>Coins</th>
+                                                    <th>Balance After</th>
+                                                </tr>
+                                            </thead>
 
-                            <tbody>
-                                {wallet.transactions.map((item) => {
-                                    const isCredit =
-                                        item.type === "CREDIT";
+                                            <tbody>
+                                                {coinSlice.map((item) => {
+                                                    const isCredit = item.type === "CREDIT";
+                                                    return (
+                                                        <tr key={item.id}>
+                                                            <td>
+                                                                <div className="z-coin-transaction">
+                                                                    <strong>
+                                                                        {isCredit
+                                                                            ? "Coin Credit"
+                                                                            : "Coin Deduction"}
+                                                                    </strong>
 
-                                    return (
-                                        <tr key={item.id}>
-                                            <td>
-                                                <div className="z-coin-transaction">
-                                                    <strong>
-                                                        {isCredit
-                                                            ? "Coin Credit"
-                                                            : "Coin Deduction"}
-                                                    </strong>
+                                                                    <span>
+                                                                        {item.description}
+                                                                    </span>
+                                                                </div>
+                                                            </td>
 
-                                                    <span>
-                                                        {item.description}
-                                                    </span>
-                                                </div>
-                                            </td>
+                                                            <td>
+                                                                {formatDate(item.created_at)}
+                                                            </td>
 
-                                            <td>
-                                                {formatDate(
-                                                    item.created_at
-                                                )}
-                                            </td>
+                                                            <td>
+                                                                <span
+                                                                    className={
+                                                                        isCredit
+                                                                            ? "z-coin-credit"
+                                                                            : "z-coin-debit"
+                                                                    }
+                                                                >
+                                                                    {isCredit ? "+" : "-"}
+                                                                    {formatAmount(item.amount)}
+                                                                </span>
+                                                            </td>
 
-                                            <td>
-                                                <span
-                                                    className={
-                                                        isCredit
-                                                            ? "z-coin-credit"
-                                                            : "z-coin-debit"
-                                                    }
-                                                >
-                                                    {isCredit ? "+" : "-"}
-                                                    {formatAmount(
-                                                        item.amount
-                                                    )}
-                                                </span>
-                                            </td>
-
-                                            <td>
-                                                {formatAmount(
-                                                    item.balance_after
-                                                )}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                                                            <td>
+                                                                <strong>{formatAmount(item.balance_after)}</strong>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <TablePagination
+                                        totalItems={totalCoins}
+                                        page={safeCoinPage}
+                                        pageSize={coinPageSize}
+                                        onPageChange={setCoinPage}
+                                        onPageSizeChange={setCoinPageSize}
+                                        label="Coupon Coin History pagination"
+                                    />
+                                </>
+                            )}
+                        </>
+                    );
+                })()}
             </section>
 
             {/* Withdrawal History */}
@@ -604,9 +1160,12 @@ function MyEarnings({ demoMode = false }) {
                             Track your withdrawals and their status.
                         </p>
                     </div>
+                    <span className="z-table-count-pill">
+                        {withdrawals.length} {withdrawals.length === 1 ? "request" : "requests"}
+                    </span>
                 </div>
 
-                {loading ? (
+                {withdrawalsLoading ? (
                     <div className="z-earnings-message">
                         Loading withdrawal history...
                     </div>
@@ -614,55 +1173,107 @@ function MyEarnings({ demoMode = false }) {
                     <div className="z-earnings-message">
                         No withdrawal requests found.
                     </div>
-                ) : (
-                    <div className="z-coin-table-wrapper">
-                        <table className="z-coin-table">
-                            <thead>
-                                <tr>
-                                    <th>Request ID</th>
-                                    <th>Date</th>
-                                    <th>Method</th>
-                                    <th>Amount</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
+                ) : (() => {
+                    const filteredWithdrawals = filterAndSortRecords(withdrawals, withdrawalFilters);
+                    const totalWithdrawals = filteredWithdrawals.length;
+                    const safeWithdrawalPage = Math.min(
+                        withdrawalPage,
+                        Math.max(1, Math.ceil(totalWithdrawals / withdrawalPageSize))
+                    );
+                    const withdrawalSlice = filteredWithdrawals.slice(
+                        (safeWithdrawalPage - 1) * withdrawalPageSize,
+                        safeWithdrawalPage * withdrawalPageSize
+                    );
+                    return (
+                        <>
+                            <HistoryFilterBar
+                                filters={withdrawalFilters}
+                                onChange={(next) => {
+                                    setWithdrawalFilters(next);
+                                    setWithdrawalPage(1);
+                                }}
+                                onReset={() => {
+                                    setWithdrawalFilters(INITIAL_HISTORY_FILTERS);
+                                    setWithdrawalPage(1);
+                                }}
+                                label="Withdrawal History filters"
+                            />
+                            {totalWithdrawals === 0 ? (
+                                <div className="z-earnings-message z-filter-empty">
+                                    <span>No withdrawal requests match the selected date range.</span>
+                                    <button
+                                        type="button"
+                                        className="z-filter-reset-btn"
+                                        onClick={() => {
+                                            setWithdrawalFilters(INITIAL_HISTORY_FILTERS);
+                                            setWithdrawalPage(1);
+                                        }}
+                                    >
+                                        Reset filters
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="z-coin-table-wrapper">
+                                        <table className="z-coin-table z-structured-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Request ID</th>
+                                                    <th>Date</th>
+                                                    <th>Method</th>
+                                                    <th>Amount</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
 
-                            <tbody>
-                                {withdrawals.map((item) => (
-                                    <tr key={item.id}>
-                                        <td>#{item.id}</td>
+                                            <tbody>
+                                                {withdrawalSlice.map((item) => (
+                                                    <tr key={item.id}>
+                                                        <td><strong>#{item.id}</strong></td>
 
-                                        <td>
-                                            {formatDate(
-                                                item.created_at
-                                            )}
-                                        </td>
+                                                        <td>
+                                                            {formatDate(item.created_at)}
+                                                        </td>
 
-                                        <td>
-                                            {item.payment_method === "BANK"
-                                                ? "Bank Account"
-                                                : "UPI"}
-                                        </td>
+                                                        <td>
+                                                            <span className="z-method-pill">
+                                                                {item.payment_method === "BANK"
+                                                                    ? "Bank Account"
+                                                                    : "UPI"}
+                                                            </span>
+                                                        </td>
 
-                                        <td>
-                                            ₹{formatAmount(item.amount)}
-                                        </td>
+                                                        <td>
+                                                            <strong>₹{formatAmount(item.amount)}</strong>
+                                                        </td>
 
-                                        <td>
-                                            <span
-                                                className={getStatusClass(
-                                                    item.status
-                                                )}
-                                            >
-                                                {item.status}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                                                        <td>
+                                                            <span
+                                                                className={getStatusClass(
+                                                                    item.status
+                                                                )}
+                                                            >
+                                                                {item.status}
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <TablePagination
+                                        totalItems={totalWithdrawals}
+                                        page={safeWithdrawalPage}
+                                        pageSize={withdrawalPageSize}
+                                        onPageChange={setWithdrawalPage}
+                                        onPageSizeChange={setWithdrawalPageSize}
+                                        label="Withdrawal History pagination"
+                                    />
+                                </>
+                            )}
+                        </>
+                    );
+                })()}
             </section>
 
         </div>

@@ -1,30 +1,26 @@
 
 import "./App.css";
 
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import { GoogleOAuthProvider } from "@react-oauth/google";
 import ScrollToTop from "./Components/ScrollToTop";
 
 // Pages
 import Navbar from "./Components/Navbar/Navbar";
 import Home from "./Pages/Home/Home";
-import HomeSections from "./Pages/Home/HomeSections";
-import About from "./Pages/About/About";
-import Dashboard from "./Pages/Dashboard/Dashboard";
-import MembershipPage from "./Pages/Membership/MembershipPage";
-import Login from "./Pages/Login/Login";
-import AffiliateDashboardLayout from "./Pages/Dashboard/layouts/AffiliateDashboardLayout";
-import AffiliateDashboardPage from "./Pages/Dashboard/pages/AffiliateDashboardPage";
-import DashboardPreviewLayout from "./Pages/Dashboard/layouts/DashboardPreviewLayout";
-import Register from "./Pages/Register/Register";
-import PrivacyPolicy from "./Pages/PrivacyPolicy/PrivacyPolicy";
-import PublicAffiliateProductPage from "./Pages/Products/PublicAffiliateProductPage";
-
-// Home components
-import HowItWorksPage from "./Pages/Howitworkspage/Howitworkspage";
-
 import Footer from "./Components/Footer/Footer";
+
+const HomeSections = lazy(() => import("./Pages/Home/HomeSections"));
+const About = lazy(() => import("./Pages/About/About"));
+const MembershipPage = lazy(() => import("./Pages/Membership/MembershipPage"));
+const Login = lazy(() => import("./Pages/Login/Login"));
+const AffiliateDashboardLayout = lazy(() => import("./Pages/Dashboard/layouts/AffiliateDashboardLayout"));
+const AffiliateDashboardPage = lazy(() => import("./Pages/Dashboard/pages/AffiliateDashboardPage"));
+const DashboardPreviewLayout = lazy(() => import("./Pages/Dashboard/layouts/DashboardPreviewLayout"));
+const Register = lazy(() => import("./Pages/Register/Register"));
+const PrivacyPolicy = lazy(() => import("./Pages/PrivacyPolicy/PrivacyPolicy"));
+const PublicAffiliateProductPage = lazy(() => import("./Pages/Products/PublicAffiliateProductPage"));
+const HowItWorksPage = lazy(() => import("./Pages/Howitworkspage/Howitworkspage"));
 
 // Google Client ID from Frontend/.env
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -34,7 +30,9 @@ function HomePage() {
         <>
             <Navbar />
             <Home />
-            <HomeSections />
+            <Suspense fallback={<div style={{ minHeight: "40vh" }} aria-hidden="true" />}>
+                <HomeSections />
+            </Suspense>
             <Footer />
         </>
     );
@@ -158,6 +156,7 @@ export default function App() {
         <BrowserRouter>
             <ScrollToTop />
                 <SaaSMotionShell>
+                    <Suspense fallback={<div style={{ minHeight: "60vh" }} aria-busy="true" />}>
                     <Routes>
 
                     {import.meta.env.DEV && (
@@ -216,6 +215,10 @@ export default function App() {
                         path="/r/:membershipId/:uniqueId"
                         element={<PublicAffiliateProductPage />}
                     />
+                      <Route
+                        path="/r/:membershipId/:productId/:uniqueId"
+                        element={<PublicAffiliateProductPage />}
+                      />
                     <Route
                         path="/r/:uniqueId"
                         element={<PublicAffiliateProductPage />}
@@ -240,11 +243,10 @@ export default function App() {
                     />
 
                     </Routes>
+                    </Suspense>
                 </SaaSMotionShell>
         </BrowserRouter>
     );
 
-    return GOOGLE_CLIENT_ID
-        ? <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{routes}</GoogleOAuthProvider>
-        : routes;
+    return routes;
 }

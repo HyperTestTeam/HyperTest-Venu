@@ -1,134 +1,154 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { Suspense, lazy, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
-import ProductDetailsDialog, { ProductDialog, DemoProductLink } from '../product-catalog/components/ProductDetailsDialog';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import ProductDetailsDialog, {
+  ProductDialog,
+  DemoProductLink,
+} from '../product-catalog/components/ProductDetailsDialog';
 import AffiliateDialog from '../components/AffiliateDialog';
 import ProductCard from '../product-catalog/components/ProductCard';
 import WhatsAppShareButton from '../affiliate-links/WhatsAppShareButton';
-import CampaignCalendar from '../promotions/components/CampaignCalendar';
 import ProductCarousel from '../product-catalog/components/ProductCarousel';
 import SectionHeader from '../components/AffiliateSectionHeader';
-import AffiliateLinksPage from '../affiliate-links/AffiliateLinksPage';
-import SocialDraftPage from '../affiliate-links/SocialDraftPage';
 import DashboardHomePage from '../dashboard-home/DashboardHomePage';
-import MyActivityPage from '../activity/MyActivityPage';
-import EarningsHistoryPage from '../../MyEarnings/MyEarnings';
-import NotificationsPage from '../notifications/NotificationsPage';
-import ProductCatalogPage from '../product-catalog/ProductCatalogPage';
-import ProfileSummaryPage from '../../MyAccount/MyAccount';
-import ContestPreviewPage from '../promotions/ContestPreviewPage';
-import MarketingToolsPage from '../promotions/MarketingToolsPage';
-import SupportPage from '../support/SupportPage';
-import TutorialsPage from '../tutorials/TutorialsPage';
-import MemberRewardsPage from '../reward-store/MemberRewardsPage';
-import { campaigns, campaignStatus, money, resolveCatalogProduct } from '../mocks/productCatalogMockData';
-import { scoreProductMatch } from '../services/productSearchService';
-import { loadCatalog, validateStoreUrl } from '../services/productCatalogService';
+
+const CampaignCalendar = lazy(() => import('../promotions/components/CampaignCalendar'));
+const AffiliateLinksPage = lazy(() => import('../affiliate-links/AffiliateLinksPage'));
+const SocialDraftPage = lazy(() => import('../affiliate-links/SocialDraftPage'));
+const MyActivityPage = lazy(() => import('../activity/MyActivityPage'));
+const EarningsHistoryPage = lazy(() => import('../../MyEarnings/MyEarnings'));
+const NotificationsPage = lazy(() => import('../notifications/NotificationsPage'));
+const ProductCatalogPage = lazy(() => import('../product-catalog/ProductCatalogPage'));
+const ProfileSummaryPage = lazy(() => import('../../MyAccount/MyAccount'));
+const ContestPreviewPage = lazy(() => import('../promotions/ContestPreviewPage'));
+const MarketingToolsPage = lazy(() => import('../promotions/MarketingToolsPage'));
+const SupportPage = lazy(() => import('../support/SupportPage'));
+const TutorialsPage = lazy(() => import('../tutorials/TutorialsPage'));
+const MemberRewardsPage = lazy(() => import('../reward-store/MemberRewardsPage'));
+import { productMoney as money } from '../product-catalog/components/productPresentation';
+import {
+  deriveHomeSections,
+  validateStoreUrl,
+  resolveCatalogProduct,
+} from '../services/productCatalogService';
+import { selectStoreProducts } from '../product-catalog/storeFilterHelpers';
+import { useProductCatalog } from '../services/useProductCatalog';
+import ProductCardSkeleton from '../product-catalog/components/ProductCardSkeleton';
+import CollectionComingSoon from '../product-catalog/components/CollectionComingSoon';
 import { affiliateLinkService } from '../services/affiliateLinkService';
 import { affiliatePath, environment, getAuthToken } from '../DashboardCompat';
-
-function Section({ title, to, children, className = '' }) {
+function Section({ title, to, disableViewAll = false, children, className = '' }) {
   return (
     <section className={`af-section ${className}`}>
-      <SectionHeader title={title} to={to} />
+      <SectionHeader title={title} to={to} disableViewAll={disableViewAll} />
       {children}
     </section>
   );
 }
-
 export default function AffiliateDashboardPage() {
   const context = useOutletContext();
-  const { copyText, notify, notifications, setNotifications, name, membership, demoMode = false } = context;
-  const mockCatalogEnabled = Boolean(context.mockContentEnabled ?? environment.mockCatalogEnabled);
+  const {
+    copyText,
+    notify,
+    notifications,
+    setNotifications,
+    name,
+    membership,
+    demoMode = false,
+  } = context;
+  // Keep existing dashboard demo/reward settings.
+  const mockCatalogEnabled = Boolean(
+    context.mockContentEnabled ?? environment.mockCatalogEnabled
+  );
   const catalogMode = demoMode || mockCatalogEnabled;
   const authContext = {
-    userId: context.userId || context.email?.trim().toLowerCase() || '',
+    userId:
+      context.userId ||
+      context.email?.trim().toLowerCase() ||
+      '',
     isAuthenticated: Boolean(
-      context.isAuthenticated ?? (demoMode || (getAuthToken(sessionStorage) && context.email?.trim())),
+      context.isAuthenticated ??
+      (demoMode || (getAuthToken(sessionStorage) && context.email?.trim()))
     ),
     authResolved: Boolean(context.authResolved ?? true),
-    demoMode: catalogMode,
+    demoMode,
   };
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const routeSegment = location.pathname.split('/')[2] || '';
   const page = routeSegment === 'dashboard' ? '' : routeSegment;
-  const [catalog, setCatalog] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState('');
-  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
+  const productPages = ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate', 'converter', 'link-shortener', 'marketing-tools'];
+  const catalogState = useProductCatalog(!page || productPages.includes(page));
+  const { catalog, loading } = catalogState;
   const [sharing, setSharing] = useState(null);
   const [preview, setPreview] = useState(null);
   const [lesson, setLesson] = useState(null);
-  const [sort, setSort] = useState('featured');
+  const sort = params.get('sort') || 'featured';
+  const setSort = value => updateFilter('sort', value);
   const [url, setUrl] = useState('');
   const [urlError, setUrlError] = useState('');
   const [history, setHistory] = useState([]);
   const [channel, setChannel] = useState('all');
   const [period, setPeriod] = useState('all');
-  const [campaignFilter, setCampaignFilter] = useState('All');
-
-  useEffect(() => {
-    let active = true;
-    setLoading(Boolean(catalogMode));
-    loadCatalog({ demoMode, mockMode: mockCatalogEnabled })
-      .then(data => {
-        if (active) {
-          setCatalog(data);
-          setLoading(false);
-          setCatalogUnavailable(!catalogMode && data.length === 0);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setLoadError('The catalog could not be loaded. Please refresh to retry.');
-          setLoading(false);
-          setCatalogUnavailable(!catalogMode);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [demoMode, catalogMode, mockCatalogEnabled]);
-
   useLayoutEffect(() => {
     affiliateLinkService.setAuthContext({
-      userId: authContext.isAuthenticated ? authContext.userId : '',
+      userId: authContext.isAuthenticated
+        ? authContext.userId
+        : '',
       isAuthenticated: authContext.isAuthenticated,
       authResolved: authContext.authResolved,
       demoMode: authContext.demoMode,
     });
-  }, [authContext.isAuthenticated, authContext.userId, authContext.authResolved, authContext.demoMode]);
-
-  const selectedProduct = resolveCatalogProduct(params.get('product'), catalog);
+  }, [
+    authContext.isAuthenticated,
+    authContext.userId,
+    authContext.authResolved,
+    authContext.demoMode,
+  ]);
+  // =====================================================
+  // SELECTED PRODUCT
+  // =====================================================
+  const selectedProduct = resolveCatalogProduct(
+    params.get('product'),
+    catalog
+  );
+  // =====================================================
+  // SHARE PRODUCT
+  // =====================================================
   const share = async (product, resolvedLink = null) => {
-    const linkState = resolvedLink?.status === 'ready' && resolvedLink?.url
-      ? resolvedLink
-      : await affiliateLinkService.getOrCreateLink(product.id, {
-          userId: authContext.userId,
-          product,
-          isAuthenticated: authContext.isAuthenticated,
-          authResolved: authContext.authResolved,
-          demoMode: authContext.demoMode,
-        });
-
+    const linkState =
+      resolvedLink?.status === 'ready' && resolvedLink?.url
+        ? resolvedLink
+        : await affiliateLinkService.getOrCreateLink(
+            product.id,
+            {
+              userId: authContext.userId,
+              product,
+              isAuthenticated: authContext.isAuthenticated,
+              authResolved: authContext.authResolved,
+              demoMode: authContext.demoMode,
+            }
+          );
     if (linkState.status !== 'ready' || !linkState.url) {
-      notify(linkState.reason || 'Affiliate link is unavailable for this product.');
+      notify(
+        linkState.reason ||
+        'Affiliate link is unavailable for this product.'
+      );
       return;
     }
-
     const priceLine = Number.isFinite(product.price)
-      ? product.priceVerified === true
-        ? ` — ${money(product.price)}`
-        : ` — Sample price ${money(product.price)}`
+      ? ` — ${money(product.price)}`
       : '';
     const text = linkState.isDemo
       ? `${product.name}${priceLine}. Demo link (no live commission tracking): ${linkState.url}`
       : `${product.name}${priceLine}. ${linkState.url}`;
-
     if (navigator.share) {
       try {
-        await navigator.share({ title: product.name, text, url: linkState.url });
+        await navigator.share({
+          title: product.name,
+          text,
+          url: linkState.url,
+        });
         return;
       } catch (error) {
         if (error.name === 'AbortError') return;
@@ -136,7 +156,10 @@ export default function AffiliateDashboardPage() {
     }
     setSharing({ product, linkState });
   };
-  const card = (product, popular = false, compact = false) => (
+  // =====================================================
+  // PRODUCT CARD
+  // =====================================================
+  const card = (product, popular = false, compact = false, showPromotionalBadge = true) => (
     <ProductCard
       key={product.id}
       product={product}
@@ -145,59 +168,100 @@ export default function AffiliateDashboardPage() {
       onPreview={setPreview}
       popular={popular}
       compact={compact}
+      showPromotionalBadge={showPromotionalBadge}
     />
   );
-  const productSection = (title, products, to = 'store', className = '') => (
-    <Section title={title} to={to} className={`${className} ${title === 'Trending Zaylo products' ? 'zp-trending-section' : ''}`}>
-      {products.length ? (
-        <ProductCarousel
-          title={title}
-          products={products}
-          renderCard={product => card(
-            product,
-            to === 'most-shared',
-            title === 'Trending Zaylo products',
-          )}
-        />
-      ) : !catalogMode ? (
-        <p className="af-empty" role="status">This catalogue service is not connected yet.</p>
-      ) : null}
-    </Section>
-  );
-  const category = params.get('category') || 'All';
-  const query = (params.get('q') || '').toLowerCase();
-  let filtered = catalog.filter(product =>
-    (!selectedProduct || product.id === selectedProduct.id)
-    && (category === 'All' || product.category === category)
-    && (!query || scoreProductMatch(product, query) > 0),
-  );
-  if (sort === 'low') filtered = [...filtered].sort((a, b) => a.price - b.price);
-  if (sort === 'high') filtered = [...filtered].sort((a, b) => b.rate - a.rate);
-  if (page === 'most-shared') filtered = [...filtered].sort((a, b) => b.shares - a.shares);
-  if (page === 'flash-deals' && campaignFilter !== 'All') {
-    filtered = filtered.filter(product => campaigns.some(campaign =>
-      campaign.category === product.category && campaignStatus(campaign) === campaignFilter,
-    ));
-  }
+  const productSection = (title, products, to = 'store', className = '', collectionKey = to) => {
+    const compact = title === 'Trending Zaylo products';
+    const isInitialLoading = loading && !catalogState.hasLoaded && !products.length;
+    const isError = Boolean(catalogState.error) && !products.length;
+    const isEmpty = !isInitialLoading && !isError && !products.length;
+    const sectionTo = isInitialLoading || isError || isEmpty ? null : to;
+
+    return (
+      <Section
+        title={title}
+        to={sectionTo}
+        className={`${className} ${compact ? 'zp-trending-section' : ''}`}
+      >
+        {isInitialLoading ? (
+          <div className="af-carousel" aria-busy="true" aria-label={`Loading ${title}`}>
+            <span className="zp-loading-announcement" role="status">Loading {title}</span>
+            <div className="af-track">{[0, 1, 2].map(i => <ProductCardSkeleton key={i} compact={compact} />)}</div>
+            <div className="af-carousel-controls" aria-hidden="true">
+              <button type="button" disabled><ChevronLeft size={17} /></button>
+              <button type="button" disabled><ChevronRight size={17} /></button>
+            </div>
+          </div>
+        ) : isError ? (
+          <div className="af-carousel">
+            <CollectionComingSoon
+              collection={collectionKey}
+              variant="error"
+              errorMessage={catalogState.error}
+              onRetry={catalogState.retry}
+            />
+          </div>
+        ) : isEmpty ? (
+          <div className="zp-empty-promo">
+            <CollectionComingSoon collection={collectionKey} variant="empty" />
+          </div>
+        ) : (
+          <ProductCarousel
+            title={title}
+            products={products}
+            renderCard={product => card(product, to === 'most-shared', compact, false)}
+          />
+        )}
+      </Section>
+    );
+  };
+  const homeSections = useMemo(() => deriveHomeSections(catalog), [catalog]);
+  const filtered = useMemo(() => selectStoreProducts(catalog, {
+    page,
+    filters: Object.fromEntries(params),
+    query: params.get('q') || '',
+    selectedProduct,
+    sort,
+  }), [catalog, page, params, selectedProduct, sort]);
+  // =====================================================
+  // UPDATE FILTER
+  // =====================================================
   const updateFilter = (key, value) => {
     const next = new URLSearchParams(params);
     next.delete('product');
-    if (value) next.set(key, value);
-    else next.delete(key);
+    if (key === 'category') next.delete('subcategory');
+    if (value) {
+      next.set(key, value);
+    } else {
+      next.delete(key);
+    }
     setParams(next);
   };
+  // =====================================================
+  // PRODUCT URL CONVERTER
+  // =====================================================
   const convert = event => {
     event.preventDefault();
     setUrlError('');
     try {
       validateStoreUrl(url);
-      const slug = new URL(url).pathname.split('/').filter(Boolean).pop();
+      const slug = new URL(url)
+        .pathname
+        .split('/')
+        .filter(Boolean)
+        .pop();
       const product = resolveCatalogProduct(slug, catalog);
       if (!product) {
-        throw new Error('This product is not in the demonstration catalog. Choose a sample product to preview sharing.');
+        throw new Error(
+          'This product was not found in the current product catalogue.'
+        );
       }
       setHistory(items => [
-        { product, created: new Date().toLocaleTimeString('en-IN') },
+        {
+          product,
+          created: new Date().toLocaleTimeString('en-IN'),
+        },
         ...items,
       ].slice(0, 10));
       setPreview(product);
@@ -205,39 +269,51 @@ export default function AffiliateDashboardPage() {
       setUrlError(error.message);
     }
   };
-
+  // =====================================================
+  // DASHBOARD PAGES
+  // =====================================================
   let content;
   if (!page) {
     content = (
       <DashboardHomePage
         catalog={catalog}
+        sections={homeSections}
         rewardAccountId={context.email?.trim().toLowerCase()}
         modalBlocked={context.modalBlocked}
         productSection={productSection}
         mockContentEnabled={catalogMode}
-        catalogUnavailable={catalogUnavailable}
+        catalogState={catalogState}
       />
     );
-  } else if (['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate'].includes(page)) {
+  } else if (
+    [
+      'store',
+      'flash-deals',
+      'most-shared',
+      'top-deals',
+      'smart-affiliate',
+    ].includes(page)
+  ) {
     content = (
       <ProductCatalogPage
         {...{
           page,
           catalog,
+          catalogState,
           filtered,
           selectedProduct,
           params,
           sort,
           setSort,
-          campaignFilter,
-          setCampaignFilter,
           updateFilter,
           setParams,
           card,
         }}
       />
     );
-  } else if (['converter', 'link-shortener'].includes(page)) {
+  } else if (
+    ['converter', 'link-shortener'].includes(page)
+  ) {
     content = (
       <AffiliateLinksPage
         {...{
@@ -256,14 +332,23 @@ export default function AffiliateDashboardPage() {
       />
     );
   } else if (page === 'member-rewards') {
-    const rewardAccountId = context.email?.trim().toLowerCase();
+    const rewardAccountId =
+      context.email?.trim().toLowerCase();
     content = catalogMode && rewardAccountId ? (
-      <MemberRewardsPage key={rewardAccountId} accountId={rewardAccountId} />
+      <MemberRewardsPage
+        key={rewardAccountId}
+        accountId={rewardAccountId}
+      />
     ) : (
       <section className="af-empty" role="status">
         <h1>Member rewards unavailable</h1>
-        <p>Demo member rewards are only available when the sample catalog is enabled.</p>
-        <Link to={affiliatePath('dashboard')}>Back to dashboard</Link>
+        <p>
+          Demo member rewards are only available when
+          the sample catalogue is enabled.
+        </p>
+        <Link to={affiliatePath('dashboard')}>
+          Back to dashboard
+        </Link>
       </section>
     );
   } else if (page === 'sale-calendar') {
@@ -271,7 +356,10 @@ export default function AffiliateDashboardPage() {
       <>
         <div className="af-page-heading">
           <h1>Your sharing calendar</h1>
-          <p>Plan around sample campaigns. These are not actual Zaylo promotions.</p>
+          <p>
+            Plan around sample campaigns.
+            These are not actual Zaylo promotions.
+          </p>
         </div>
         <CampaignCalendar />
       </>
@@ -284,25 +372,60 @@ export default function AffiliateDashboardPage() {
       />
     );
   } else if (page === 'notifications') {
-    content = <NotificationsPage notifications={notifications} setNotifications={setNotifications} />;
+    content = (
+      <NotificationsPage
+        notifications={notifications}
+        setNotifications={setNotifications}
+      />
+    );
   } else if (page === 'account') {
-    content = <ProfileSummaryPage context={context} name={name} membership={membership} demoMode={demoMode} />;
+    content = (
+      <ProfileSummaryPage
+        context={context}
+        name={name}
+        membership={membership}
+        demoMode={demoMode}
+      />
+    );
   } else if (page === 'activity') {
     content = (
       <MyActivityPage
         {...{ channel, setChannel, period, setPeriod, history, demoMode }}
       />
     );
-  } else if (['earnings', 'traffic-sources'].includes(page)) {
+  } else if (
+    ['earnings', 'activity', 'traffic-sources'].includes(page)
+  ) {
     content = (
       <EarningsHistoryPage
-        {...{ page, channel, setChannel, period, setPeriod, demoMode }}
+        {...{
+          page,
+          channel,
+          setChannel,
+          period,
+          setPeriod,
+          demoMode,
+        }}
       />
     );
   } else if (page === 'marketing-tools') {
-    content = <MarketingToolsPage catalog={catalog} authContext={authContext} />;
-  } else if (['telegram', 'instagram'].includes(page)) {
-    content = <SocialDraftPage page={page} message={url} setMessage={setUrl} copyText={copyText} />;
+    content = (
+      <MarketingToolsPage
+        catalog={catalog}
+        authContext={authContext}
+      />
+    );
+  } else if (
+    ['telegram', 'instagram'].includes(page)
+  ) {
+    content = (
+      <SocialDraftPage
+        page={page}
+        message={url}
+        setMessage={setUrl}
+        copyText={copyText}
+      />
+    );
   } else if (page === 'contests') {
     content = <ContestPreviewPage />;
   } else if (page === 'support') {
@@ -311,39 +434,44 @@ export default function AffiliateDashboardPage() {
     content = (
       <section className="af-empty">
         <h1>We couldn’t find that page</h1>
-        <Link to={affiliatePath('dashboard')}>Back to discovery</Link>
+        <Link to={affiliatePath('dashboard')}>
+          Back to discovery
+        </Link>
       </section>
     );
   }
-
+  // =====================================================
+  // DASHBOARD UI
+  // =====================================================
   return (
     <>
-      {loading
-        ? <p role="status">Loading sample catalog…</p>
-        : loadError
-          ? <p role="alert">{loadError}</p>
-          : content}
-      {(preview || selectedProduct) && !sharing && !context.modalBlocked && (
-        <ProductDetailsDialog
-          product={preview || selectedProduct}
-          authContext={authContext}
-          onShare={share}
-          onClose={() => {
-            setPreview(null);
-            if (selectedProduct) {
-              const next = new URLSearchParams(params);
-              next.delete('product');
-              setParams(next, { replace: true });
-            }
-          }}
-        />
-      )}
+      <Suspense fallback={<div className="af-empty" role="status" aria-busy="true"><p>Loading page…</p></div>}>
+        {content}
+      </Suspense>
+      {/* PRODUCT DETAILS */}
+      {(preview || selectedProduct) &&
+        !sharing &&
+        !context.modalBlocked && (
+          <ProductDetailsDialog
+            product={preview || selectedProduct}
+            authContext={authContext}
+            onShare={share}
+            onClose={() => {
+              setPreview(null);
+              if (selectedProduct) {
+                const next = new URLSearchParams(params);
+                next.delete('product');
+                setParams(next, { replace: true });
+              }
+            }}
+          />
+        )}
+      {/* SHARE PRODUCT */}
       {sharing && !context.modalBlocked && (
         <ProductDialog
           title="Share a little inspiration"
-          subtitle={sharing.linkState?.isDemo ? 'Choose how to share this demo product.' : 'Choose how to share this product.'}
           onClose={() => setSharing(null)}
-          footer={(
+          footer={
             <WhatsAppShareButton
               product={sharing.product}
               affiliateUrl={sharing.linkState?.url || ''}
@@ -351,14 +479,9 @@ export default function AffiliateDashboardPage() {
               disabled={!sharing.linkState?.url}
               label="Share on WhatsApp"
             />
-          )}
+          }
         >
           <p>{sharing.product.name}</p>
-          <p>
-            {sharing.linkState?.isDemo
-              ? 'Demonstration link · no live commission tracking.'
-              : 'Share your affiliate link across channels.'}
-          </p>
           <DemoProductLink
             key={`${authContext.userId || 'guest'}::${sharing.product.id}`}
             product={sharing.product}
@@ -370,21 +493,23 @@ export default function AffiliateDashboardPage() {
               <a
                 target="_blank"
                 rel="noopener noreferrer"
-                href={`https://t.me/share/url?url=${encodeURIComponent(sharing.linkState.url)}&text=${encodeURIComponent(
-                  sharing.linkState.isDemo
-                    ? `Demo product: ${sharing.product.name}. No commission tracking.`
-                    : sharing.product.name,
+                href={`https://t.me/share/url?url=${encodeURIComponent(
+                  sharing.linkState.url
+                )}&text=${encodeURIComponent(
+                  sharing.product.name
                 )}`}
               >
                 Telegram ↗
               </a>
               <button
                 type="button"
-                onClick={() => copyText(
-                  sharing.linkState.isDemo
-                    ? `Demo product: ${sharing.product.name} — ${money(sharing.product.price)}. No live commission tracking. ${sharing.linkState.url}`
-                    : `${sharing.product.name} — ${money(sharing.product.price)}. ${sharing.linkState.url}`,
-                )}
+                onClick={() =>
+                  copyText(
+                    `${sharing.product.name} — ${money(
+                      sharing.product.price
+                    )}. ${sharing.linkState.url}`
+                  )
+                }
               >
                 Copy promotional message
               </button>
@@ -392,15 +517,21 @@ export default function AffiliateDashboardPage() {
           )}
         </ProductDialog>
       )}
+      {/* LEARNING DIALOG */}
       {lesson && !context.modalBlocked && (
-        <AffiliateDialog title={lesson.title} onClose={() => setLesson(null)}>
-          <div className="af-guide-icon"><span aria-hidden="true">↗</span></div>
+        <AffiliateDialog
+          title={lesson.title}
+          onClose={() => setLesson(null)}
+        >
+          <div className="af-guide-icon">
+            <span aria-hidden="true">↗</span>
+          </div>
           <p>{lesson.text}</p>
           <Link
             to={affiliatePath('converter')}
             onClick={() => {
               setLesson(null);
-              notify('Try a sample product to preview link sharing.');
+              notify('Open a product to create its affiliate link.');
             }}
           >
             Try the link converter →

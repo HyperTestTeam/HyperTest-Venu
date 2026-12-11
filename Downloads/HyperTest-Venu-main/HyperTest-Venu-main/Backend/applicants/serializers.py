@@ -70,6 +70,7 @@ class ApplicantProfileSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'membership_id',
+            'role',
             'full_name',
             'mobile_number',
             'email',
@@ -86,6 +87,7 @@ class ApplicantProfileSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'id',
             'membership_id',
+            'role',
             'email',
             'mobile_verified',
             'email_verified',

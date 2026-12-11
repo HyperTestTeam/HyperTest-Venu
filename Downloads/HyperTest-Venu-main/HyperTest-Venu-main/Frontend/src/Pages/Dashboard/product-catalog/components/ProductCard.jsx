@@ -1,8 +1,8 @@
-import { money } from '../../mocks/productCatalogMockData';
 import { useAffiliateLink } from '../../affiliate-links/useAffiliateLink';
 import ProductShareActions from '../../affiliate-links/ProductShareActions';
 import ProductArtwork from './ProductArtwork';
-import { productPresentation } from './productPresentation';
+import { productPresentation, productMoney as money } from './productPresentation';
+import { isActiveFlashDeal } from '../../services/productEligibility.js';
 import './product-experience.css';
 
 export default function ProductCard({
@@ -12,6 +12,7 @@ export default function ProductCard({
   authContext = {},
   popular = false,
   compact = false,
+  showPromotionalBadge = true,
 }) {
   const info = productPresentation(product);
 
@@ -24,8 +25,14 @@ export default function ProductCard({
     autoPrepare: false,
   });
 
-  const isDemoProduct = linkState.status === 'ready' ? linkState.isDemo : info.isDemo;
+  const isDemoProduct = !product?.isApiProduct && info.isDemo;
   const isUnavailable = !info.eligible;
+  const isFlash = isActiveFlashDeal(product);
+  const primaryBadge = isFlash ? { label: 'Flash Deal', className: 'zp-product-badge-flash' }
+    : product?.isTodayTopDeal ? { label: 'Top Deal' }
+      : product?.isBestSeller ? { label: 'Best Seller' }
+        : product?.isTrending ? { label: 'Trending' }
+          : (product?.isMostShared || product?.shares > 0) ? { label: 'Most Shared' } : null;
 
   return (
     <article
@@ -43,16 +50,21 @@ export default function ProductCard({
           isDemo={isDemoProduct}
           unavailable={isUnavailable}
         />
+        {showPromotionalBadge && primaryBadge && (
+          <div className="zp-card-badges" aria-label="Product highlights">
+            <span className={`zp-product-badge ${primaryBadge.className || ''}`.trim()}>{primaryBadge.label}</span>
+          </div>
+        )}
       </button>
 
       <div className="zp-card-body">
         <div className="zp-brand-row">
           <span className="zp-brand-badge">
             <span className="zp-brand-z" aria-hidden="true">Z</span>
-            <span>ZAYLO</span>
+            <span>{product?.brand || 'ZAYLO'}</span>
           </span>
-          {popular && Number.isFinite(product?.shares) && (
-            <span className="zp-popular-chip">{product.shares} sample shares</span>
+          {showPromotionalBadge && popular && Number.isFinite(product?.shares) && (
+            <span className="zp-popular-chip">{product.shares} {info.isDemo ? 'sample shares' : 'shares'}</span>
           )}
         </div>
 
@@ -65,6 +77,10 @@ export default function ProductCard({
             {product?.name || 'Untitled product'}
           </button>
         </h3>
+
+        <p className={`zp-product-description${product?.description ? '' : ' is-empty'}`}>
+          {product?.description || 'Description unavailable'}
+        </p>
 
         <hr className="zp-card-divider" />
 
@@ -82,13 +98,18 @@ export default function ProductCard({
             )}
           </div>
 
-          <div className="zp-potential zp-earnings-col">
-            <span className="zp-earn-pill">{info.earningRateLabel}</span>
-            <span className="zp-earn-label">Potential earnings</span>
-            <strong className="zp-earn-amount">
-              {info.earnings || 'Unavailable'}
-            </strong>
-          </div>
+          {info.earnings ? (
+            <div className="zp-potential zp-earnings-col">
+              <span className="zp-earn-pill">{info.earningRateLabel}</span>
+              <span className="zp-earn-label">Potential earnings</span>
+              <strong className="zp-earn-amount">{info.earnings}</strong>
+              <small>{info.earningsSubLabel}</small>
+            </div>
+          ) : (
+            <div className="zp-potential zp-earnings-col is-unavailable">
+              <span className="zp-earn-unavailable">Earnings rate not available</span>
+            </div>
+          )}
         </div>
 
         <hr className="zp-card-divider" />

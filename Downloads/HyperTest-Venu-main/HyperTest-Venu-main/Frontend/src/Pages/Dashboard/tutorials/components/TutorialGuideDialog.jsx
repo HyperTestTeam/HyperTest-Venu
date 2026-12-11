@@ -1,43 +1,28 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Clock, Lightbulb } from 'lucide-react';
+import { Lightbulb } from 'lucide-react';
 import AffiliateDialog from '../../components/AffiliateDialog';
 import './TutorialGuideDialog.css';
 
 export default function TutorialGuideDialog({ tutorial, onClose }) {
   const contentRef = useRef(null);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [scrollFocusable, setScrollFocusable] = useState(false);
   const hasVideo = Boolean(tutorial.videoUrl) && !videoFailed;
 
   useLayoutEffect(() => {
-    if (contentRef.current) contentRef.current.scrollTop = 0;
-    const dialog = contentRef.current?.closest('dialog');
-    if (!dialog) return undefined;
+    const node = contentRef.current;
+    if (!node) return undefined;
+    node.scrollTop = 0;
 
-    const keepFocusInDialog = (event) => {
-      if (event.key !== 'Tab') return;
-      const focusable = [...dialog.querySelectorAll(
-        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      )].filter(element => element.getClientRects().length > 0);
-      if (!focusable.length) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (!focusable.includes(active)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus({ preventScroll: true });
-      } else if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus({ preventScroll: true });
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus({ preventScroll: true });
-      }
+    const syncScrollable = () => {
+      setScrollFocusable(node.scrollHeight > node.clientHeight + 1);
     };
-
-    document.addEventListener('keydown', keepFocusInDialog);
-    return () => document.removeEventListener('keydown', keepFocusInDialog);
-  }, [tutorial.id]);
+    syncScrollable();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(syncScrollable);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [tutorial.id, hasVideo]);
 
   return (
     <AffiliateDialog
@@ -54,7 +39,13 @@ export default function TutorialGuideDialog({ tutorial, onClose }) {
             <p>{tutorial.intro}</p>
           </header>
 
-          <div className="tutorial-guide-content" ref={contentRef}>
+          <div
+            className="tutorial-guide-content"
+            ref={contentRef}
+            tabIndex={scrollFocusable ? 0 : undefined}
+            role={scrollFocusable ? 'region' : undefined}
+            aria-label={scrollFocusable ? `${tutorial.title} guide steps` : undefined}
+          >
             {hasVideo && (
               <div className="tutorial-guide-video">
                 <video
@@ -111,11 +102,6 @@ export default function TutorialGuideDialog({ tutorial, onClose }) {
           </div>
 
           <footer className="tutorial-guide-footer">
-            {!tutorial.videoUrl && (
-              <span className="tutorial-guide-coming-soon">
-                <Clock size={15} aria-hidden="true" /> Video tutorial coming soon
-              </span>
-            )}
             <button type="button" className="af-primary tutorial-guide-done" onClick={onClose}>
               Got it
             </button>

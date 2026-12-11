@@ -4,6 +4,11 @@ from django.db import models
 
 class Applicant(models.Model):
 
+    ROLE_CHOICES = [
+        ("", "Not Assigned"),
+        ("ZP-Affiliate", "ZP-Affiliate"),
+    ]
+
     GENDER_CHOICES = [
         ("Male", "Male"),
         ("Female", "Female"),
@@ -12,6 +17,14 @@ class Applicant(models.Model):
     full_name = models.CharField(max_length=150)
     mobile_number = models.CharField(max_length=15)
     email = models.EmailField(max_length=254, unique=True)
+
+    # Role is assigned only after successful ₹599 payment
+    role = models.CharField(
+        max_length=30,
+        choices=ROLE_CHOICES,
+        default="",
+        blank=True
+    )
 
     # Profile information
     date_of_birth = models.DateField(null=True, blank=True)
@@ -51,7 +64,7 @@ class Applicant(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return self.full_name
+        return f"{self.full_name} ({self.role or 'No Role'})"
 
 
 class ApplicantBankDetails(models.Model):

@@ -9,7 +9,10 @@
   vertical-align: middle;
   text-decoration: none;
   line-height: 1;
+  cursor: pointer;
+  transition: opacity 160ms ease;
 }
+.zp-brand-logo:hover { opacity: .82; }
 .zp-brand-logo.zp-brand-logo > img {
   display: block;
   width: 100%;
@@ -20,7 +23,7 @@
 }
 .zp-brand-logo.zp-brand-logo--icon { width: var(--brand-width, 36px); }
 .zp-brand-logo:focus-visible { outline: 2px solid #066344; outline-offset: 5px; }
-.af-drawer .zp-brand-logo { --brand-width: 150px; margin: 4px 0 20px; }
+.af-drawer .zp-brand-logo { --brand-width: 132px; margin: 0; }
 .af-header .zp-brand-logo { --brand-width: 150px; margin-right: 0; }
 .auth-showcase-top > .zp-brand-logo { padding: 10px; background: #fff; box-sizing: content-box; }
 .member-pass-brand .zp-brand-logo { --brand-width: 140px; padding: 6px; background: #fff; }
@@ -34,4 +37,7 @@
 }
 @media (max-width: 360px) {
   .af-header .zp-brand-logo { --brand-width: 120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zp-brand-logo { transition: none; }
 }

@@ -734,7 +734,7 @@ const fetchAllData = useCallback(async (_attempt = 0, { force = false } = {}) =>
                 <button
                     className="z-earnings-refresh"
                     onClick={fetchAllData}
-                    disabled={loading || submitting || couponGenerating}
+                    disabled={refreshing || submitting || couponGenerating}
                 >
                     {refreshing ? "Refreshing..." : "Refresh"}
                 </button>
@@ -783,7 +783,7 @@ const fetchAllData = useCallback(async (_attempt = 0, { force = false } = {}) =>
                             type="button"
                             className="z-generate-coupon-btn"
                             onClick={handleGenerateCoupon}
-                            disabled={couponGenerating || loading}
+                            disabled={couponGenerating || walletLoading}
                         >
                             {couponGenerating
                                 ? "Generating..."

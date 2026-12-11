@@ -361,100 +361,103 @@ function MyEarnings({ demoMode = false }) {
     }, [demoMode, token, email]);
 
     // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals independently
-    const fetchAllData = useCallback(async (_attempt = 0, { force = false } = {}) => {
-        const hasWalletCache = Boolean(readWalletCache(email)?.wallet);
-        const hasWithdrawalsCache = Boolean(readWalletCache(email)?.withdrawals);
-        const hasEarningsCache = Boolean(readWalletCache(email)?.earnings) ||
-            earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
+    
+const fetchAllData = useCallback(async (_attempt = 0, { force = false } = {}) => {
+    const currentCache = readWalletCache(email);
 
-        if (!hasWalletCache) setWalletLoading(true);
-        if (!hasWithdrawalsCache) setWithdrawalsLoading(true);
-        if (!hasEarningsCache) setEarningsLoading(true);
-        setRefreshing(true);
-        setError("");
+    const hasWalletCache = Boolean(currentCache?.wallet);
+    const hasWithdrawalsCache = Boolean(currentCache?.withdrawals);
+    const hasEarningsCache =
+        Boolean(currentCache?.earnings) ||
+        earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
 
-        try {
-            const results = await Promise.allSettled([
-                API.get("registrations/coupon-coins/"),
-                API.get("registrations/earnings/"),
-                API.get("registrations/withdrawals/"),
-                API.get("registrations/coupons/"),
-            ]);
+    if (!hasWalletCache) setWalletLoading(true);
+    if (!hasWithdrawalsCache) setWithdrawalsLoading(true);
+    if (!hasEarningsCache) setEarningsLoading(true);
 
-            // Coupon Coin Wallet
-            if (results[0].status === "fulfilled") {
-                const data = results[0].value.data;
+    setRefreshing(true);
+    setError("");
 
-                setWallet({
-                    balance: data.balance ?? 0,
-                    transactions: data.transactions ?? [],
-                });
-            } else {
-                console.error(
-                    "Coupon Coins API error:",
-                    results[0].reason?.response?.data ||
-                    results[0].reason
-                );
+    try {
+        const results = await Promise.allSettled([
+            API.get("registrations/coupon-coins/"),
+            API.get("registrations/earnings/"),
+            API.get("registrations/withdrawals/"),
+            API.get("registrations/coupons/"),
+        ]);
 
-                setError(
-                    results[0].reason?.response?.data?.message ||
-                    "Unable to load Coupon Coin details."
-                );
-            }
+        // Coupon Coin Wallet
+        if (results[0].status === "fulfilled") {
+            const data = results[0].value.data;
 
-            // Affiliate Earnings Wallet
-            if (results[1].status === "fulfilled") {
-                const data = results[1].value.data;
+            const updatedWallet = {
+                balance: data.balance ?? 0,
+                transactions: data.transactions ?? [],
+            };
 
-                setEarnings({
-                    total_earnings: data.total_earnings ?? 0,
-                    available_balance: data.available_balance ?? 0,
-                    pending_withdrawal: data.pending_withdrawal ?? 0,
-                    withdrawn_balance: data.withdrawn_balance ?? 0,
-                });
-            } else {
-                console.error(
-                    "Affiliate Earnings API error:",
-                    results[1].reason?.response?.data ||
-                    results[1].reason
-                );
-            }
+            setWallet(updatedWallet);
+            writeWalletCache(email, { wallet: updatedWallet });
+        } else {
+            console.error("Coupon Coins API error:", results[0].reason);
 
-            // Withdrawal History
-            if (results[2].status === "fulfilled") {
-                const data = results[2].value.data;
-
-                setWithdrawals(data.withdrawals ?? []);
-            } else {
-                console.error(
-                    "Withdrawal API error:",
-                    results[2].reason?.response?.data ||
-                    results[2].reason
-                );
-            }
-
-            // Generated Coupon History
-            if (results[3].status === "fulfilled") {
-                const data = results[3].value.data;
-
-                setCoupons(data.coupons ?? []);
-            } else {
-                console.error(
-                    "Generated Coupons API error:",
-                    results[3].reason?.response?.data ||
-                    results[3].reason
-                );
-            }
-
-        } catch (err) {
-            console.error("My Earnings API error:", err);
-
-        try {
-            await Promise.allSettled([walletReq, earningsReq, withdrawalsReq]);
-        } finally {
-            setRefreshing(false);
+            setError(
+                results[0].reason?.response?.data?.message ||
+                "Unable to load Coupon Coin details."
+            );
         }
-    }, [token, email]);
+
+        // Affiliate Earnings
+        if (results[1].status === "fulfilled") {
+            const data = results[1].value.data;
+
+            const updatedEarnings = {
+                total_earnings: data.total_earnings ?? 0,
+                available_balance: data.available_balance ?? 0,
+                pending_withdrawal: data.pending_withdrawal ?? 0,
+                withdrawn_balance: data.withdrawn_balance ?? 0,
+            };
+
+            setEarnings(updatedEarnings);
+            writeWalletCache(email, { earnings: updatedEarnings });
+        } else {
+            console.error("Affiliate Earnings API error:", results[1].reason);
+        }
+
+        // Withdrawal History
+        if (results[2].status === "fulfilled") {
+            const data = results[2].value.data;
+            const updatedWithdrawals = data.withdrawals ?? [];
+
+            setWithdrawals(updatedWithdrawals);
+            writeWalletCache(email, { withdrawals: updatedWithdrawals });
+        } else {
+            console.error("Withdrawal API error:", results[2].reason);
+        }
+
+        // Generated Coupon History
+        if (results[3].status === "fulfilled") {
+            const data = results[3].value.data;
+            setCoupons(data.coupons ?? []);
+        } else {
+            console.error("Generated Coupons API error:", results[3].reason);
+        }
+
+    } catch (err) {
+        console.error("My Earnings API error:", err);
+
+        setError(
+            err.response?.data?.message ||
+            "Unable to load earnings details."
+        );
+
+    } finally {
+        setWalletLoading(false);
+        setEarningsLoading(false);
+        setWithdrawalsLoading(false);
+        setRefreshing(false);
+    }
+}, [token, email]);
+
 
     useEffect(() => {
         if (demoMode || !token) return undefined;

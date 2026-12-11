@@ -18,7 +18,7 @@ import {
     prefetchEarningsSession,
 } from "../Dashboard/services/earningsSessionStore";
 import "./Register.css";
-import API from "../../Services/api";
+import API, { getApiErrorMessage, warmUpBackend } from "../../Services/api";
 
 function extractIndianMobileDigits(value) {
     const digits = String(value || "").replace(/\D/g, "");
@@ -43,36 +43,7 @@ function hasActiveMembership(profile) {
 }
 
 function formatApiErrorMessage(err, fallbackMessage) {
-    const data = err?.response?.data;
-    if (typeof data === "string" && data.trim()) {
-        return data.trim();
-    }
-    if (data && typeof data === "object") {
-        if (typeof data.error === "string" && data.error.trim()) {
-            return data.error.trim();
-        }
-        if (typeof data.message === "string" && data.message.trim()) {
-            return data.message.trim();
-        }
-        if (typeof data.detail === "string" && data.detail.trim()) {
-            return data.detail.trim();
-        }
-        const fieldMessages = Object.entries(data)
-            .map(([field, messages]) => {
-                const details = Array.isArray(messages)
-                    ? messages.join(", ")
-                    : String(messages);
-                return `${field.replaceAll("_", " ")}: ${details}`;
-            })
-            .filter(Boolean);
-        if (fieldMessages.length > 0) {
-            return fieldMessages.join(" | ");
-        }
-    }
-    if (!err?.response) {
-        return "Unable to connect to the server. Please check your internet connection and try again.";
-    }
-    return err?.message || fallbackMessage;
+    return getApiErrorMessage(err, fallbackMessage);
 }
 
 export default function Register() {
@@ -186,6 +157,10 @@ export default function Register() {
         setCurrentStep(hasMobile ? 3 : 1);
         setError("");
         setSuccess("");
+    }, []);
+
+    useEffect(() => {
+        warmUpBackend();
     }, []);
 
     useEffect(() => {
@@ -362,23 +337,9 @@ export default function Register() {
             );
 
         } catch (err) {
-            const data = err.response?.data;
-
-            if (data && typeof data === "object") {
-                setError(
-                    Object.entries(data)
-                        .map(([field, messages]) => {
-                            const details = Array.isArray(messages)
-                                ? messages.join(", ")
-                                : String(messages);
-
-                            return `${field.replaceAll("_", " ")}: ${details}`;
-                        })
-                        .join(" | ")
-                );
-            } else {
-                setError(err.message || "Unable to send OTP. Please try again.");
-            }
+            setError(
+                getApiErrorMessage(err, "Unable to send OTP. Please try again.")
+            );
         } finally {
             setLoading(false);
         }
@@ -669,12 +630,8 @@ export default function Register() {
             }
 
         } catch (err) {
-            const data = err.response?.data;
-
             setError(
-                data && typeof data === "object"
-                    ? Object.values(data).flat().join(" ")
-                    : "Unable to connect to the server."
+                getApiErrorMessage(err, "OTP verification failed. Please try again.")
             );
         } finally {
             setLoading(false);
@@ -849,9 +806,7 @@ export default function Register() {
 
         } catch (err) {
             setError(
-                err.response?.data?.error ||
-                err.message ||
-                "Unable to start payment."
+                getApiErrorMessage(err, "Unable to start payment.")
             );
             paymentLockRef.current = false;
             setLoading(false);

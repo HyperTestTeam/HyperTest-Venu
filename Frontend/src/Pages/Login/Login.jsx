@@ -1,8 +1,8 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import GoogleSignInButton from "../../Components/GoogleSignIn/GoogleSignInButton";
-import API from "../../Services/api";
+import API, { getApiErrorMessage, warmUpBackend } from "../../Services/api";
 import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 import { clearAuthSession } from "../Dashboard/DashboardCompat";
 import { accountSessionStore, clearAccountSessionState, isAuthInvalidError, prefetchAccountSession } from "../MyAccount/accountSessionStore";
@@ -18,6 +18,10 @@ function Login() {
     const [message, setMessage] = useState("");
 
     const navigate = useNavigate();
+
+    useEffect(() => {
+        warmUpBackend();
+    }, []);
 
     const completeAuthSession = (data, fallbackEmail = "") => {
         if (!data?.token) {
@@ -67,13 +71,7 @@ function Login() {
             setMessage("OTP sent successfully to your email.");
 
         } catch (error) {
-            const data = error.response?.data;
-            setMessage(
-                data?.error ||
-                data?.message ||
-                error.message ||
-                "Unable to send OTP."
-            );
+            setMessage(getApiErrorMessage(error, "Unable to send OTP."));
         } finally {
             setLoading(false);
         }
@@ -101,13 +99,7 @@ function Login() {
             completeAuthSession(response.data, cleanEmail);
 
         } catch (error) {
-            const data = error.response?.data;
-            setMessage(
-                data?.error ||
-                data?.message ||
-                error.message ||
-                "OTP verification failed."
-            );
+            setMessage(getApiErrorMessage(error, "OTP verification failed."));
         } finally {
             setLoading(false);
         }
@@ -193,10 +185,7 @@ function Login() {
             }
 
             setMessage(
-                data?.error ||
-                data?.message ||
-                error.message ||
-                "Google login failed. Please try again."
+                getApiErrorMessage(error, "Google login failed. Please try again.")
             );
         } finally {
             setLoading(false);
@@ -339,10 +328,12 @@ function Login() {
                             onSuccess={handleGoogleSuccess}
                             onError={() =>
                                 setMessage("Google login was unsuccessful.")
-                            }                            text="continue_with"
+                            }
+                            text="continue_with"
                             shape="pill"
                             size="large"
-                            theme="outline"                        />
+                            theme="outline"
+                        />
                     </div>
 
                     {message && (

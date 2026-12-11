@@ -5,6 +5,9 @@ from .views import (
     AffiliateEarningsWalletView,
     WithdrawalView,
     RazorpayXWebhookView,
+    AffiliateLinkView,
+    AffiliateLinkActionView,
+    PublicAffiliateReferralView,
     GeneratedCouponView,
 )
 

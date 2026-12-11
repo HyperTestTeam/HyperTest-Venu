@@ -11,6 +11,8 @@ export default function CopyLinkButton({
   onEnsurePrepared,
   className = '',
   showManualFallback = true,
+  showReason = true,
+  iconSize = 18,
   buttonLabel = 'Copy Link',
   copyTextOverride = null,
 }) {
@@ -135,7 +137,7 @@ export default function CopyLinkButton({
   } else if (isUnavailable) {
     label = linkState?.errorCode === 'membership_missing' ? 'Membership ID unavailable'
       : linkState?.errorCode === 'membership_inactive' ? 'Membership inactive'
-      : linkState?.errorCode === 'membership_auth_required' ? 'Sign in to share'
+      : (linkState?.errorCode === 'membership_auth_required' || linkState?.status === 'unauthenticated') ? 'Sign in to share'
       : linkState?.errorCode === 'product_ineligible' ? 'Product sharing unavailable'
       : 'Try again later';
     Icon = AlertCircle;
@@ -172,11 +174,11 @@ export default function CopyLinkButton({
         title={isUnavailable && linkState?.reason ? linkState.reason : undefined}
         data-copy-state={isPreparing ? 'preparing' : isUnavailable ? 'unavailable' : feedback}
       >
-        <Icon size={18} aria-hidden="true" className={isPreparing ? 'zp-spin' : undefined} />
+        <Icon size={iconSize} aria-hidden="true" className={isPreparing ? 'zp-spin' : undefined} />
         <span>{label}</span>
       </button>
 
-      {linkState?.reason && !isPreparing && (
+      {showReason && linkState?.reason && !isPreparing && (
         <p className="zp-link-reason" role="status">{linkState.reason}</p>
       )}
       <span className="af-sr" role="status" aria-live="polite">

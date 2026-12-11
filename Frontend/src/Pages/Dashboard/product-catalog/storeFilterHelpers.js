@@ -1,7 +1,8 @@
-import { catalogCategoryId, catalogSubcategoryId, filterCatalogProducts, isCatalogProductEligible, normalizeSearchText } from '../services/productCatalogService.js';
+import { catalogCategoryId, catalogFacetId, catalogSubcategoryId, filterCatalogProducts, isCatalogProductEligible, normalizeSearchText, pickCategoryDisplayLabel } from '../services/productCatalogService.js';
 
 export const FILTER_PARAM_KEYS = [
   'category', 'subcategory', 'brand', 'availability',
+  'commissionType', 'minCommission', 'maxCommission',
   'minPrice', 'maxPrice',
   'minDiscount', 'maxDiscount',
   'minEarnings', 'maxEarnings',
@@ -13,6 +14,9 @@ export const EMPTY_FILTER_DRAFT = Object.freeze({
   subcategory: '',
   brand: '',
   availability: '',
+  commissionType: '',
+  minCommission: null,
+  maxCommission: null,
   minPrice: null,
   maxPrice: null,
   minDiscount: null,
@@ -23,6 +27,73 @@ export const EMPTY_FILTER_DRAFT = Object.freeze({
   trending: false,
   top: false,
 });
+
+export const LISTING_PAGE_CONFIGS = Object.freeze({
+  store: {
+    page: 'store',
+    title: 'Zaylo Store',
+    subtitle: 'Discover products, share links and grow your earnings.',
+    allLabel: 'All products',
+    breadcrumbRoot: 'Store',
+    searchAriaLabel: 'Search Store products',
+    searchPlaceholder: 'Search products, brands or IDs',
+    showPromotionalBadge: true,
+    popular: false,
+    collection: 'store',
+  },
+  'flash-deals': {
+    page: 'flash-deals',
+    title: 'Flash deals',
+    subtitle: 'Share limited-time flash deals with verified promotional pricing.',
+    allLabel: 'All deals',
+    breadcrumbRoot: 'Flash Deals',
+    searchAriaLabel: 'Search Flash Deals',
+    searchPlaceholder: 'Search products, brands or IDs',
+    showPromotionalBadge: false,
+    popular: false,
+    collection: 'flash-deals',
+  },
+  'most-shared': {
+    page: 'most-shared',
+    title: 'Most shared deals',
+    subtitle: 'Explore top-performing products frequently shared across ZayloPe.',
+    allLabel: 'All deals',
+    breadcrumbRoot: 'Most Shared Deals',
+    searchAriaLabel: 'Search Most Shared Deals',
+    searchPlaceholder: 'Search products, brands or IDs',
+    showPromotionalBadge: false,
+    popular: true,
+    collection: 'most-shared',
+  },
+  'top-deals': {
+    page: 'top-deals',
+    title: 'Today’s top deals',
+    subtitle: 'Today’s highlighted deals selected for strong affiliate sharing.',
+    allLabel: 'All deals',
+    breadcrumbRoot: 'Today’s Top Deals',
+    searchAriaLabel: 'Search Today’s Top Deals',
+    searchPlaceholder: 'Search products, brands or IDs',
+    showPromotionalBadge: false,
+    popular: false,
+    collection: 'top-deals',
+  },
+  'smart-affiliate': {
+    page: 'smart-affiliate',
+    title: 'Find your next great share',
+    subtitle: 'Discover high-converting products, share links and grow your earnings.',
+    allLabel: 'All products',
+    breadcrumbRoot: 'Smart Picks',
+    searchAriaLabel: 'Search smart picks',
+    searchPlaceholder: 'Search products, brands or IDs',
+    showPromotionalBadge: false,
+    popular: false,
+    collection: 'store',
+  },
+});
+
+export function getListingPageConfig(page = 'store') {
+  return LISTING_PAGE_CONFIGS[page] || LISTING_PAGE_CONFIGS.store;
+}
 
 export function roundPrice(value) {
   return Math.round(value * 100) / 100;
@@ -43,6 +114,9 @@ export function parseDraftFromParams(params) {
     subcategory: get('subcategory') || '',
     brand: get('brand') || '',
     availability: get('availability') || '',
+    commissionType: get('commissionType') || '',
+    minCommission: parseNullableNumber(get('minCommission'), { min: 0, max: 100 }),
+    maxCommission: parseNullableNumber(get('maxCommission'), { min: 0, max: 100 }),
     minPrice: parseNullableNumber(get('minPrice')),
     maxPrice: parseNullableNumber(get('maxPrice')),
     minDiscount: parseNullableNumber(get('minDiscount'), { min: 0, max: 100 }),
@@ -57,12 +131,12 @@ export function parseDraftFromParams(params) {
 
 export function applyFilterDraft(params, draft = EMPTY_FILTER_DRAFT) {
   const next = new URLSearchParams(params);
-  for (const key of ['category', 'subcategory', 'brand', 'availability']) {
+  for (const key of ['category', 'subcategory', 'brand', 'availability', 'commissionType']) {
     const val = String(draft[key] || '').trim();
     if (val && val !== 'All') next.set(key, val);
     else next.delete(key);
   }
-  for (const key of ['minPrice', 'maxPrice', 'minDiscount', 'maxDiscount', 'minEarnings', 'maxEarnings']) {
+  for (const key of ['minPrice', 'maxPrice', 'minDiscount', 'maxDiscount', 'minEarnings', 'maxEarnings', 'minCommission', 'maxCommission']) {
     const val = draft[key];
     if (val !== null && val !== undefined && val !== '' && Number.isFinite(Number(val))) {
       next.set(key, String(roundPrice(Number(val))));
@@ -75,6 +149,7 @@ export function applyFilterDraft(params, draft = EMPTY_FILTER_DRAFT) {
     else next.delete(key);
   }
   next.delete('product');
+  next.delete('page');
   return next;
 }
 
@@ -82,6 +157,7 @@ export function resetFilterParams(params) {
   const next = new URLSearchParams(params);
   for (const key of FILTER_PARAM_KEYS) next.delete(key);
   next.delete('product');
+  next.delete('page');
   return next;
 }
 
@@ -140,23 +216,33 @@ export function buildCategoryHierarchy(catalog = []) {
   const categories = new Map();
   for (const product of catalog.filter(isCatalogProductEligible)) {
     const categoryKey = catalogCategoryId(product);
-    if (!categoryKey) continue;
+    const categoryName = String(product.category || '').trim().replace(/\s+/g, ' ');
+    if (!categoryKey || !categoryName) continue;
     if (!categories.has(categoryKey)) {
       categories.set(categoryKey, {
         id: categoryKey,
-        name: product.category,
+        name: categoryName,
         count: 0,
         subcategoriesMap: new Map(),
       });
     }
     const entry = categories.get(categoryKey);
+    entry.name = pickCategoryDisplayLabel(entry.name, categoryName);
     entry.count += 1;
-    if (normalizeSearchText(product.subCategory)) {
+    const subName = String(product.subCategory || '').trim().replace(/\s+/g, ' ');
+    if (subName || product.subCategoryRawId) {
       const subKey = catalogSubcategoryId(product);
+      if (!subKey) continue;
       if (!entry.subcategoriesMap.has(subKey)) {
-        entry.subcategoriesMap.set(subKey, { id: subKey, name: product.subCategory, count: 0 });
+        entry.subcategoriesMap.set(subKey, {
+          id: subKey,
+          name: subName || product.subCategoryRawId,
+          count: 0,
+        });
       }
-      entry.subcategoriesMap.get(subKey).count += 1;
+      const subEntry = entry.subcategoriesMap.get(subKey);
+      subEntry.name = pickCategoryDisplayLabel(subEntry.name, subName);
+      subEntry.count += 1;
     }
   }
   return [...categories.values()].map(({ subcategoriesMap, ...rest }) => ({
@@ -165,12 +251,145 @@ export function buildCategoryHierarchy(catalog = []) {
   }));
 }
 
+export function buildCommissionOptions(catalog = []) {
+  const eligible = catalog.filter(isCatalogProductEligible);
+  const percentageRates = eligible
+    .filter(p => p.commissionType === 'percentage' && Number.isFinite(p.rate) && p.rate > 0)
+    .map(p => p.rate);
+  const hasFixed = eligible.some(p => p.commissionType === 'fixed' && Number.isFinite(p.commissionValue) && p.commissionValue > 0);
+  const types = [];
+  if (percentageRates.length > 0) {
+    types.push({ value: 'percentage', label: 'Percentage commission (%)' });
+  }
+  if (hasFixed) {
+    types.push({ value: 'fixed', label: 'Fixed commission (₹)' });
+  }
+  return {
+    types,
+    hasPercentage: percentageRates.length > 0,
+    hasFixed,
+    minRate: percentageRates.length ? roundPrice(Math.min(...percentageRates)) : null,
+    maxRate: percentageRates.length ? roundPrice(Math.max(...percentageRates)) : null,
+  };
+}
+
+export function matchesCategoryToken(category, token) {
+  if (!category || !token) return false;
+  const normalizedToken = normalizeSearchText(token);
+  return category.id === normalizedToken || catalogFacetId(category.name) === normalizedToken;
+}
+
+export function matchesSubcategoryToken(subcategory, token) {
+  if (!subcategory || !token) return false;
+  const normalizedToken = normalizeSearchText(token);
+  return subcategory.id === normalizedToken || catalogFacetId(subcategory.name) === normalizedToken;
+}
+
+export function deriveNavigationAndChipsState({
+  params,
+  hierarchy = [],
+  brands = [],
+  availabilityLabels = {},
+  commissionTypeLabels = {},
+  filterLabels = {},
+  formatMoney = value => `₹${value}`,
+} = {}) {
+  const applied = parseDraftFromParams(params);
+  const categoryTokens = selectedFacets(applied.category);
+  const subcategoryTokens = selectedFacets(applied.subcategory);
+
+  const matchedCategories = categoryTokens
+    .map(token => hierarchy.find(cat => matchesCategoryToken(cat, token)))
+    .filter(Boolean);
+  const activeCategory = categoryTokens.length === 1 && matchedCategories.length === 1
+    ? matchedCategories[0]
+    : null;
+
+  const matchedSubcategories = activeCategory
+    ? subcategoryTokens
+        .map(token => activeCategory.subcategories.find(sub => matchesSubcategoryToken(sub, token)))
+        .filter(Boolean)
+    : [];
+  const activeSubcategory = activeCategory && subcategoryTokens.length === 1 && matchedSubcategories.length === 1
+    ? matchedSubcategories[0]
+    : null;
+
+  const extraFilterKeys = [
+    'brand', 'availability', 'commissionType',
+    'minPrice', 'maxPrice', 'minEarnings', 'maxEarnings',
+    'minCommission', 'maxCommission', 'minDiscount', 'maxDiscount',
+    'flash', 'trending', 'top',
+  ];
+  const choiceListKeys = new Set(['brand', 'availability', 'commissionType']);
+  const chips = [];
+
+  if (categoryTokens.length > 1 || (categoryTokens.length === 1 && !activeCategory)) {
+    for (const token of categoryTokens) {
+      const cat = hierarchy.find(item => matchesCategoryToken(item, token));
+      chips.push({
+        key: 'category',
+        value: token,
+        label: filterLabels.category || 'Category',
+        displayValue: cat?.name || token,
+      });
+    }
+  }
+
+  if (subcategoryTokens.length > 1 || (subcategoryTokens.length === 1 && !activeSubcategory)) {
+    for (const token of subcategoryTokens) {
+      const parent = hierarchy.find(item => item.subcategories.some(sub => matchesSubcategoryToken(sub, token)));
+      const sub = parent?.subcategories.find(item => matchesSubcategoryToken(item, token));
+      chips.push({
+        key: 'subcategory',
+        value: token,
+        label: filterLabels.subcategory || 'Subcategory',
+        displayValue: sub ? `${parent.name} › ${sub.name}` : token,
+      });
+    }
+  }
+
+  for (const key of extraFilterKeys) {
+    const rawVal = typeof params?.get === 'function' ? params.get(key) : params?.[key];
+    if (!rawVal) continue;
+    const entries = choiceListKeys.has(key) ? selectedFacets(rawVal) : [rawVal];
+    for (const value of entries) {
+      let displayValue = value;
+      if (key === 'brand') displayValue = brands.find(([id]) => id === value)?.[1] || value;
+      else if (key === 'availability') displayValue = availabilityLabels[value] || value;
+      else if (key === 'commissionType') displayValue = commissionTypeLabels[value] || value;
+      else if (['minPrice', 'maxPrice', 'minEarnings', 'maxEarnings'].includes(key)) {
+        const num = Number(value);
+        displayValue = Number.isFinite(num) ? formatMoney(num) : value;
+      } else if (['minDiscount', 'maxDiscount', 'minCommission', 'maxCommission'].includes(key)) {
+        displayValue = `${value}%`;
+      } else if (value === 'true') {
+        displayValue = '';
+      }
+      chips.push({
+        key,
+        value,
+        label: filterLabels[key] || key,
+        displayValue,
+      });
+    }
+  }
+
+  return {
+    applied,
+    activeCategory,
+    activeSubcategory,
+    chips,
+    activeAdvancedFilterCount: chips.length,
+    hasResettableFilters: chips.length > 0 || categoryTokens.length > 0 || subcategoryTokens.length > 0,
+  };
+}
+
 export function selectedFacets(value) {
   return String(value || '').split(',').map(normalizeSearchText).filter(Boolean);
 }
 
 export function getCategoryGroups(hierarchy, categoryIds) {
-  return hierarchy.filter(category => !categoryIds.length || categoryIds.includes(category.id));
+  return hierarchy.filter(category => !categoryIds.length || categoryIds.some(token => matchesCategoryToken(category, token)));
 }
 
 export function getSubcategoriesForSelection(hierarchy = [], selectedCategoryIds = []) {
@@ -187,8 +406,8 @@ export function scopeFilterDraft(draft, hierarchy) {
   const available = getSubcategoriesForSelection(hierarchy, categoryIds);
   return {
     ...draft,
-    subcategory: available.filter(sub => subcategoryIds.includes(sub.id)
-      || subcategoryIds.includes(normalizeSearchText(sub.name))).map(sub => sub.id).join(','),
+    subcategory: available.filter(sub => subcategoryIds.some(token => matchesSubcategoryToken(sub, token)
+      || token === normalizeSearchText(sub.name))).map(sub => sub.id).join(','),
   };
 }
 
@@ -227,18 +446,19 @@ export function buildDiscountOptions(catalog = []) {
 
 export function validateFilterDraft(draft = EMPTY_FILTER_DRAFT) {
   const ranges = [
-    ['minPrice', 'maxPrice', 'price'],
-    ['minDiscount', 'maxDiscount', 'discount'],
-    ['minEarnings', 'maxEarnings', 'earnings'],
+    ['minPrice', 'maxPrice', 'price', Infinity],
+    ['minDiscount', 'maxDiscount', 'discount', 100],
+    ['minEarnings', 'maxEarnings', 'earnings', Infinity],
+    ['minCommission', 'maxCommission', 'commission rate', 100],
   ];
-  for (const [minKey, maxKey, label] of ranges) {
+  for (const [minKey, maxKey, label, maxCap] of ranges) {
     const minVal = draft[minKey];
     const maxVal = draft[maxKey];
-    if (minVal !== null && minVal !== undefined && (!Number.isFinite(Number(minVal)) || Number(minVal) < 0)) {
-      return `Minimum ${label} cannot be negative.`;
+    if (minVal !== null && minVal !== undefined && (!Number.isFinite(Number(minVal)) || Number(minVal) < 0 || Number(minVal) > maxCap)) {
+      return `Invalid minimum ${label}.`;
     }
-    if (maxVal !== null && maxVal !== undefined && (!Number.isFinite(Number(maxVal)) || Number(maxVal) < 0)) {
-      return `Maximum ${label} cannot be negative.`;
+    if (maxVal !== null && maxVal !== undefined && (!Number.isFinite(Number(maxVal)) || Number(maxVal) < 0 || Number(maxVal) > maxCap)) {
+      return `Invalid maximum ${label}.`;
     }
     if (
       minVal !== null && minVal !== undefined

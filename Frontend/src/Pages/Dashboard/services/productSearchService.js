@@ -1,4 +1,9 @@
 import { productPresentation, productMoney } from '../product-catalog/components/productPresentation.js';
+import {
+  catalogCategoryId,
+  getPrimaryProductImage,
+  pickCategoryDisplayLabel,
+} from './productCatalogService.js';
 import { isCatalogProductEligible, normalizeSearchText } from './productEligibility.js';
 const defaultCatalog = [];
 
@@ -16,8 +21,7 @@ function normalizeText(value) {
 export function formatProductSearchItem(product) {
   if (!product || typeof product !== 'object') return null;
   const info = productPresentation(product);
-  const image = product.image
-    || (product.assetId ? `/affiliate/products/${product.assetId}.svg` : (!product.isApiProduct && product.id ? `/affiliate/products/${product.id}.svg` : ''));
+  const image = getPrimaryProductImage(product);
   return {
     id: product.id,
     name: product.name || 'Untitled Zaylo product',
@@ -95,11 +99,16 @@ export function getPopularCategories(catalog = defaultCatalog) {
   if (!Array.isArray(catalog)) return [];
   const counts = new Map();
   for (const product of catalog.filter(p => !p.isApiProduct || isCatalogProductEligible(p))) {
-    const category = typeof product?.category === 'string' ? product.category.trim() : '';
-    if (!category) continue;
-    counts.set(category, (counts.get(category) || 0) + 1);
+    const id = catalogCategoryId(product);
+    if (!id) continue;
+    if (!counts.has(id)) {
+      counts.set(id, { id, name: '', count: 0 });
+    }
+    const entry = counts.get(id);
+    entry.name = pickCategoryDisplayLabel(entry.name, product.category);
+    entry.count += 1;
   }
-  return [...counts.entries()].map(([name, count]) => ({ name, count }));
+  return [...counts.values()].filter(entry => Boolean(entry.name));
 }
 
 export function getEmptySearchSuggestions(catalog = defaultCatalog, { trendingLimit = DEFAULT_TRENDING_LIMIT } = {}) {

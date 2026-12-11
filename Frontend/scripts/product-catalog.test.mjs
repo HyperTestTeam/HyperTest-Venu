@@ -21,11 +21,14 @@ import {
   EMPTY_FILTER_DRAFT,
   applyFilterDraft,
   buildCategoryHierarchy,
+  buildCommissionOptions,
   buildDiscountOptions,
   clampMaxSliderValue,
   clampMinSliderValue,
   computePriceBounds,
+  deriveNavigationAndChipsState,
   formatProductCountLabel,
+  getListingPageConfig,
   getSubcategoriesForSelection,
   parseDraftFromParams,
   resetFilterParams,
@@ -33,6 +36,13 @@ import {
   selectStoreProducts,
   validateFilterDraft,
 } from '../src/Pages/Dashboard/product-catalog/storeFilterHelpers.js';
+import {
+  PRODUCTS_PER_PAGE,
+  buildPageParams,
+  getPaginationItems,
+  paginateItems,
+  parsePageNumber,
+} from '../src/Pages/Dashboard/product-catalog/paginationHelpers.js';
 
 const sampleApiProducts = [
   {
@@ -321,4 +331,118 @@ test('shared filters distinguish repeated subcategories and combine offer choice
   assert.deepEqual(catalogPageProducts(catalog, 'flash-deals').map(p => p.id), ['F']);
   assert.equal(scopeFilterDraft({ ...roundTrip, category: fashionGroup.id }, hierarchy).subcategory, fashionSub);
   assert.deepEqual(selectStoreProducts(catalog, { filters: { ...roundTrip, subcategory: fashionSub } }).map(p => p.id), ['F']);
+});
+
+test('pagination helpers partition requested catalog sizes without gaps or duplicates and reset page on filter changes', () => {
+  assert.equal(PRODUCTS_PER_PAGE, 9);
+  assert.equal(parsePageNumber(null), 1);
+  assert.equal(parsePageNumber('0'), 1);
+  assert.equal(parsePageNumber('-5'), 1);
+  assert.equal(parsePageNumber('abc'), 1);
+  assert.equal(parsePageNumber('2.5'), 1);
+  assert.equal(parsePageNumber('4'), 4);
+
+  for (const count of [0, 1, 8, 9, 10, 18, 19, 27]) {
+    const source = Array.from({ length: count }, (_, i) => `ID-${i + 1}`);
+    const expectedPages = Math.ceil(count / PRODUCTS_PER_PAGE);
+    const seen = [];
+    for (let page = 1; page <= Math.max(expectedPages, 1); page += 1) {
+      const res = paginateItems(source, page);
+      assert.equal(res.showPagination, count > PRODUCTS_PER_PAGE);
+      assert.equal(res.totalPages, expectedPages);
+      assert.equal(res.currentPage, expectedPages ? page : 1);
+      assert.equal(res.items.length, Math.min(PRODUCTS_PER_PAGE, count - (page - 1) * PRODUCTS_PER_PAGE));
+      assert.equal(res.rangeText, count
+        ? `Showing ${(page - 1) * PRODUCTS_PER_PAGE + 1}–${Math.min(page * PRODUCTS_PER_PAGE, count)} of ${count} ${count === 1 ? 'product' : 'products'}`
+        : '');
+      seen.push(...res.items);
+    }
+    assert.deepEqual(seen, source, `Expected exact non-overlapping partition for ${count} items`);
+
+    const clamped = paginateItems(source, 999);
+    assert.equal(clamped.currentPage, expectedPages || 1);
+  }
+
+  const empty = paginateItems([], 3);
+  assert.equal(empty.showPagination, false);
+  assert.equal(empty.totalPages, 0);
+  assert.equal(empty.items.length, 0);
+
+  assert.deepEqual(getPaginationItems(1, 13), [1, 2, 3, 'ellipsis-right', 13]);
+  assert.deepEqual(getPaginationItems(7, 13), [1, 'ellipsis-left', 6, 7, 8, 'ellipsis-right', 13]);
+  assert.deepEqual(getPaginationItems(13, 13), [1, 'ellipsis-left', 11, 12, 13]);
+
+  const withPage2 = buildPageParams(new URLSearchParams('q=kurti&sort=low'), 2);
+  assert.equal(withPage2.get('page'), '2');
+  assert.equal(withPage2.get('q'), 'kurti');
+  assert.equal(buildPageParams(withPage2, 1).has('page'), false);
+  assert.equal(applyFilterDraft(withPage2, { ...EMPTY_FILTER_DRAFT, category: 'women' }).has('page'), false);
+  assert.equal(resetFilterParams(withPage2).has('page'), false);
+});
+
+test('dynamic category hierarchy handles 20+ categories, duplicate casing, missing taxonomy, and removed selections', () => {
+  const catalog = [
+    ...Array.from({ length: 22 }, (_, i) => normalizeApiProduct({
+      ...sampleApiProducts[0],
+      product_id: `CAT-${i + 1}`,
+      product_name: `Item ${i + 1}`,
+      category: i === 0 ? '  fashion ' : i === 1 ? 'Fashion' : `Category With A Long Descriptive Title ${i + 1}`,
+      subcategory: i === 0 ? 'women' : i === 1 ? 'Women' : i < 4 ? 'Men' : '',
+      selling_price: String(100 + i * 50),
+      commission_type: i % 2 === 0 ? 'Fixed' : 'Percentage',
+      commission_value: i % 2 === 0 ? '100.00' : '12.00',
+    })),
+    normalizeApiProduct({
+      ...sampleApiProducts[0],
+      product_id: 'NO-CAT',
+      category: '',
+      subcategory: '',
+    }),
+  ];
+
+  const hierarchy = buildCategoryHierarchy(catalog);
+  // 21 unique dynamic categories (CAT-1 & CAT-2 merged under Fashion; NO-CAT excluded from category tabs)
+  assert.equal(hierarchy.length, 21);
+  const fashion = hierarchy.find(c => c.id === 'fashion');
+  assert.equal(fashion.name, 'Fashion');
+  assert.equal(fashion.count, 2);
+  assert.equal(fashion.subcategories.length, 1);
+  assert.equal(fashion.subcategories[0].name, 'Women');
+  assert.equal(fashion.subcategories[0].count, 2);
+  // Missing category stays visible in All products without creating an 'Uncategorized' tab
+  assert.equal(hierarchy.some(c => /uncategorized/i.test(c.name)), false);
+  assert.equal(selectStoreProducts(catalog, { page: 'store' }).length, 23);
+
+  // Commission filtering separates percentage rates from fixed commissions cleanly
+  const commOpts = buildCommissionOptions(catalog);
+  assert.equal(commOpts.hasFixed, true);
+  assert.equal(commOpts.hasPercentage, true);
+  assert.equal(commOpts.types.length, 2);
+  assert.equal(selectStoreProducts(catalog, { filters: { commissionType: 'fixed' } }).length, 11);
+  assert.equal(selectStoreProducts(catalog, { filters: { commissionType: 'percentage', minCommission: '10' } }).length, 11);
+
+  // Non-duplicate chips rule: single nav category + subcategory does not create redundant chips
+  const navOnlyState = deriveNavigationAndChipsState({
+    params: new URLSearchParams('category=fashion&subcategory=fashion::women'),
+    hierarchy,
+  });
+  assert.equal(navOnlyState.activeCategory?.id, 'fashion');
+  assert.equal(navOnlyState.activeSubcategory?.id, 'fashion::women');
+  assert.equal(navOnlyState.chips.length, 0);
+  assert.equal(navOnlyState.activeAdvancedFilterCount, 0);
+
+  // Multi-select categories, removed categories, and price filters remain visible & removable chips
+  const extraState = deriveNavigationAndChipsState({
+    params: new URLSearchParams('category=removed-cat&minPrice=200&commissionType=fixed'),
+    hierarchy,
+    commissionTypeLabels: { fixed: 'Fixed (₹)' },
+  });
+  assert.equal(extraState.activeCategory, null);
+  assert.equal(extraState.chips.length, 3);
+  assert.equal(extraState.activeAdvancedFilterCount, 3);
+
+  assert.equal(getListingPageConfig('store').allLabel, 'All products');
+  assert.equal(getListingPageConfig('flash-deals').allLabel, 'All deals');
+  assert.equal(getListingPageConfig('most-shared').allLabel, 'All deals');
+  assert.equal(getListingPageConfig('top-deals').allLabel, 'All deals');
 });

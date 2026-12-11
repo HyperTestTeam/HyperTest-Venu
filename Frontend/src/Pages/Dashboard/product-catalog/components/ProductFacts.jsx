@@ -1,52 +1,36 @@
-import { Layers, PackageCheck, Ruler, Wallet } from 'lucide-react';
-import { productPresentation, productMoney as money } from './productPresentation';
+import { Footprints, Gem, Layers, Ruler, Shirt, ShoppingBag, Sparkles, Tag } from 'lucide-react';
 
-export default function ProductFacts({ product }) {
-  const info = productPresentation(product);
-  const fabric = typeof product.qualityFabricType === 'string' ? product.qualityFabricType.trim() : '';
-  const size = typeof product.sizes === 'string' ? product.sizes.trim() : '';
-  const hasAvailability = product.isApiProduct && (product.inStock || Number.isFinite(product.stockQuantity));
-  const specs = [
-    { label: 'Fabric', value: fabric, Icon: Layers },
-    { label: 'Size', value: size, Icon: Ruler },
-    {
-      label: 'Availability',
-      value: hasAvailability ? (product.inStock && product.stockQuantity !== 0 ? 'In stock' : 'Out of stock') : '',
-      Icon: PackageCheck,
-    },
-  ].filter(spec => spec.value);
+const SPEC_ICONS = {
+  material: (domain) => {
+    if (domain === 'jewellery') return Gem;
+    if (domain === 'clothing') return Shirt;
+    if (domain === 'footwear') return Footprints;
+    if (domain === 'accessories') return ShoppingBag;
+    return Layers;
+  },
+  secondaryMaterial: () => Layers,
+  size: () => Ruler,
+  collection: () => Sparkles,
+  brand: () => Tag,
+};
+
+export default function ProductFacts({ specs }) {
+  if (!specs.length) return null;
+
   return (
-    <>
-      <div className="zp-product-prices">
-        <strong>{info.hasPrice ? money(product.price) : 'Price unavailable'}</strong>
-        {Number.isFinite(product.original) && product.original > 0 && (
-          <span className="zp-mrp">
-            MRP {info.hasPrice && product.original > product.price ? <del>{money(product.original)}</del> : money(product.original)}
-          </span>
-        )}
-        {info.discount > 0 && <span>{info.discount}% off</span>}
-      </div>
-
-      {info.hasPrice && Number.isFinite(product.original) && product.original > product.price && (
-        <p className="zp-customer-savings">You save {money(product.original - product.price)}</p>
-      )}
-
-      <div className="zp-potential">
-        <span><Wallet size={20} aria-hidden="true" /> Potential earnings</span>
-        <strong>{info.earnings ?? 'Unavailable'}</strong>
-        {info.earnings && <small>{info.earningsSubLabel}</small>}
-      </div>
-
-      {specs.length > 0 && (
-        <dl className="zp-product-attributes">
-          {specs.map(({ label, value, Icon }) => (
-            <div className="zp-product-spec" key={label}>
-              <dt><Icon size={18} aria-hidden="true" />{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </>
+    <dl className="zp-product-attributes">
+      {specs.map(({ key, label, value, domain }) => {
+        const Icon = SPEC_ICONS[key]?.(domain) || Tag;
+        return (
+          <div className="zp-product-spec" key={key}>
+            <dt>
+              <Icon size={16} aria-hidden="true" />
+              <span>{label}</span>
+            </dt>
+            <dd>{value}</dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }

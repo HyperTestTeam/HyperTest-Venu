@@ -12,24 +12,19 @@ from .views import (
     MyAccountAddressView,
     MyAccountNotificationView,
     MyAccountChangePasswordView,
+    AffiliateMembersExportView,
 )
 
 urlpatterns = [
 
-    # =====================================================
     # APPLICANT REGISTRATION
-    # =====================================================
-
     path(
         '',
         ApplicantRegistrationView.as_view(),
         name='applicant-registration'
     ),
 
-    # =====================================================
     # REGISTRATION OTP
-    # =====================================================
-
     path(
         'otp/request/',
         OTPRequestView.as_view(),
@@ -48,10 +43,7 @@ urlpatterns = [
         name='otp-resend'
     ),
 
-    # =====================================================
     # LOGIN OTP
-    # =====================================================
-
     path(
         'login/otp/request/',
         LoginOTPRequestView.as_view(),
@@ -64,21 +56,12 @@ urlpatterns = [
         name='login-otp-verify'
     ),
 
-    # =====================================================
-    # MY ACCOUNT - PROFILE
-    # GET / PATCH
-    # =====================================================
-
+    # MY ACCOUNT
     path(
         'my-account/',
         MyAccountProfileView.as_view(),
         name='my-account'
     ),
-
-    # =====================================================
-    # MY ACCOUNT - ADDRESS
-    # GET / PUT / PATCH
-    # =====================================================
 
     path(
         'address/',
@@ -86,21 +69,11 @@ urlpatterns = [
         name='my-account-address'
     ),
 
-    # =====================================================
-    # MY ACCOUNT - NOTIFICATIONS
-    # GET / PATCH
-    # =====================================================
-
     path(
         'notifications/',
         MyAccountNotificationView.as_view(),
         name='my-account-notifications'
     ),
-
-    # =====================================================
-    # MY ACCOUNT - CHANGE PASSWORD
-    # POST
-    # =====================================================
 
     path(
         'change-password/',
@@ -108,4 +81,10 @@ urlpatterns = [
         name='my-account-change-password'
     ),
 
+    # AFFILIATE MEMBERS EXPORT
+    path(
+        'affiliate-members/export/',
+        AffiliateMembersExportView.as_view(),
+        name='affiliate-members-export'
+    ),
 ]

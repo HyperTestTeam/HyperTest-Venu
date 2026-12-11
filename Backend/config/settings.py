@@ -183,3 +183,13 @@ RAZORPAYX_KEY_SECRET = os.getenv("RAZORPAYX_KEY_SECRET", "")
 RAZORPAYX_ACCOUNT_NUMBER = os.getenv("RAZORPAYX_ACCOUNT_NUMBER", "")
 
 RAZORPAYX_WEBHOOK_SECRET = os.getenv( "RAZORPAYX_WEBHOOK_SECRET","")
+
+# =========================================================
+# AFFILIATE MEMBERS SYNC
+# Used by Zaylo E-commerce backend
+# =========================================================
+
+AFFILIATE_SYNC_API_KEY = os.getenv(
+    "AFFILIATE_SYNC_API_KEY",
+    ""
+)

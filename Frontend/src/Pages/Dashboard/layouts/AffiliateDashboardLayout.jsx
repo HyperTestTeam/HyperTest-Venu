@@ -19,6 +19,12 @@ import '../styles/affiliate-dashboard-refinements.css';
 import { environment } from '../DashboardCompat';
 import { ROUTES, affiliatePath } from '../DashboardCompat';
 import { clearAuthSession, getAuthToken } from '../DashboardCompat';
+import { logoutFromServer } from '../../../Services/api';
+import {
+  getStoredAuthToken,
+  readStoredAuthSession,
+  subscribeAuthSession,
+} from '../../../Services/authSession';
 import { affiliateLinkService, clearAffiliateLinkSessionState } from '../services/affiliateLinkService';
 import { accountSessionStore, clearAccountSessionState, prefetchAccountSession } from '../../MyAccount/accountSessionStore';
 import { clearEarningsSessionState, earningsSessionStore, prefetchEarningsSession } from '../services/earningsSessionStore';
@@ -27,12 +33,14 @@ import { getInitialEarningsSummary } from '../services/earningsSummaryService';
 export default function AffiliateDashboardLayout() {
   const navigate = useNavigate(); const location = useLocation();
   const navigationType = useNavigationType();
-  const [auth] = useState(() => {
-    if (!environment.demoDashboardEnabled || !getAuthToken(sessionStorage)) return null;
+  const [auth, setAuth] = useState(() => {
+    const token = getAuthToken(sessionStorage);
+    if (!environment.demoDashboardEnabled || !token) return null;
+    const stored = readStoredAuthSession();
     return {
-      token: getAuthToken(sessionStorage) || '',
-      name: sessionStorage.getItem('zaylopeUserName')?.trim() || '',
-      email: sessionStorage.getItem('zaylopeEmail')?.trim() || '',
+      token,
+      name: stored.name?.trim() || '',
+      email: stored.email?.trim() || '',
     };
   });
   const [accountProfile, setAccountProfile] = useState(() =>
@@ -45,7 +53,30 @@ export default function AffiliateDashboardLayout() {
       ? earningsSessionStore.getEarningsState({ token: auth.token, email: auth.email })
       : { summary: getInitialEarningsSummary(), loading: false, refreshing: false, error: '', hasLoaded: false, lastUpdatedAt: null },
   );
-  const [hasToken] = useState(() => Boolean(getAuthToken(sessionStorage)));
+  const hasToken = Boolean(auth?.token);
+
+  useEffect(() => {
+    return subscribeAuthSession((eventType) => {
+      if (eventType === 'logout') {
+        clearAccountSessionState();
+        clearEarningsSessionState();
+        clearAffiliateLinkSessionState();
+        setAuth(null);
+        return;
+      }
+      const token = getStoredAuthToken();
+      if (!token) {
+        setAuth(null);
+        return;
+      }
+      const stored = readStoredAuthSession();
+      setAuth({
+        token,
+        name: stored.name?.trim() || '',
+        email: stored.email?.trim() || '',
+      });
+    });
+  }, []);
   const routeKey = `${location.pathname}${location.search}`;
   const [menuState, setMenuState] = useState({ open: false, routeKey: '' });
   const [panelState, setPanelState] = useState({ name: '', routeKey: '' });
@@ -168,7 +199,8 @@ export default function AffiliateDashboardLayout() {
   }, [panel, setPanel]);
   const dismissIntro = () => setOnboard(null);
   const copyText = async text => { try { await navigator.clipboard.writeText(text); setToast('Copied to clipboard'); } catch {setToast('Copy unavailable. Select and copy the link from its preview.');} };
-  const logout = () => {
+  const logout = async () => {
+    await logoutFromServer();
     clearAccountSessionState();
     clearEarningsSessionState();
     clearAffiliateLinkSessionState();

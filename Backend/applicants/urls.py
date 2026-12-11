@@ -9,6 +9,10 @@ from .views import (
     LoginOTPRequestView,
     LoginOTPVerifyView,
     GoogleLoginView,
+    TokenRefreshView,
+    LogoutView,
+    LogoutAllSessionsView,
+    SessionStatusView,
     MyAccountProfileView,
     MyAccountAddressView,
     MyAccountNotificationView,
@@ -69,6 +73,31 @@ urlpatterns = [
         'login/google/',
         GoogleLoginView.as_view(),
         name='google-login'
+    ),
+
+    # PERSISTENT SESSION / TOKEN REFRESH / LOGOUT
+    path(
+        'auth/refresh/',
+        TokenRefreshView.as_view(),
+        name='auth-token-refresh'
+    ),
+
+    path(
+        'auth/logout/',
+        LogoutView.as_view(),
+        name='auth-logout'
+    ),
+
+    path(
+        'auth/logout-all/',
+        LogoutAllSessionsView.as_view(),
+        name='auth-logout-all'
+    ),
+
+    path(
+        'auth/session/',
+        SessionStatusView.as_view(),
+        name='auth-session-status'
     ),
 
     # =====================================================

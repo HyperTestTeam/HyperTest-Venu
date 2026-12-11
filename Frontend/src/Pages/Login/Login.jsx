@@ -3,6 +3,12 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import GoogleSignInButton from "../../Components/GoogleSignIn/GoogleSignInButton";
 import API, { getApiErrorMessage, warmUpBackend } from "../../Services/api";
+import {
+    getStoredAuthToken,
+    isSessionRefreshExpired,
+    readStoredAuthSession,
+    saveAuthSession,
+} from "../../Services/authSession";
 import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 import { clearAuthSession } from "../Dashboard/DashboardCompat";
 import { accountSessionStore, clearAccountSessionState, isAuthInvalidError, prefetchAccountSession } from "../MyAccount/accountSessionStore";
@@ -23,11 +29,56 @@ function Login() {
         warmUpBackend();
     }, []);
 
+    useEffect(() => {
+        const stored = readStoredAuthSession();
+        if (!stored.token && !stored.refreshToken) return undefined;
+        if (!stored.email || isSessionRefreshExpired()) {
+            if (isSessionRefreshExpired()) {
+                clearAccountSessionState();
+                clearEarningsSessionState();
+                clearAuthSession(sessionStorage);
+            }
+            return undefined;
+        }
+
+        let active = true;
+        API.get("applicants/auth/session/")
+            .then(() => {
+                if (!active) return null;
+                const activeToken = getStoredAuthToken();
+                if (!activeToken) return null;
+                return accountSessionStore.loadProfile({
+                    token: activeToken,
+                    email: stored.email,
+                    force: true,
+                });
+            })
+            .then((profile) => {
+                if (!active || !profile) return;
+                if (
+                    String(profile.membership_id || "").trim() ||
+                    String(profile.membership_status || "").trim().toUpperCase() === "ACTIVE"
+                ) {
+                    const activeToken = getStoredAuthToken();
+                    prefetchEarningsSession({ token: activeToken, email: stored.email });
+                    navigate("/dashboard", { replace: true });
+                }
+            })
+            .catch(() => {
+                // Invalid or expired session is cleared automatically by the API interceptor.
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [navigate]);
+
     const completeAuthSession = (data, fallbackEmail = "") => {
-        if (!data?.token) {
+        if (!data?.token && !data?.access_token) {
             throw new Error("Authentication token was not received.");
         }
 
+        const accessToken = data.access_token || data.token;
         const cleanEmail = (data.email || data.user?.email || fallbackEmail).trim().toLowerCase();
         const preferredName =
             data.user?.full_name?.trim() ||
@@ -37,11 +88,9 @@ function Login() {
 
         clearAccountSessionState();
         clearEarningsSessionState();
-        sessionStorage.setItem("zaylopeToken", data.token);
-        sessionStorage.setItem("zaylopeEmail", cleanEmail);
-        sessionStorage.setItem("zaylopeUserName", preferredName);
-        prefetchAccountSession({ token: data.token, email: cleanEmail });
-        prefetchEarningsSession({ token: data.token, email: cleanEmail });
+        saveAuthSession(data, { email: cleanEmail, name: preferredName });
+        prefetchAccountSession({ token: accessToken, email: cleanEmail });
+        prefetchEarningsSession({ token: accessToken, email: cleanEmail });
 
         markIntroductionLogin(sessionStorage);
         navigate("/dashboard", { replace: true });
@@ -121,7 +170,8 @@ function Login() {
                 credential,
             });
             const data = response.data;
-            if (!data?.token) {
+            const accessToken = data?.access_token || data?.token;
+            if (!accessToken) {
                 throw new Error("Authentication token was not received.");
             }
 
@@ -134,18 +184,16 @@ function Login() {
 
             clearAccountSessionState();
             clearEarningsSessionState();
-            sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", cleanEmail);
-            sessionStorage.setItem("zaylopeUserName", preferredName);
+            saveAuthSession(data, { email: cleanEmail, name: preferredName });
 
             const profile = await accountSessionStore.loadProfile({
-                token: data.token,
+                token: accessToken,
                 email: cleanEmail,
                 force: true,
             });
 
             if (profile && (String(profile.membership_id || "").trim() || String(profile.membership_status || "").trim().toUpperCase() === "ACTIVE")) {
-                prefetchEarningsSession({ token: data.token, email: cleanEmail });
+                prefetchEarningsSession({ token: accessToken, email: cleanEmail });
                 markIntroductionLogin(sessionStorage);
                 navigate("/dashboard", { replace: true });
                 return;
@@ -178,7 +226,7 @@ function Login() {
                 return;
             }
 
-            if (isAuthInvalidError(error) || sessionStorage.getItem("zaylopeToken")) {
+            if (isAuthInvalidError(error) || getStoredAuthToken()) {
                 clearAccountSessionState();
                 clearEarningsSessionState();
                 clearAuthSession(sessionStorage);

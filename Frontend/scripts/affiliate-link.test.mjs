@@ -343,7 +343,7 @@ test('production mode fails closed and prefers backend affiliate URLs', async ()
   assert.equal(productionCalls, 0);
 
   // Production mode still prefers a backend-generated URL.
-  const backendUrl = `https://go.zaylope.com/r/${memberFor('user@example.com')}/VPmk1tjGsvsC?product=ZYL100001`;
+  const backendUrl = 'https://go.zaylope.com/VPmk1tjGsvsC';
   const withBackend = await prepareAs(prodDisabled, {
     userId: 'user@example.com',
     product: { id: 'ZYL100001', name: 'Verified Tote', uniqueId: 'VPmk1tjGsvsC', affiliateUrl: backendUrl },
@@ -509,7 +509,7 @@ test('localStorage quota/access error degrades cleanly to memory storage', async
   assert.equal(res.storageDegraded, true);
 });
 
-test('django API provider implements POST /api/v1/registrations/affiliate/links/ contract and fails closed', async () => {
+test('django API provider implements POST /api/v1/affiliate/links/ contract and fails closed', async () => {
   const calls = [];
   const djangoProvider = createDjangoAffiliateLinkProvider({
     apiClient: {
@@ -517,10 +517,10 @@ test('django API provider implements POST /api/v1/registrations/affiliate/links/
         calls.push({ endpoint, body });
         return {
           data: {
-            success: true,
-            created: true,
-            link: { id: 10, product_id: body.productId, membership_id: memberFor('affiliate@example.com'),
-              variant_id: '', unique_id: body.uniqueId, affiliate_url: body.affiliateUrl },
+            productId: body.productId,
+            uniqueId: 'ProdTok12345',
+            shortUrl: 'https://go.zaylope.com/ProdTok12345',
+            isNew: true,
           },
         };
       },
@@ -545,22 +545,18 @@ test('django API provider implements POST /api/v1/registrations/affiliate/links/
   const prodRes = await service.getOrCreateLink('ZYL100002');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].endpoint, AFFILIATE_LINKS_ENDPOINT);
-  assert.equal(AFFILIATE_LINKS_ENDPOINT, 'registrations/affiliate/links/');
-  assert.deepEqual(Object.keys(calls[0].body).sort(), ['affiliateUrl', 'productId', 'uniqueId']);
-  assert.equal(calls[0].body.productId, 'ZYL100002');
-  assert.match(calls[0].body.uniqueId, /^[A-Za-z0-9]{12}$/);
-  assert.equal(calls[0].body.affiliateUrl, `https://go.zaylope.com/r/${memberFor('affiliate@example.com')}/${calls[0].body.uniqueId}?product=ZYL100002`);
+  assert.deepEqual(calls[0].body, { productId: 'ZYL100002' });
   assert.equal(prodRes.status, 'ready');
   assert.equal(prodRes.isDemo, false);
-  assert.equal(prodRes.uniqueId, calls[0].body.uniqueId);
-  assert.equal(prodRes.shortUrl, calls[0].body.affiliateUrl);
+  assert.equal(prodRes.uniqueId, 'ProdTok12345');
+  assert.equal(prodRes.shortUrl, 'https://go.zaylope.com/ProdTok12345');
   assert.equal(prodRes.isNew, true);
 
   // Subsequent call uses cache with isNew: false
   const cachedRes = await service.getOrCreateLink('ZYL100002');
   assert.equal(calls.length, 1);
   assert.equal(cachedRes.isNew, false);
-  assert.equal(cachedRes.shortUrl, calls[0].body.affiliateUrl);
+  assert.equal(cachedRes.shortUrl, 'https://go.zaylope.com/ProdTok12345');
 
   // Demo mode does NOT call Django provider
   service.setAuthContext({
@@ -594,8 +590,8 @@ test('demo destination URL uses the public referral route and store redirects re
 
 test('production referral URLs require the configured HTTPS origin and a 12-character ID', () => {
   const origin = 'https://go.zaylope.example';
-  const url = 'https://go.zaylope.example/r/ZP-MEM-000001/VPmk1tjGsvsC?product=ZYL100001';
-  assert.equal(validateAffiliateResponseUrl(url, origin, 'VPmk1tjGsvsC', 'ZP-MEM-000001', 'ZYL100001'), url);
+  const url = 'https://go.zaylope.example/VPmk1tjGsvsC';
+  assert.equal(validateAffiliateResponseUrl(url, origin, 'VPmk1tjGsvsC'), url);
   assert.equal(validateAffiliateResponseUrl(url, 'http://go.zaylope.example', 'VPmk1tjGsvsC'), null);
   assert.equal(validateAffiliateResponseUrl('https://evil.example/VPmk1tjGsvsC', origin), null);
   assert.equal(validateAffiliateResponseUrl(`${url}?product=ZYL100001&demo=1`, origin), null);

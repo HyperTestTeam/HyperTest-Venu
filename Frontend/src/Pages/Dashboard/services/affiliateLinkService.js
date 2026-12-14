@@ -33,13 +33,8 @@ export function resolveProductionAffiliateUrl(product, referralOrigin = getConfi
   for (const field of BACKEND_URL_FIELDS) {
     const candidate = product[field];
     if (typeof candidate !== 'string' || !candidate.trim()) continue;
-    // Catalog URLs must still bind to the validated member and product.
-    if (!isValidMembershipId(membershipId)) continue;
-    try {
-      const uniqueId = product.uniqueId || product.unique_id || new URL(candidate).pathname.split('/').at(-1);
-      const validated = validateAffiliateResponseUrl(candidate, referralOrigin, uniqueId, membershipId, product.id);
-      if (validated) return validated;
-    } catch { /* Try the next candidate; malformed URLs never grant sharing. */ }
+    const validated = validateAffiliateResponseUrl(candidate, referralOrigin, '', membershipId, product.id);
+    if (validated) return validated;
   }
 
   return null;

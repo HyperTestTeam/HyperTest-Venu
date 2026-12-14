@@ -92,3 +92,13 @@ test('remote search service hook supports AbortSignal cancellation cleanly', asy
     err => err.name === 'AbortError',
   );
 });
+
+test('getPopularCategories deduplicates case/whitespace and builds safe facet IDs', () => {
+  const cats = getEmptySearchSuggestions([
+    { id: 'A', name: 'Scarf', category: 'fashion, accessories', price: 100, isTrending: true },
+    { id: 'B', name: 'Cap', category: 'Fashion,   Accessories', price: 150, isTrending: true },
+  ]).categories;
+  assert.equal(cats.length, 1);
+  assert.equal(cats[0].count, 2);
+  assert.equal(cats[0].id, 'fashion%2c accessories');
+});

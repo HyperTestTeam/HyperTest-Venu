@@ -91,7 +91,7 @@ export function useAffiliateLink({
     ? syncState
     : asyncResult.key === identityKey && asyncResult.state ? asyncResult.state : syncState;
 
-  const linkState = requestingKey === identityKey && baseState.status === 'idle'
+  const linkState = requestingKey === identityKey && baseState.status !== 'ready'
     ? { ...baseState, status: 'preparing' }
     : baseState;
 
@@ -184,13 +184,14 @@ export function useAffiliateLink({
       })
       .then(existing => {
         if (cancelled || !mountedRef.current || identityKeyRef.current !== identityKey) return;
-        if (existing) {
+        if (existing && (!autoPrepare || existing.status !== 'idle')) {
           setAsyncResult({ key: identityKey, state: recoverable(existing) });
           return;
         }
-        setAsyncResult({ key: identityKey, state: { ...INITIAL_STATE, productId, isDemo: Boolean(demoMode), mode: demoMode ? 'demo' : 'production' } });
         if (autoPrepare) {
           ensurePrepared();
+        } else {
+          setAsyncResult({ key: identityKey, state: { ...INITIAL_STATE, productId, isDemo: Boolean(demoMode), mode: demoMode ? 'demo' : 'production' } });
         }
       })
       .catch(() => {

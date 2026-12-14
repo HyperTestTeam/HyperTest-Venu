@@ -20,6 +20,7 @@ import {
   searchCatalogProducts,
 } from '../services/productSearchService';
 import {
+  catalogFacetId,
   loadCatalog,
   peekLoadedCatalog,
   subscribeCatalog,
@@ -127,9 +128,12 @@ export default function ProductSearchBar({
     go();
   };
 
-  const selectCategory = (categoryName) => {
+  const selectCategory = (category) => {
     onClose();
-    navigate(`${affiliatePath('store')}?category=${encodeURIComponent(categoryName)}`);
+    const categoryId = typeof category === 'string'
+      ? catalogFacetId(category)
+      : (category?.id || catalogFacetId(category?.name || ''));
+    navigate(`${affiliatePath('store')}?category=${encodeURIComponent(categoryId)}`);
     go();
   };
 
@@ -171,7 +175,7 @@ export default function ProductSearchBar({
       ? [
           ...recentSearches.map(term => ({ id: `recent-${term}`, run: () => applyRecentQuery(term) })),
           ...suggestions.trending.map(item => ({ id: `trending-${item.id}`, run: () => selectProduct(item) })),
-          ...suggestions.categories.map(cat => ({ id: `category-${cat.name}`, run: () => selectCategory(cat.name) })),
+          ...suggestions.categories.map(cat => ({ id: `category-${cat.id || cat.name}`, run: () => selectCategory(cat) })),
           { id: 'view-all-products', run: () => viewStore('') },
         ]
       : [
@@ -371,17 +375,17 @@ export default function ProductSearchBar({
                 </div>
                 <div className="af-search-chip-row">
                   {suggestions.categories.map(category => {
-                    const idx = actionIndex(`category-${category.name}`);
+                    const idx = actionIndex(`category-${category.id || category.name}`);
                     return (
                       <button
-                        key={category.name}
-                        id={`category-${category.name}`}
+                        key={category.id || category.name}
+                        id={`category-${category.id || category.name}`}
                         ref={el => { itemRefs.current[idx] = el; }}
                         type="button"
                         role="option"
                         aria-selected={activeIndex === idx}
                         className={activeIndex === idx ? 'af-search-chip is-category is-active' : 'af-search-chip is-category'}
-                        onClick={() => selectCategory(category.name)}
+                        onClick={() => selectCategory(category)}
                       >
                         <span>{category.name}</span>
                         <small>{category.count}</small>

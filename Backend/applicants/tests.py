@@ -8,8 +8,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Applicant, ApplicantOTP
+from .models import Applicant, ApplicantOTP, UserSession
 from .otp_service import hash_otp
+from .session_service import hash_session_token
 
 
 BREVO_TEST_SETTINGS = {
@@ -406,3 +407,165 @@ class GoogleLoginTests(APITestCase):
         mock_get.return_value = _mock_response(400, {"error_description": "Invalid Value"})
         with self.assertRaises(GoogleTokenInvalidError):
             verify_google_id_token("expired-jwt")
+
+
+class SessionManagementTests(APITestCase):
+    def setUp(self):
+        self.login_otp_verify_url = reverse("login-otp-verify")
+        self.refresh_url = reverse("auth-token-refresh")
+        self.logout_url = reverse("auth-logout")
+        self.logout_all_url = reverse("auth-logout-all")
+        self.session_status_url = reverse("auth-session-status")
+        self.my_account_url = reverse("my-account")
+        self.applicant = Applicant.objects.create(
+            full_name="Session User",
+            mobile_number="9876543210",
+            email="sessionuser@gmail.com",
+            email_verified=True,
+        )
+
+    def _login_with_otp(self, otp_code="123456"):
+        ApplicantOTP.objects.create(
+            applicant=self.applicant,
+            verification_type="email",
+            otp_hash=hash_otp(otp_code),
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+        return self.client.post(
+            self.login_otp_verify_url,
+            {"email": self.applicant.email, "otp": otp_code},
+            format="json",
+        )
+
+    def test_login_issues_persistent_session_with_hashed_tokens_and_expiry(self):
+        res = self._login_with_otp()
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("token", res.data)
+        self.assertIn("access_token", res.data)
+        self.assertIn("refresh_token", res.data)
+        self.assertIn("session_id", res.data)
+        self.assertIn("expires_at", res.data)
+        self.assertIn("refresh_expires_at", res.data)
+        self.assertGreater(res.data["expires_in"], 0)
+        self.assertGreater(res.data["refresh_expires_in"], res.data["expires_in"])
+
+        session = UserSession.objects.get(session_id=res.data["session_id"])
+        self.assertTrue(session.is_active)
+        self.assertEqual(session.access_token_hash, hash_session_token(res.data["access_token"]))
+        self.assertEqual(session.refresh_token_hash, hash_session_token(res.data["refresh_token"]))
+        self.assertNotEqual(session.access_token_hash, res.data["access_token"])
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {res.data['access_token']}")
+        status_res = self.client.get(self.session_status_url)
+        self.assertEqual(status_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(status_res.data["authenticated"])
+        self.assertEqual(status_res.data["session_id"], res.data["session_id"])
+
+    def test_access_expiry_refresh_rotation_and_session_expiry(self):
+        login_res = self._login_with_otp()
+        old_access = login_res.data["access_token"]
+        old_refresh = login_res.data["refresh_token"]
+        session = UserSession.objects.get(session_id=login_res.data["session_id"])
+
+        # Expire only the access token.
+        session.expires_at = timezone.now() - timedelta(minutes=1)
+        session.save(update_fields=["expires_at"])
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {old_access}")
+        expired_res = self.client.get(self.my_account_url)
+        self.assertEqual(expired_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Refresh rotates both tokens and restores access.
+        self.client.credentials()
+        refresh_res = self.client.post(
+            self.refresh_url,
+            {"refresh_token": old_refresh},
+            format="json",
+        )
+        self.assertEqual(refresh_res.status_code, status.HTTP_200_OK)
+        new_access = refresh_res.data["access_token"]
+        new_refresh = refresh_res.data["refresh_token"]
+        self.assertNotEqual(new_access, old_access)
+        self.assertNotEqual(new_refresh, old_refresh)
+
+        # Old refresh token cannot be reused.
+        replay_res = self.client.post(
+            self.refresh_url,
+            {"refresh_token": old_refresh},
+            format="json",
+        )
+        self.assertEqual(replay_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # New access token works.
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {new_access}")
+        profile_res = self.client.get(self.my_account_url)
+        self.assertEqual(profile_res.status_code, status.HTTP_200_OK)
+
+        # Expire the overall persistent session.
+        session.refresh_from_db()
+        session.refresh_expires_at = timezone.now() - timedelta(minutes=1)
+        session.save(update_fields=["refresh_expires_at"])
+
+        expired_session_api = self.client.get(self.my_account_url)
+        self.assertEqual(expired_session_api.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.credentials()
+        expired_refresh_res = self.client.post(
+            self.refresh_url,
+            {"refresh_token": new_refresh},
+            format="json",
+        )
+        self.assertEqual(expired_refresh_res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(expired_refresh_res.data["code"], "session_expired")
+
+    def test_logout_revokes_session_and_rejects_tokens(self):
+        login_res = self._login_with_otp()
+        access = login_res.data["access_token"]
+        refresh = login_res.data["refresh_token"]
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {access}")
+        logout_res = self.client.post(self.logout_url, {}, format="json")
+        self.assertEqual(logout_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(logout_res.data["logged_out"])
+
+        # Subsequent requests and refreshes with revoked tokens fail.
+        self.assertEqual(self.client.get(self.my_account_url).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.client.credentials()
+        self.assertEqual(
+            self.client.post(self.refresh_url, {"refresh_token": refresh}, format="json").status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+        # Unauthenticated logout returns 401.
+        self.assertEqual(self.client.post(self.logout_url, {}, format="json").status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_logout_with_expired_access_token_and_valid_refresh_token(self):
+        login_res = self._login_with_otp()
+        access = login_res.data["access_token"]
+        refresh = login_res.data["refresh_token"]
+        session = UserSession.objects.get(session_id=login_res.data["session_id"])
+        session.expires_at = timezone.now() - timedelta(minutes=2)
+        session.save(update_fields=["expires_at"])
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {access}")
+        logout_res = self.client.post(
+            self.logout_url,
+            {"refresh_token": refresh},
+            format="json",
+        )
+        self.assertEqual(logout_res.status_code, status.HTTP_200_OK)
+        session.refresh_from_db()
+        self.assertFalse(session.is_active)
+
+    def test_logout_all_sessions_revokes_all_user_sessions(self):
+        res1 = self._login_with_otp("111111")
+        res2 = self._login_with_otp("222222")
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {res1.data['access_token']}")
+        logout_all_res = self.client.post(self.logout_all_url, {}, format="json")
+        self.assertEqual(logout_all_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(logout_all_res.data["revoked_sessions"], 2)
+
+        self.assertEqual(self.client.get(self.my_account_url).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {res2.data['access_token']}")
+        self.assertEqual(self.client.get(self.my_account_url).status_code, status.HTTP_401_UNAUTHORIZED)

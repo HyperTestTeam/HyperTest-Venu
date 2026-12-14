@@ -294,9 +294,11 @@ def create_razorpayx_payout(*, withdrawal, applicant, upi_id="", bank_details=No
     )
 
 
-def fetch_razorpayx_payout(payout_id):
+def fetch_razorpayx_payout(payout_id, timeout=None):
     """Fetch current RazorpayX payout details by payout ID."""
     config = get_razorpayx_config()
+    if timeout is not None:
+        config = {**config, "timeout": timeout}
     return _razorpayx_request(
         "GET",
         f"/payouts/{payout_id}",

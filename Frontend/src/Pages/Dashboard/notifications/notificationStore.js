@@ -1,4 +1,4 @@
-import API from '../../../Services/api';
+import { getCouponCoins, getWithdrawals } from '../services/earningsService';
 import { initialNotifications } from './notificationMockData';
 
 const STORAGE_PREFIX = 'zaylopeNotifications:';
@@ -172,8 +172,8 @@ export async function syncBackendNotifications() {
   syncInFlight = (async () => {
     try {
       const [coinsRes, withdrawalsRes] = await Promise.allSettled([
-        API.get('registrations/coupon-coins/', { timeout: 10000 }),
-        API.get('registrations/withdrawals/', { timeout: 10000 }),
+        getCouponCoins({ timeout: 25_000 }),
+        getWithdrawals({ sync: false, timeout: 25_000 }),
       ]);
 
       const seen = readSeenSet();

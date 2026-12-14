@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import API from "../../Services/api";
 import { earningsSessionStore } from "../Dashboard/services/earningsSessionStore";
+import { getCouponCoins, getWithdrawals } from "../Dashboard/services/earningsService";
 import { pushNotification } from "../Dashboard/notifications/notificationStore";
 import "./MyEarnings.css";
 
@@ -296,8 +297,9 @@ function TablePagination({
 }
 
 function MyEarnings({ demoMode = false }) {
-    const token = sessionStorage.getItem("zaylopeToken") || "";
-    const email = sessionStorage.getItem("zaylopeEmail") || "";
+    const storage = typeof sessionStorage !== "undefined" ? sessionStorage : null;
+    const token = storage?.getItem("zaylopeToken") || "";
+    const email = storage?.getItem("zaylopeEmail") || "";
     const cachedWallet = readWalletCache(email);
 
     const [wallet, setWallet] = useState(() => cachedWallet?.wallet || {
@@ -311,6 +313,13 @@ function MyEarnings({ demoMode = false }) {
     });
 
     const [withdrawals, setWithdrawals] = useState(() => cachedWallet?.withdrawals || []);
+
+    // Coupon states
+    const [coupons, setCoupons] = useState([]);
+    const [couponGenerating, setCouponGenerating] = useState(false);
+    const [couponError, setCouponError] = useState("");
+    const [couponMessage, setCouponMessage] = useState("");
+    const [copiedCoupon, setCopiedCoupon] = useState("");
 
     const [amount, setAmount] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("BANK");
@@ -352,77 +361,189 @@ function MyEarnings({ demoMode = false }) {
     }, [demoMode, token, email]);
 
     // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals independently
-    const fetchAllData = useCallback(async (_attempt = 0, { force = false } = {}) => {
-        const hasWalletCache = Boolean(readWalletCache(email)?.wallet);
-        const hasWithdrawalsCache = Boolean(readWalletCache(email)?.withdrawals);
-        const hasEarningsCache = Boolean(readWalletCache(email)?.earnings) ||
-            earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
+    
+const fetchAllData = useCallback(async (_attempt = 0, { force = false } = {}) => {
+    const currentCache = readWalletCache(email);
 
-        if (!hasWalletCache) setWalletLoading(true);
-        if (!hasWithdrawalsCache) setWithdrawalsLoading(true);
-        if (!hasEarningsCache) setEarningsLoading(true);
-        setRefreshing(true);
-        setError("");
+    const hasWalletCache = Boolean(currentCache?.wallet);
+    const hasWithdrawalsCache = Boolean(currentCache?.withdrawals);
+    const hasEarningsCache =
+        Boolean(currentCache?.earnings) ||
+        earningsSessionStore.getEarningsState({ token, email }).hasLoaded;
 
-        const walletReq = API.get("registrations/coupon-coins/", { timeout: 12000 })
-            .then((res) => {
-                const data = res.data;
-                const nextWallet = {
-                    balance: data.balance ?? 0,
-                    transactions: data.transactions ?? [],
-                };
-                setWallet(nextWallet);
-                writeWalletCache(email, { wallet: nextWallet });
-            })
-            .catch((err) => {
-                if (!readWalletCache(email)?.wallet) {
-                    setError(
-                        err?.response?.data?.message ||
-                        "Unable to load Coupon Coin details."
-                    );
-                }
-            })
-            .finally(() => {
-                setWalletLoading(false);
-            });
+    if (!hasWalletCache) setWalletLoading(true);
+    if (!hasWithdrawalsCache) setWithdrawalsLoading(true);
+    if (!hasEarningsCache) setEarningsLoading(true);
 
-        const earningsReq = earningsSessionStore
-            .loadEarnings({ token, email, force })
-            .then((res) => {
-                if (res?.raw) {
-                    setEarnings(res.raw);
-                    writeWalletCache(email, { earnings: res.raw });
-                }
-            })
-            .finally(() => {
-                setEarningsLoading(false);
-            });
+    setRefreshing(true);
+    setError("");
 
-        const withdrawalsReq = API.get("registrations/withdrawals/", { timeout: 12000 })
-            .then((res) => {
-                const nextWithdrawals = res.data?.withdrawals ?? [];
-                setWithdrawals(nextWithdrawals);
-                writeWalletCache(email, { withdrawals: nextWithdrawals });
-            })
-            .catch(() => {
-                // Keep cached withdrawals if present
-            })
-            .finally(() => {
-                setWithdrawalsLoading(false);
-            });
+    try {
+        const results = await Promise.allSettled([
+            API.get("registrations/coupon-coins/"),
+            API.get("registrations/earnings/"),
+            API.get("registrations/withdrawals/"),
+            API.get("registrations/coupons/"),
+        ]);
 
-        try {
-            await Promise.allSettled([walletReq, earningsReq, withdrawalsReq]);
-        } finally {
-            setRefreshing(false);
+        // Coupon Coin Wallet
+        if (results[0].status === "fulfilled") {
+            const data = results[0].value.data;
+
+            const updatedWallet = {
+                balance: data.balance ?? 0,
+                transactions: data.transactions ?? [],
+            };
+
+            setWallet(updatedWallet);
+            writeWalletCache(email, { wallet: updatedWallet });
+        } else {
+            console.error("Coupon Coins API error:", results[0].reason);
+
+            setError(
+                results[0].reason?.response?.data?.message ||
+                "Unable to load Coupon Coin details."
+            );
         }
-    }, [token, email]);
+
+        // Affiliate Earnings
+        if (results[1].status === "fulfilled") {
+            const data = results[1].value.data;
+
+            const updatedEarnings = {
+                total_earnings: data.total_earnings ?? 0,
+                available_balance: data.available_balance ?? 0,
+                pending_withdrawal: data.pending_withdrawal ?? 0,
+                withdrawn_balance: data.withdrawn_balance ?? 0,
+            };
+
+            setEarnings(updatedEarnings);
+            writeWalletCache(email, { earnings: updatedEarnings });
+        } else {
+            console.error("Affiliate Earnings API error:", results[1].reason);
+        }
+
+        // Withdrawal History
+        if (results[2].status === "fulfilled") {
+            const data = results[2].value.data;
+            const updatedWithdrawals = data.withdrawals ?? [];
+
+            setWithdrawals(updatedWithdrawals);
+            writeWalletCache(email, { withdrawals: updatedWithdrawals });
+        } else {
+            console.error("Withdrawal API error:", results[2].reason);
+        }
+
+        // Generated Coupon History
+        if (results[3].status === "fulfilled") {
+            const data = results[3].value.data;
+            setCoupons(data.coupons ?? []);
+        } else {
+            console.error("Generated Coupons API error:", results[3].reason);
+        }
+
+    } catch (err) {
+        console.error("My Earnings API error:", err);
+
+        setError(
+            err.response?.data?.message ||
+            "Unable to load earnings details."
+        );
+
+    } finally {
+        setWalletLoading(false);
+        setEarningsLoading(false);
+        setWithdrawalsLoading(false);
+        setRefreshing(false);
+    }
+}, [token, email]);
+
 
     useEffect(() => {
         if (demoMode || !token) return undefined;
         const timer = Promise.resolve().then(() => fetchAllData(0));
         return () => void timer;
     }, [demoMode, token, fetchAllData]);
+
+    // ==========================================
+    // GENERATE COUPON
+    // ==========================================
+
+    const handleGenerateCoupon = async () => {
+        setCouponError("");
+        setCouponMessage("");
+        setCopiedCoupon("");
+
+        try {
+            setCouponGenerating(true);
+
+            const response = await API.post(
+                "registrations/coupons/generate/",
+                {}
+            );
+
+            const data = response.data;
+
+            if (!data.success || !data.coupon?.coupon_code) {
+                throw new Error(
+                    data.message || "Unable to generate coupon."
+                );
+            }
+
+            const newCoupon = data.coupon;
+
+            // Display the newly generated coupon immediately.
+            // The backend permanently stores every generated coupon.
+            setCoupons((previousCoupons) => [
+                newCoupon,
+                ...previousCoupons.filter(
+                    (coupon) => coupon.id !== newCoupon.id
+                ),
+            ]);
+
+            setCouponMessage(
+                data.message || "Coupon generated successfully."
+            );
+
+        } catch (err) {
+            console.error(
+                "Coupon generation error:",
+                err.response?.data || err
+            );
+
+            setCouponError(
+                err.response?.data?.message ||
+                err.message ||
+                "Unable to generate coupon. Please try again."
+            );
+
+        } finally {
+            setCouponGenerating(false);
+        }
+    };
+
+    // ==========================================
+    // COPY COUPON CODE
+    // ==========================================
+
+    const handleCopyCoupon = async (couponCode) => {
+        try {
+            await navigator.clipboard.writeText(couponCode);
+
+            setCopiedCoupon(couponCode);
+
+            setTimeout(() => {
+                setCopiedCoupon("");
+            }, 2000);
+
+        } catch (err) {
+            console.error("Copy coupon error:", err);
+
+            setCouponError(
+                "Unable to copy automatically. Please select and copy the code."
+            );
+        }
+    };
 
     // ==========================================
     // FORMAT DATE
@@ -448,6 +569,16 @@ function MyEarnings({ demoMode = false }) {
         return Number(value || 0).toLocaleString("en-IN", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
+        });
+    };
+
+    // ==========================================
+    // FORMAT COUPON COINS
+    // ==========================================
+
+    const formatCoins = (value) => {
+        return Number(value || 0).toLocaleString("en-IN", {
+            maximumFractionDigits: 0,
         });
     };
 
@@ -532,13 +663,7 @@ function MyEarnings({ demoMode = false }) {
             setAmount("");
             setUpiId("");
 
-            pushNotification({
-                title: "Withdrawal request submitted",
-                text: `₹${withdrawalAmount.toFixed(2)} via ${paymentMethod === "BANK" ? "Bank Account" : "UPI"} (${withdrawalStatus || "PROCESSING"}).`,
-                category: "Earnings",
-                actionLabel: "View My Earnings",
-                actionRoute: "earnings",
-            });
+            await fetchAllData();
 
             await fetchAllData(0, { force: true });
         } catch (err) {
@@ -608,8 +733,8 @@ function MyEarnings({ demoMode = false }) {
 
                 <button
                     className="z-earnings-refresh"
-                    onClick={() => fetchAllData(0, { force: true })}
-                    disabled={refreshing}
+                    onClick={fetchAllData}
+                    disabled={refreshing || submitting || couponGenerating}
                 >
                     {refreshing ? "Refreshing..." : "Refresh"}
                 </button>
@@ -618,6 +743,7 @@ function MyEarnings({ demoMode = false }) {
             {/* Earnings Cards */}
             <div className="z-earnings-cards">
 
+                {/* Affiliate Earnings */}
                 <div className="z-earnings-card">
                     <div className="z-earnings-card-icon">
                         ₹
@@ -638,23 +764,69 @@ function MyEarnings({ demoMode = false }) {
                     </div>
                 </div>
 
+                {/* Coupon Coin Balance */}
                 <div className="z-earnings-card z-coupon-card">
                     <div className="z-earnings-card-icon">
                         🪙
                     </div>
 
-                    <div>
+                    <div className="z-coupon-card-content">
                         <p>Coupon Coin Balance</p>
 
                         <h3>
                             {walletLoading
                                 ? "Loading..."
-                                : formatAmount(wallet.balance)}
+                                : formatCoins(wallet.balance)}
                         </h3>
 
-                        <span>
-                            Available for shopping in ZayloPe Store
-                        </span>
+                        <button
+                            type="button"
+                            className="z-generate-coupon-btn"
+                            onClick={handleGenerateCoupon}
+                            disabled={couponGenerating || walletLoading}
+                        >
+                            {couponGenerating
+                                ? "Generating..."
+                                : "Generate Coupon"}
+                        </button>
+
+                        {couponMessage && (
+                            <p className="z-coupon-success">
+                                {couponMessage}
+                            </p>
+                        )}
+
+                        {couponError && (
+                            <p className="z-coupon-error">
+                                {couponError}
+                            </p>
+                        )}
+
+                        {coupons.length > 0 && (
+                            <div className="z-generated-coupon">
+                                <p>Your Generated Coupon</p>
+
+                                <div className="z-generated-coupon-code">
+                                    <strong>
+                                        {coupons[0].coupon_code}
+                                    </strong>
+
+                                    <button
+                                        type="button"
+                                        className="z-copy-coupon-btn"
+                                        onClick={() =>
+                                            handleCopyCoupon(
+                                                coupons[0].coupon_code
+                                            )
+                                        }
+                                    >
+                                        {copiedCoupon === coupons[0].coupon_code
+                                            ? "Copied!"
+                                            : "Copy"}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
 

@@ -7,6 +7,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 BANK_ENCRYPTION_KEY = os.getenv("BANK_ENCRYPTION_KEY")
 
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
@@ -155,10 +156,25 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.AllowAny',
     ],
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
+        'applicants.authentication.ExpiringSessionTokenAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
 }
+
+# Persistent Session & Token Expiry Configuration
+SESSION_COOKIE_AGE = int(os.getenv("SESSION_COOKIE_AGE", 60 * 60 * 24 * 30))
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_SAVE_EVERY_REQUEST = False
+
+AUTH_ACCESS_TOKEN_LIFETIME_MINUTES = int(
+    os.getenv("AUTH_ACCESS_TOKEN_LIFETIME_MINUTES", 60)
+)
+AUTH_REFRESH_TOKEN_LIFETIME_DAYS = int(
+    os.getenv("AUTH_REFRESH_TOKEN_LIFETIME_DAYS", 30)
+)
+AUTH_MAX_SESSIONS_PER_USER = int(
+    os.getenv("AUTH_MAX_SESSIONS_PER_USER", 10)
+)
 
 
 # Media Files

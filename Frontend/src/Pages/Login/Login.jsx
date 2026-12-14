@@ -4,9 +4,9 @@ import { Link, useNavigate } from "react-router-dom";
 import GoogleSignInButton from "../../Components/GoogleSignIn/GoogleSignInButton";
 import API, { getApiErrorMessage, warmUpBackend } from "../../Services/api";
 import BrandLogo from '../../Components/BrandLogo/BrandLogo';
-import { clearAuthSession } from "../Dashboard/DashboardCompat";
-import { accountSessionStore, clearAccountSessionState, isAuthInvalidError, prefetchAccountSession } from "../MyAccount/accountSessionStore";
-import { clearEarningsSessionState, prefetchEarningsSession } from "../Dashboard/services/earningsSessionStore";
+import { authSession } from '../../auth/session.js';
+import { safeReturnPath } from '../../auth/contract.js';
+import { useLocation } from 'react-router-dom';
 import "./Login.css";
 import { markIntroductionLogin } from "../Dashboard/utils/onboarding";
 
@@ -15,36 +15,21 @@ function Login() {
     const [otp, setOtp] = useState("");
     const [otpSent, setOtpSent] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [message, setMessage] = useState("");
+    const [message, setMessage] = useState(() => authSession.getLogoutNotice() ? 'Signed out on this device. Server revocation could not be confirmed.' : '');
 
     const navigate = useNavigate();
+    const location = useLocation();
 
     useEffect(() => {
+        authSession.clearLogoutNotice();
         warmUpBackend();
     }, []);
 
-    const completeAuthSession = (data, fallbackEmail = "") => {
-        if (!data?.token) {
-            throw new Error("Authentication token was not received.");
+    const completeAuthSession = async (data, fallbackEmail = "") => {
+        const state = await authSession.signIn(data, fallbackEmail, () => markIntroductionLogin(sessionStorage));
+        if (state.status === 'AUTHENTICATED') {
+            navigate(safeReturnPath(location.state?.returnTo), { replace: true });
         }
-
-        const cleanEmail = (data.email || data.user?.email || fallbackEmail).trim().toLowerCase();
-        const preferredName =
-            data.user?.full_name?.trim() ||
-            data.user?.name?.trim() ||
-            data.user?.first_name?.trim() ||
-            cleanEmail.split("@")[0];
-
-        clearAccountSessionState();
-        clearEarningsSessionState();
-        sessionStorage.setItem("zaylopeToken", data.token);
-        sessionStorage.setItem("zaylopeEmail", cleanEmail);
-        sessionStorage.setItem("zaylopeUserName", preferredName);
-        prefetchAccountSession({ token: data.token, email: cleanEmail });
-        prefetchEarningsSession({ token: data.token, email: cleanEmail });
-
-        markIntroductionLogin(sessionStorage);
-        navigate("/dashboard", { replace: true });
     };
 
     // SEND LOGIN OTP
@@ -96,7 +81,7 @@ function Login() {
                 otp: otp.trim(),
             });
 
-            completeAuthSession(response.data, cleanEmail);
+            await completeAuthSession(response.data, cleanEmail);
 
         } catch (error) {
             setMessage(getApiErrorMessage(error, "OTP verification failed."));
@@ -120,49 +105,7 @@ function Login() {
             const response = await API.post("applicants/login/google/", {
                 credential,
             });
-            const data = response.data;
-            if (!data?.token) {
-                throw new Error("Authentication token was not received.");
-            }
-
-            const cleanEmail = (data.email || data.user?.email || "").trim().toLowerCase();
-            const preferredName =
-                data.user?.full_name?.trim() ||
-                data.user?.name?.trim() ||
-                data.user?.first_name?.trim() ||
-                cleanEmail.split("@")[0];
-
-            clearAccountSessionState();
-            clearEarningsSessionState();
-            sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", cleanEmail);
-            sessionStorage.setItem("zaylopeUserName", preferredName);
-
-            const profile = await accountSessionStore.loadProfile({
-                token: data.token,
-                email: cleanEmail,
-                force: true,
-            });
-
-            if (profile && (String(profile.membership_id || "").trim() || String(profile.membership_status || "").trim().toUpperCase() === "ACTIVE")) {
-                prefetchEarningsSession({ token: data.token, email: cleanEmail });
-                markIntroductionLogin(sessionStorage);
-                navigate("/dashboard", { replace: true });
-                return;
-            }
-
-            if (profile) {
-                navigate("/register", {
-                    replace: true,
-                    state: { googleOnboarding: true, profile },
-                });
-                return;
-            }
-
-            clearAccountSessionState();
-            clearEarningsSessionState();
-            clearAuthSession(sessionStorage);
-            setMessage("Unable to verify your account status. Please try again.");
+            await completeAuthSession(response.data);
         } catch (error) {
             const data = error.response?.data;
             if (error.response?.status === 404 && data?.needs_registration) {
@@ -176,12 +119,6 @@ function Login() {
                     },
                 });
                 return;
-            }
-
-            if (isAuthInvalidError(error) || sessionStorage.getItem("zaylopeToken")) {
-                clearAccountSessionState();
-                clearEarningsSessionState();
-                clearAuthSession(sessionStorage);
             }
 
             setMessage(

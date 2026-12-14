@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { authSession } from '../../../auth/session.js';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import AffiliateHeader from '../navigation/AffiliateHeader';
 import AffiliateSidebar from '../navigation/AffiliateSidebar';
@@ -18,23 +19,16 @@ import '../styles/affiliate-dashboard.css';
 import '../styles/affiliate-dashboard-refinements.css';
 import { environment } from '../DashboardCompat';
 import { ROUTES, affiliatePath } from '../DashboardCompat';
-import { clearAuthSession, getAuthToken } from '../DashboardCompat';
-import { affiliateLinkService, clearAffiliateLinkSessionState } from '../services/affiliateLinkService';
-import { accountSessionStore, clearAccountSessionState, prefetchAccountSession } from '../../MyAccount/accountSessionStore';
-import { clearEarningsSessionState, earningsSessionStore, prefetchEarningsSession } from '../services/earningsSessionStore';
+import { getAuthToken } from '../DashboardCompat';
+import { affiliateLinkService } from '../services/affiliateLinkService';
+import { accountSessionStore, prefetchAccountSession } from '../../MyAccount/accountSessionStore';
+import { earningsSessionStore, prefetchEarningsSession } from '../services/earningsSessionStore';
 import { getInitialEarningsSummary } from '../services/earningsSummaryService';
 
 export default function AffiliateDashboardLayout() {
   const navigate = useNavigate(); const location = useLocation();
   const navigationType = useNavigationType();
-  const [auth] = useState(() => {
-    if (!environment.demoDashboardEnabled || !getAuthToken(sessionStorage)) return null;
-    return {
-      token: getAuthToken(sessionStorage) || '',
-      name: sessionStorage.getItem('zaylopeUserName')?.trim() || '',
-      email: sessionStorage.getItem('zaylopeEmail')?.trim() || '',
-    };
-  });
+  const auth = useSyncExternalStore(authSession.subscribe, authSession.getSnapshot);
   const [accountProfile, setAccountProfile] = useState(() =>
     auth?.token && auth?.email
       ? accountSessionStore.peekDisplayProfile({ token: auth.token, email: auth.email })?.data || null
@@ -45,7 +39,8 @@ export default function AffiliateDashboardLayout() {
       ? earningsSessionStore.getEarningsState({ token: auth.token, email: auth.email })
       : { summary: getInitialEarningsSummary(), loading: false, refreshing: false, error: '', hasLoaded: false, lastUpdatedAt: null },
   );
-  const [hasToken] = useState(() => Boolean(getAuthToken(sessionStorage)));
+  const hasToken = Boolean(auth?.token);
+
   const routeKey = `${location.pathname}${location.search}`;
   const [menuState, setMenuState] = useState({ open: false, routeKey: '' });
   const [panelState, setPanelState] = useState({ name: '', routeKey: '' });
@@ -168,12 +163,9 @@ export default function AffiliateDashboardLayout() {
   }, [panel, setPanel]);
   const dismissIntro = () => setOnboard(null);
   const copyText = async text => { try { await navigator.clipboard.writeText(text); setToast('Copied to clipboard'); } catch {setToast('Copy unavailable. Select and copy the link from its preview.');} };
-  const logout = () => {
-    clearAccountSessionState();
-    clearEarningsSessionState();
-    clearAffiliateLinkSessionState();
-    clearAuthSession(sessionStorage);
-    navigate(ROUTES.login,{replace:true});
+  const logout = async () => {
+    await authSession.logout();
+    navigate('/login', { replace: true });
   };
   useLayoutEffect(() => {
     if (!auth?.token || !auth?.email?.trim()) return;

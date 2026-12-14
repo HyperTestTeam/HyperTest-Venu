@@ -1,3 +1,5 @@
+import { onboardingRequired } from '../../auth/contract.js';
+import { authSession } from '../../auth/session.js';
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -22,7 +24,6 @@ import API, { getApiErrorMessage, warmUpBackend } from "../../Services/api";
 import {
     getStoredAuthToken,
     getStoredAuthValue,
-    saveAuthSession,
 } from "../../Services/authSession";
 
 function extractIndianMobileDigits(value) {
@@ -38,13 +39,7 @@ function isValidIndianMobile(value) {
 }
 
 function hasActiveMembership(profile) {
-    const membershipId = typeof profile?.membership_id === "string"
-        ? profile.membership_id.trim()
-        : "";
-    const membershipStatus = typeof profile?.membership_status === "string"
-        ? profile.membership_status.trim().toUpperCase()
-        : "";
-    return Boolean(membershipId) || membershipStatus === "ACTIVE";
+    return !onboardingRequired(profile);
 }
 
 function formatApiErrorMessage(err, fallbackMessage) {
@@ -55,7 +50,7 @@ export default function Register() {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const initialRouteProfile = location.state?.profile || null;
+    const initialRouteProfile = authSession.getSnapshot().profile || null;
     const initialGoogleProfile = location.state?.googleProfile || null;
     const hasRouteProfile = Boolean(initialRouteProfile && typeof initialRouteProfile === "object");
     const hasRouteGoogleSignup = Boolean(initialGoogleProfile?.email);
@@ -87,14 +82,14 @@ export default function Register() {
     });
 
     const [currentStep, setCurrentStep] = useState(() =>
-        hasRouteProfile && initialRouteHasMobile ? 3 : 1
+        hasRouteProfile && initialRouteProfile.email_verified === true && initialRouteHasMobile ? 3 : 1
     );
     const [applicantId, setApplicantId] = useState(() =>
         hasRouteProfile ? initialRouteProfile.id || null : null
     );
 
     const [googleMode, setGoogleMode] = useState(() =>
-        Boolean(hasRouteProfile || hasRouteGoogleSignup)
+        Boolean((hasRouteProfile && initialRouteProfile.email_verified === true) || hasRouteGoogleSignup)
     );
     const [googleSessionAuthenticated, setGoogleSessionAuthenticated] = useState(() =>
         Boolean(hasRouteProfile && getStoredAuthToken())
@@ -102,19 +97,13 @@ export default function Register() {
     const [googleEmailVerified, setGoogleEmailVerified] = useState(() =>
         Boolean(hasRouteProfile && initialRouteProfile.email_verified === true)
     );
-    const [restoringSession, setRestoringSession] = useState(() =>
-        Boolean(
-            getStoredAuthToken() &&
-            getStoredAuthValue("zaylopeEmail") &&
-            !hasRouteProfile
-        )
-    );
+    const restoringSession = false;
 
-    const [verificationType, setVerificationType] = useState("");
+    const [verificationType, setVerificationType] = useState(hasRouteProfile && initialRouteProfile.email_verified !== true ? "email" : "");
     const [otp, setOtp] = useState("");
     const [otpSent, setOtpSent] = useState(false);
     const [otpVerified, setOtpVerified] = useState(() =>
-        Boolean(hasRouteProfile && initialRouteHasMobile)
+        Boolean(hasRouteProfile && initialRouteProfile.email_verified === true && initialRouteHasMobile)
     );
 
     const [paymentMethod, setPaymentMethod] = useState("");
@@ -133,12 +122,13 @@ export default function Register() {
 
     const steps = ["Personal Details", "Verification", "Payment"];
 
-    const navigateToDashboard = useCallback((token, email) => {
+    const navigateToDashboard = useCallback(async (token, email) => {
         if (navigatedRef.current) return;
         navigatedRef.current = true;
         if (token && email) {
             prefetchEarningsSession({ token, email });
         }
+        await authSession.restore({ force: true });
         navigate("/dashboard", { replace: true });
     }, [navigate]);
 
@@ -167,57 +157,6 @@ export default function Register() {
     useEffect(() => {
         warmUpBackend();
     }, []);
-
-    useEffect(() => {
-        const token = getStoredAuthToken();
-        const email = getStoredAuthValue("zaylopeEmail");
-        if (!token || !email.trim()) {
-            return undefined;
-        }
-
-        let active = true;
-        accountSessionStore
-            .loadProfile({ token, email, force: true })
-            .then((profile) => {
-                if (!active) return;
-                if (!profile) {
-                    setRestoringSession(false);
-                    return;
-                }
-                if (hasActiveMembership(profile)) {
-                    navigateToDashboard(token, email);
-                    return;
-                }
-                applyAuthenticatedOnboardingProfile(
-                    profile,
-                    getStoredAuthValue("zaylopeUserName"),
-                    email
-                );
-                setRestoringSession(false);
-            })
-            .catch((err) => {
-                if (!active) return;
-                if (isAuthInvalidError(err)) {
-                    clearAccountSessionState();
-                    clearEarningsSessionState();
-                    clearAuthSession(sessionStorage);
-                    setGoogleSessionAuthenticated(false);
-                    setError("Your authentication session has expired. Please sign in again.");
-                } else {
-                    setError(
-                        formatApiErrorMessage(
-                            err,
-                            "Unable to restore your registration progress. Please try again."
-                        )
-                    );
-                }
-                setRestoringSession(false);
-            });
-
-        return () => {
-            active = false;
-        };
-    }, [applyAuthenticatedOnboardingProfile, navigateToDashboard]);
 
     useEffect(() => {
         if (googleMode && currentStep === 1 && !restoringSession) {
@@ -294,7 +233,7 @@ export default function Register() {
             return;
         }
 
-        const validationError = validatePersonalDetails();
+        const validationError = authSession.getSnapshot().status === "AUTHENTICATED" ? "" : validatePersonalDetails();
 
         if (validationError) {
             setError(validationError);
@@ -377,15 +316,8 @@ export default function Register() {
                 data.user?.first_name?.trim() ||
                 cleanEmail.split("@")[0];
 
-            clearAccountSessionState();
-            clearEarningsSessionState();
-            saveAuthSession(data, { email: cleanEmail, name: preferredName });
-
-            const profile = await accountSessionStore.loadProfile({
-                token: accessToken,
-                email: cleanEmail,
-                force: true,
-            });
+            const session = await authSession.signIn(data, cleanEmail, () => markIntroductionLogin(sessionStorage));
+            const profile = session.profile;
 
             if (hasActiveMembership(profile)) {
                 markIntroductionLogin(sessionStorage);
@@ -514,12 +446,7 @@ export default function Register() {
                 const cleanEmail = String(applicantData.email || formData.email)
                     .trim()
                     .toLowerCase();
-                clearAccountSessionState();
-                clearEarningsSessionState();
-                saveAuthSession(applicantData, {
-                    email: cleanEmail,
-                    name: String(applicantData.full_name || formData.full_name).trim(),
-                });
+                await authSession.signIn({ ...applicantData, email: cleanEmail });
                 setGoogleSessionAuthenticated(true);
                 setGoogleEmailVerified(true);
                 setOtpVerified(true);
@@ -561,7 +488,7 @@ export default function Register() {
         setSuccess("");
 
         if (currentStep === 1) {
-            const validationError = validatePersonalDetails();
+            const validationError = authSession.getSnapshot().status === "AUTHENTICATED" ? "" : validatePersonalDetails();
 
             if (validationError) {
                 setError(validationError);
@@ -630,6 +557,7 @@ export default function Register() {
             if (response.data.verified) {
                 setOtpVerified(true);
                 setSuccess("OTP verified successfully.");
+                if (authSession.getSnapshot().status === "AUTHENTICATED") await authSession.restore({ force: true });
             } else {
                 setError("OTP verification failed. Please try again.");
             }
@@ -648,6 +576,11 @@ export default function Register() {
 
         setError("");
         setSuccess("");
+
+        if (googleSessionAuthenticated && !googleEmailVerified) {
+            setError("Please verify your email before payment.");
+            return;
+        }
 
         if (!applicantId) {
             setError("Applicant registration details are missing. Please refresh or sign in again.");

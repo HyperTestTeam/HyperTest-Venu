@@ -1,5 +1,6 @@
 
 import "./App.css";
+import { AuthProvider, AuthGate } from "./auth/AuthProvider";
 
 import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
@@ -154,6 +155,7 @@ export default function App() {
 
     const routes = (
         <BrowserRouter>
+            <AuthProvider>
             <ScrollToTop />
                 <SaaSMotionShell>
                     <Suspense fallback={<div style={{ minHeight: "60vh" }} aria-busy="true" />}>
@@ -171,7 +173,7 @@ export default function App() {
                     {/* Home */}
                     <Route
                         path="/"
-                        element={<HomePage />}
+                        element={<AuthGate><HomePage /></AuthGate>}
                     />
 
                     {/* About */}
@@ -183,13 +185,13 @@ export default function App() {
                     {/* Login */}
                     <Route
                         path="/login"
-                        element={<Login />}
+                        element={<AuthGate><Login /></AuthGate>}
                     />
 
                     {/* Dashboard */}
                     <Route
                         path="/dashboard/*"
-                        element={<AffiliateDashboardLayout />}
+                        element={<AuthGate protectedRoute><AffiliateDashboardLayout /></AuthGate>}
                     >
                         <Route path="*" element={<AffiliateDashboardPage />} />
                     </Route>
@@ -207,7 +209,7 @@ export default function App() {
                     />
                     <Route
                         path="/register"
-                        element={<RegisterRoute />}
+                        element={<AuthGate><RegisterRoute /></AuthGate>}
                     />
 
                     {/* Public Affiliate Product Destination (Demo / Redirect) */}
@@ -245,6 +247,7 @@ export default function App() {
                     </Routes>
                     </Suspense>
                 </SaaSMotionShell>
+            </AuthProvider>
         </BrowserRouter>
     );
 

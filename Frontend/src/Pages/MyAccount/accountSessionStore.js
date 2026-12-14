@@ -207,7 +207,7 @@ function isCanceledOrStale(error) {
 
 export function isAuthInvalidError(error) {
   const status = error?.response?.status;
-  return status === 401 || status === 403 || /does not match/i.test(error?.message || '');
+  return status === 401 || /does not match/i.test(error?.message || '');
 }
 
 export function createAccountSessionStore({

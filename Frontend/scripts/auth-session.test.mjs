@@ -81,8 +81,9 @@ test('persistent auth session survives browser reopen via localStorage and clear
   // Logout clears both storages.
   clearAuthSessionStorage(persistentStorage);
   clearAuthSessionStorage(reopenedTabStorage);
-  assert.equal(persistentStorage.size(), 0);
-  assert.equal(reopenedTabStorage.size(), 0);
+  assert.equal(getStoredAuthToken(persistentStorage), '');
+  assert.equal(persistentStorage.size(), 2); // Nonsecret tombstone and fence prevent legacy resurrection.
+  assert.equal(getStoredAuthToken(reopenedTabStorage), '');
 });
 
 test('expiry helpers detect approaching access token expiry and expired persistent sessions', () => {

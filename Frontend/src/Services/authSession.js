@@ -5,6 +5,38 @@ export const AUTH_REFRESH_EXPIRES_AT_KEY = "zaylopeRefreshExpiresAt";
 export const AUTH_SESSION_ID_KEY = "zaylopeSessionId";
 export const AUTH_EMAIL_KEY = "zaylopeEmail";
 export const AUTH_USER_NAME_KEY = "zaylopeUserName";
+export const AUTH_RECORD_KEY = 'zaylope:session:v2';
+export const AUTH_FENCE_KEY = 'zaylope:session-generation:v2';
+const fieldKeys = {
+    token: AUTH_TOKEN_KEY, refreshToken: AUTH_REFRESH_TOKEN_KEY,
+    expiresAt: AUTH_EXPIRES_AT_KEY, refreshExpiresAt: AUTH_REFRESH_EXPIRES_AT_KEY,
+    sessionId: AUTH_SESSION_ID_KEY, email: AUTH_EMAIL_KEY, name: AUTH_USER_NAME_KEY,
+};
+function record(storage = getBrowserLocalStorage()) {
+    const raw = safeGet(storage, AUTH_RECORD_KEY);
+    const fence = safeGet(storage, AUTH_FENCE_KEY);
+    if (!raw) return fence ? { version: fence } : null;
+    try {
+        const parsed = JSON.parse(raw);
+        // A late write can never cross an account/logout boundary, even between tabs.
+        return fence && parsed?.version !== fence ? { version: fence } : parsed;
+    } catch { return { version: fence || 'invalid' }; }
+}
+export const authVersion = () => record()?.version || '';
+function commitRecord(storage, session, version) {
+    if (!storage) throw new Error('Persistent browser storage is unavailable.');
+    // One atomic authoritative record. Individual keys are compatibility mirrors only.
+    storage.setItem(AUTH_RECORD_KEY, JSON.stringify({ ...session, version }));
+}
+export function syncAuthSessionMirror() {
+    const current = record();
+    if (!current) return;
+    const tab = getBrowserSessionStorage();
+    for (const [field, key] of Object.entries(fieldKeys)) {
+        if (current[field]) safeSet(tab, key, current[field]);
+        else safeRemove(tab, key);
+    }
+}
 
 export const AUTH_CLEARED_KEYS = [
     AUTH_TOKEN_KEY,
@@ -90,6 +122,11 @@ export function getDefaultAuthStorage() {
 }
 
 export function getStoredAuthValue(key, explicitStorage = null) {
+    const authoritative = record(explicitStorage && explicitStorage !== getBrowserSessionStorage() ? explicitStorage : getBrowserLocalStorage());
+    if (authoritative && Object.values(fieldKeys).includes(key)) {
+        const field = Object.keys(fieldKeys).find(field => fieldKeys[field] === key);
+        return authoritative[field] || '';
+    }
     if (explicitStorage) {
         const direct = safeGet(explicitStorage, key);
         if (direct) return direct;
@@ -150,7 +187,16 @@ export function saveAuthSession(
     ).trim();
 
     const targets = [persistentStorage, sessionStorage].filter(Boolean);
+    const version = `${Date.now()}:${Math.random()}`;
+    if (!persistentStorage) throw new Error('Persistent browser storage is unavailable.');
+    persistentStorage.setItem(AUTH_FENCE_KEY, version);
+    commitRecord(persistentStorage, {
+        token: accessToken, refreshToken, expiresAt: data.expires_at || '',
+        refreshExpiresAt: data.refresh_expires_at || '', sessionId: data.session_id || '',
+        email: cleanEmail, name: preferredName,
+    }, version);
     for (const storage of targets) {
+        for (const key of Object.values(fieldKeys)) safeRemove(storage, key);
         if (accessToken) safeSet(storage, AUTH_TOKEN_KEY, accessToken);
         if (refreshToken) safeSet(storage, AUTH_REFRESH_TOKEN_KEY, refreshToken);
         if (data.expires_at) safeSet(storage, AUTH_EXPIRES_AT_KEY, data.expires_at);
@@ -176,6 +222,11 @@ export function updateRefreshedAuthTokens(
     const refreshToken = String(data.refresh_token || "").trim();
 
     const targets = [persistentStorage, sessionStorage].filter(Boolean);
+    const previous = record(persistentStorage) || readStoredAuthSession(persistentStorage);
+    commitRecord(persistentStorage, { ...previous, token: accessToken, refreshToken,
+        expiresAt: data.expires_at || '', refreshExpiresAt: data.refresh_expires_at || previous.refreshExpiresAt,
+        sessionId: data.session_id || previous.sessionId,
+    }, previous.version || `${Date.now()}:${Math.random()}`);
     for (const storage of targets) {
         if (accessToken) safeSet(storage, AUTH_TOKEN_KEY, accessToken);
         if (refreshToken) safeSet(storage, AUTH_REFRESH_TOKEN_KEY, refreshToken);
@@ -195,6 +246,11 @@ export function setStoredAuthUserName(
 ) {
     const cleanName = String(fullName || "").trim();
     if (!cleanName) return;
+    const persistent = explicitStorage && explicitStorage !== getBrowserSessionStorage() ? explicitStorage : getBrowserLocalStorage();
+    const current = record(persistent);
+    if (current?.token) {
+        try { commitRecord(persistent, { ...current, name: cleanName }, current.version); } catch { /* Display name changes do not alter credentials. */ }
+    }
 
     if (explicitStorage) {
         safeSet(explicitStorage, AUTH_USER_NAME_KEY, cleanName);
@@ -209,6 +265,12 @@ export function setStoredAuthUserName(
 }
 
 export function clearAuthSessionStorage(explicitStorage = null) {
+    const persistent = explicitStorage && explicitStorage !== getBrowserSessionStorage() ? explicitStorage : getBrowserLocalStorage();
+    try {
+        const version = `${Date.now()}:${Math.random()}`;
+        persistent?.setItem(AUTH_FENCE_KEY, version);
+        commitRecord(persistent, {}, version);
+    } catch { /* Clear mirrors even if storage is blocked. */ }
     if (explicitStorage) {
         for (const key of AUTH_CLEARED_KEYS) {
             safeRemove(explicitStorage, key);

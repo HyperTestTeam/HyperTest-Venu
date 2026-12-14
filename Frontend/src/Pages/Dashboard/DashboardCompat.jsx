@@ -1,4 +1,6 @@
+import { clearAuthSessionStorage, getStoredAuthToken } from '../../Services/authSession';
 import API from '../../Services/api';
+import { CLEAR_EVENT, authEpoch } from '../../auth/contract.js';
 export const ROUTES={home:'/',about:'/about',howItWorks:'/how-it-works',membership:'/membership',register:'/register',login:'/login',privacyPolicy:'/privacy-policy'};
 export const affiliatePath=(segment='')=>{
   const isPreview=Boolean(typeof import.meta!=='undefined'&&import.meta.env?.DEV)&&typeof window!=='undefined'&&window.location.pathname.startsWith('/dashboard-preview');
@@ -10,12 +12,33 @@ export const environment={
   footerEarningsDisclaimerApproved:false,
   // Sample catalog content is opt-in for any deployment.
   mockCatalogEnabled: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ENABLE_MOCK_CATALOG : undefined) === 'true',
+  // Local development uses the existing demo provider by default so real
+  // Django products remain shareable while production tracking is offline.
+  // Deployed builds remain opt-in through the existing flag.
+  demoAffiliateLinksEnabled: (typeof import.meta !== 'undefined' && import.meta.env?.DEV)
+    ? true
+    : (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ENABLE_DEMO_AFFILIATE_LINKS : undefined) === 'true',
   zayloStoreDomains: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_DOMAINS : undefined) || '',
   zayloStoreUrl: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_URL : undefined) || '',
 };
-export const getAuthToken=session=>session.getItem('zaylopeToken');
-export const clearAuthSession=session=>{session.removeItem('zaylopeToken');session.removeItem('zaylopeUserName');session.removeItem('zaylopeEmail');session.removeItem('zaylope:account_profile_display:v1');session.removeItem('zaylopeEarningsCache');};
-export const createInFlightRequest=()=> (key,fn)=>fn();
+export const getAuthToken = (session = null) => getStoredAuthToken(session);
+export const clearAuthSession = (session = null) => { clearAuthSessionStorage(session); if (typeof window !== 'undefined') window.dispatchEvent(new Event(CLEAR_EVENT)); };
+export const createInFlightRequest = () => {
+  const pending = new Map();
+  return (resourceKey, fn) => {
+    const key = `${authEpoch()}:${resourceKey}`;
+    if (pending.has(key)) return pending.get(key);
+    const request = Promise.resolve()
+      .then(fn)
+      .finally(() => {
+        if (pending.get(key) === request) {
+          pending.delete(key);
+        }
+      });
+    pending.set(key, request);
+    return request;
+  };
+};
 export const apiClient=API;
 export const supportContact={email:'support@zaylope.com',phone:'+91 87546 49852'};
 export { default as BrandLogo } from '../../Components/BrandLogo/BrandLogo';

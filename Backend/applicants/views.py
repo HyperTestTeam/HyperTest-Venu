@@ -1,18 +1,32 @@
-
 from datetime import timedelta
 import logging
+import hmac
+
+from django.conf import settings
 
 from django.utils import timezone
+from django.contrib.auth import logout as django_logout
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 
 from rest_framework import generics, status
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.authtoken.models import Token
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
+
+from .authentication import ExpiringSessionTokenAuthentication
+from .session_service import (
+    SessionServiceError,
+    build_auth_payload,
+    create_user_session,
+    revoke_all_user_sessions,
+    revoke_session_by_refresh_token,
+    rotate_session_tokens,
+)
 
 from .models import (
     Applicant,
@@ -557,8 +571,8 @@ class LoginOTPRequestView(APIView):
 # LOGIN TOKEN RESPONSE HELPER
 # =========================================================
 
-def _issue_applicant_auth_response(applicant):
-    """Create or retrieve auth token and serialized user info for an applicant."""
+def _issue_applicant_auth_response(applicant, request=None):
+    """Create a persistent UserSession and return auth tokens + serialized user info."""
     name_parts = (applicant.full_name or "").split()
     first_name = name_parts[0] if name_parts else applicant.email.split("@")[0]
 
@@ -576,19 +590,21 @@ def _issue_applicant_auth_response(applicant):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    token, _ = Token.objects.get_or_create(user=user)
+    session, raw_access, raw_refresh = create_user_session(
+        user=user,
+        applicant=applicant,
+        request=request,
+    )
 
     return Response(
-        {
-            "message": "Login successful.",
-            "token": token.key,
-            "email": applicant.email,
-            "user": {
-                "first_name": user.first_name,
-                "full_name": applicant.full_name,
-                "email": user.email,
-            },
-        },
+        build_auth_payload(
+            user=user,
+            applicant=applicant,
+            session=session,
+            raw_access=raw_access,
+            raw_refresh=raw_refresh,
+            message="Login successful.",
+        ),
         status=status.HTTP_200_OK,
     )
 
@@ -649,7 +665,7 @@ class LoginOTPVerifyView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        return _issue_applicant_auth_response(applicant)
+        return _issue_applicant_auth_response(applicant, request=request)
 
 
 # =========================================================
@@ -690,20 +706,187 @@ class GoogleLoginView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
+        applicants = Applicant.objects.filter(email__iexact=google_user["email"])
+
+        if not applicants.exists():
+            return Response(
+                {
+                    "error": "No account found with this Google email. Please complete registration.",
+                    "needs_registration": True,
+                    "email": google_user["email"],
+                    "name": google_user.get("name", ""),
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if applicants.count() != 1:
+            return Response(
+                {"error": "Multiple applicant accounts found for this email."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        applicant = applicants.first()
+
+        if not applicant.email_verified:
+            return Response(
+                {"error": "Please verify your email during registration first."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        return _issue_applicant_auth_response(applicant, request=request)
+
+
+# =========================================================
+# SESSION MANAGEMENT: REFRESH, LOGOUT, STATUS
+# =========================================================
+
+class TokenRefreshView(APIView):
+    """Rotate and renew expiring access + refresh tokens for an active persistent session."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        refresh_token = (
+            request.data.get("refresh_token")
+            or request.data.get("refresh")
+            or ""
+        )
+
+        try:
+            session, raw_access, raw_refresh = rotate_session_tokens(
+                refresh_token,
+                request=request,
+            )
+        except SessionServiceError as exc:
+            return Response(
+                {"error": exc.message, "code": exc.code},
+                status=exc.status_code,
+            )
+
+        return Response(
+            build_auth_payload(
+                user=session.user,
+                applicant=session.applicant,
+                session=session,
+                raw_access=raw_access,
+                raw_refresh=raw_refresh,
+                message="Token refreshed successfully.",
+            ),
+            status=status.HTTP_200_OK,
+        )
+
+
+class LogoutView(APIView):
+    """Securely terminate the current server-side session and revoke its tokens."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        revoked = False
+        refresh_token = (
+            request.data.get("refresh_token")
+            or request.data.get("refresh")
+            or ""
+        )
+
+        try:
+            auth_result = ExpiringSessionTokenAuthentication().authenticate(request)
+        except AuthenticationFailed:
+            auth_result = None
+
+        if auth_result is not None:
+            _user, auth_obj = auth_result
+            if hasattr(auth_obj, "revoke"):
+                auth_obj.revoke()
+                revoked = True
+            elif isinstance(auth_obj, Token):
+                auth_obj.delete()
+                revoked = True
+
+        if refresh_token and revoke_session_by_refresh_token(refresh_token):
+            revoked = True
+
+        django_user = getattr(request._request, "user", None)
+        if django_user is not None and getattr(django_user, "is_authenticated", False):
+            django_logout(request._request)
+            revoked = True
+
+        if not revoked:
+            return Response(
+                {"error": "Authentication credentials were not provided or are invalid."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         return Response(
             {
-                "message": "Login successful.",
-                "token": token.key,
-                "email": applicant.email,
-                "role": applicant.role,
-                "user": {
-                    "first_name": user.first_name,
-                    "email": user.email,
-                    "role": applicant.role
-                }
+                "message": "Logged out successfully.",
+                "logged_out": True,
             },
-            status=status.HTTP_200_OK
+            status=status.HTTP_200_OK,
         )
+
+
+class LogoutAllSessionsView(APIView):
+    """Revoke all active persistent sessions and tokens for the authenticated user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        revoked_count = revoke_all_user_sessions(request.user)
+        if getattr(request._request, "user", None) and request._request.user.is_authenticated:
+            django_logout(request._request)
+
+        return Response(
+            {
+                "message": "Logged out from all active sessions.",
+                "logged_out": True,
+                "revoked_sessions": revoked_count,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class SessionStatusView(APIView):
+    """Return current session metadata and expiry timestamps for the authenticated user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        now = timezone.now()
+        auth_obj = request.auth
+        applicant = get_authenticated_applicant(request.user)
+        email = applicant.email if applicant else request.user.email
+        full_name = applicant.full_name if applicant else (request.user.get_full_name() or request.user.first_name or email)
+
+        payload = {
+            "authenticated": True,
+            "session_id": None,
+            "expires_at": None,
+            "expires_in": None,
+            "refresh_expires_at": None,
+            "refresh_expires_in": None,
+            "email": email,
+            "user": {
+                "first_name": request.user.first_name,
+                "full_name": full_name,
+                "email": request.user.email or email,
+            },
+        }
+
+        if hasattr(auth_obj, "session_id"):
+            payload.update(
+                {
+                    "session_id": str(auth_obj.session_id),
+                    "expires_at": auth_obj.expires_at.isoformat(),
+                    "expires_in": max(0, int((auth_obj.expires_at - now).total_seconds())),
+                    "refresh_expires_at": auth_obj.refresh_expires_at.isoformat(),
+                    "refresh_expires_in": max(0, int((auth_obj.refresh_expires_at - now).total_seconds())),
+                }
+            )
+
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 # =========================================================
@@ -985,4 +1168,70 @@ class MyAccountChangePasswordView(APIView):
 
         return Response({
             "message": "Password set successfully."
+        })
+
+
+# =========================================================
+# AFFILIATE MEMBERS EXPORT API
+# Used by Zaylo E-commerce backend
+# =========================================================
+
+class AffiliateMembersExportView(APIView):
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+
+        # Get API key from Django settings
+        expected_key = getattr(
+            settings,
+            "AFFILIATE_SYNC_API_KEY",
+            ""
+        )
+
+        # Get API key from request header
+        supplied_key = request.headers.get(
+            "X-ZayloPe-Affiliate-Key",
+            ""
+        )
+
+        # Verify API key
+        if not expected_key or not supplied_key:
+            return Response(
+                {"error": "Unauthorized access."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if not hmac.compare_digest(
+            supplied_key,
+            expected_key
+        ):
+            return Response(
+                {"error": "Unauthorized access."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        # Retrieve existing affiliate members
+        affiliates = Applicant.objects.filter(
+            role="ZP-Affiliate"
+        ).order_by("-created_at")
+
+        results = list(
+            affiliates.values(
+                "id",
+                "full_name",
+                "email",
+                "mobile_number",
+                "gender",
+                "whatsapp_link",
+                "mobile_verified",
+                "email_verified",
+                "created_at"
+            )
+        )
+
+        return Response({
+            "count": len(results),
+            "results": results
         })

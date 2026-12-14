@@ -107,18 +107,30 @@ test('public membership referral checks stored member, token and canonical produ
   assert.equal((await resolvePublicProductDestination({...input,membershipId:undefined})).status,'resolved');
 });
 
-test('Django adapter validates returned member mapping without sending client identity in POST', async () => {
-  const origin='https://go.zaylope.test',uniqueId='VPmk1tjGsvsC';
-  const shortUrl=`${origin}/r/${A}/${uniqueId}?product=${product.id}`;
+test('Django adapter validates the current backend contract without sending client identity in POST', async () => {
+  const origin='https://go.zaylope.test';
   const calls=[];
-  const provider=createDjangoAffiliateLinkProvider({referralOrigin:origin,apiClient:{post:async(...args)=>{calls.push(args);return {data:{productId:product.id,membershipId:A,uniqueId,shortUrl,isNew:true}};}}});
-  assert.equal((await provider({product,membershipId:A})).url,shortUrl);
-  assert.deepEqual(calls[0][1],{productId:product.id});
-  await assert.rejects(provider({product,membershipId:B}),/membership|valid 12-character/);
-  assert.equal(validateAffiliateResponseUrl(shortUrl,origin,uniqueId,B,product.id),null);
-  assert.equal(validateAffiliateResponseUrl(shortUrl,origin,uniqueId,A,'ZYL100002'),null);
-  assert.equal(validateAffiliateResponseUrl(shortUrl+'&product=ZYL100002',origin,uniqueId,A,product.id),null);
-  assert.equal(validateAffiliateResponseUrl(shortUrl.replace(origin,'https://evil.test'),origin,uniqueId,A,product.id),null);
+  let returnedMember=A;
+  const provider=createDjangoAffiliateLinkProvider({referralOrigin:origin,apiClient:{post:async(...args)=>{
+    calls.push(args);
+    const body=args[1];
+    return {data:{success:true,created:true,link:{id:1,product_id:body.productId,membership_id:returnedMember,
+      variant_id:body.variantId || '',unique_id:body.uniqueId,affiliate_url:body.affiliateUrl}}};
+  }}});
+  const result=await provider({product,membershipId:A});
+  const body=calls[0][1];
+  const shortUrl=`${origin}/r/${A}/${body.uniqueId}?product=${product.id}`;
+  assert.equal(result.url,shortUrl);
+  assert.equal(calls[0][0],'registrations/affiliate/links/');
+  assert.deepEqual(Object.keys(body).sort(),['affiliateUrl','productId','uniqueId']);
+  assert.equal(body.productId,product.id);
+  assert.match(body.uniqueId,/^[A-Za-z0-9]{12}$/);
+  returnedMember=B;
+  await assert.rejects(provider({product,membershipId:A}),/membership mismatch/);
+  assert.equal(validateAffiliateResponseUrl(shortUrl,origin,body.uniqueId,B,product.id),null);
+  assert.equal(validateAffiliateResponseUrl(shortUrl,origin,body.uniqueId,A,'ZYL100002'),null);
+  assert.equal(validateAffiliateResponseUrl(shortUrl+'&product=ZYL100002',origin,body.uniqueId,A,product.id),null);
+  assert.equal(validateAffiliateResponseUrl(shortUrl.replace(origin,'https://evil.test'),origin,body.uniqueId,A,product.id),null);
 });
 
 test('sharing retains the full membership referral and new URL builder rejects malformed IDs', () => {

@@ -1,45 +1,36 @@
-import { productPresentation, productMoney as money } from './productPresentation';
+import { Footprints, Gem, Layers, Ruler, Shirt, ShoppingBag, Sparkles, Tag } from 'lucide-react';
 
-export default function ProductFacts({ product }) {
-  const info = productPresentation(product);
-  const campaignWindow = info.campaign
-    ? `${info.campaign.start} to ${info.campaign.end}`
-    : null;
+const SPEC_ICONS = {
+  material: (domain) => {
+    if (domain === 'jewellery') return Gem;
+    if (domain === 'clothing') return Shirt;
+    if (domain === 'footwear') return Footprints;
+    if (domain === 'accessories') return ShoppingBag;
+    return Layers;
+  },
+  secondaryMaterial: () => Layers,
+  size: () => Ruler,
+  collection: () => Sparkles,
+  brand: () => Tag,
+};
+
+export default function ProductFacts({ specs }) {
+  if (!specs.length) return null;
 
   return (
-    <>
-      <div className="zp-product-prices">
-        <strong>{info.hasPrice ? money(product.price) : 'Price unavailable'}</strong>
-        {info.showDiscount && (
-          <>
-            <del>{money(product.original)}</del>
-            <span>{info.discount}% off{info.isDemo ? ' · sample' : ''}</span>
-          </>
-        )}
-      </div>
-
-      {info.hasRate && info.earnings ? (
-        <div className="zp-potential">
-          <span>{info.isDemo ? 'Illustrative potential earnings' : 'Potential earnings'}</span>
-          <strong>{info.earnings}</strong>
-          <small>
-            {`${info.isDemo ? 'Sample earning rate' : 'Earning rate'}: ${product.rate}% · ${info.eligibilityText}`}
-          </small>
-        </div>
-      ) : (
-        <div className="zp-potential is-unavailable">
-          <span>Earnings rate not available</span>
-          <small>{info.eligibilityText}</small>
-        </div>
-      )}
-
-      <p className={`zp-offer zp-offer-${info.status || 'unknown'}`}>
-        {info.offerText}
-        {campaignWindow && <span> ({campaignWindow})</span>}
-        {info.status === 'Ended' && <span> · displayed price is illustrative</span>}
-      </p>
-
-      {info.description && <p className="zp-details-description">{info.description}</p>}
-    </>
+    <dl className="zp-product-attributes">
+      {specs.map(({ key, label, value, domain }) => {
+        const Icon = SPEC_ICONS[key]?.(domain) || Tag;
+        return (
+          <div className="zp-product-spec" key={key}>
+            <dt>
+              <Icon size={16} aria-hidden="true" />
+              <span>{label}</span>
+            </dt>
+            <dd>{value}</dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }

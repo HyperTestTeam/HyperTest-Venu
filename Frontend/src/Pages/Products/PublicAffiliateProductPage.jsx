@@ -4,23 +4,26 @@ import Navbar from '../../Components/Navbar/Navbar';
 import Footer from '../../Components/Footer/Footer';
 import { products as demoCatalog } from '../Dashboard/mocks/productCatalogMockData';
 import { loadCatalog } from '../Dashboard/services/productCatalogService';
-import ProductArtwork from '../Dashboard/product-catalog/components/ProductArtwork';
-import { productPresentation, productMoney as money } from '../Dashboard/product-catalog/components/productPresentation';
+import ProductImageGallery from '../Dashboard/product-catalog/components/ProductImageGallery';
+import { getProductSpecifications, productPresentation, productMoney as money } from '../Dashboard/product-catalog/components/productPresentation';
 import {
   resolveApprovedStoreUrl,
   resolvePublicProductDestination,
 } from '../Dashboard/services/demoAffiliateLinkProvider';
+import { validateStoreUrl } from '../Dashboard/services/productCatalogService';
 import './PublicAffiliateProductPage.css';
 
 export default function PublicAffiliateProductPage() {
-  const { uniqueId = '', membershipId } = useParams();
+  const { uniqueId = '', membershipId, productId: pathProductId = '' } = useParams();
   const [searchParams] = useSearchParams();
-  const queryProductId = searchParams.get('product') || '';
+  const queryProductId = pathProductId || searchParams.get('product') || '';
   const queryRef = searchParams.get('ref') || '';
-  const invalidMemberQuery = membershipId !== undefined && (searchParams.getAll('product').length !== 1 || searchParams.getAll('demo').length !== 1 || searchParams.get('demo') !== '1' || Boolean(queryRef));
+  const isProductionPath = Boolean(pathProductId);
+  const invalidMemberQuery = membershipId !== undefined && !isProductionPath && (searchParams.getAll('product').length !== 1 || searchParams.getAll('demo').length !== 1 || searchParams.get('demo') !== '1' || Boolean(queryRef));
 
-  const resolutionKey = `${membershipId ?? ''}:${uniqueId}:${queryProductId}:${queryRef}`;
+  const resolutionKey = `${membershipId ?? ''}:${queryProductId}:${uniqueId}:${queryRef}`;
   const [lookup, setLookup] = useState(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const resolution = invalidMemberQuery
     ? { status: 'invalid_product', product: null, error: 'The referral URL parameters are invalid or ambiguous.' }
     : lookup?.key === resolutionKey ? lookup.value : null;
@@ -30,8 +33,8 @@ export default function PublicAffiliateProductPage() {
     const controller = new AbortController();
     if (invalidMemberQuery) return undefined;
 
+    const timeout = setTimeout(() => controller.abort(), 45_000);
     loadCatalog({ signal: controller.signal })
-      .catch(() => [])
       .then(apiCatalog => {
         const mergedMap = new Map();
         for (const item of [...(Array.isArray(apiCatalog) ? apiCatalog : []), ...demoCatalog]) {
@@ -42,6 +45,7 @@ export default function PublicAffiliateProductPage() {
           membershipId,
           queryProductId,
           queryRef,
+          demo: searchParams.get('demo') === '1',
           catalog: [...mergedMap.values()],
         });
       })
@@ -53,11 +57,11 @@ export default function PublicAffiliateProductPage() {
           setLookup({
             key: resolutionKey,
             value: {
-              status: 'not_found',
+              status: 'error',
               product: null,
               canonicalProductId: null,
               trackingRef: '',
-              error: 'Unable to resolve this affiliate product destination.',
+              error: 'The product could not be loaded right now.',
             },
           });
         }
@@ -65,22 +69,33 @@ export default function PublicAffiliateProductPage() {
 
     return () => {
       active = false;
+      clearTimeout(timeout);
       controller.abort();
     };
-  }, [uniqueId, membershipId, queryProductId, queryRef, invalidMemberQuery, resolutionKey]);
+  }, [uniqueId, membershipId, queryProductId, queryRef, invalidMemberQuery, resolutionKey, retryNonce]);
 
   const approvedStoreOrigin = resolveApprovedStoreUrl(import.meta.env.VITE_ZAYLO_STORE_URL || '');
   const product = resolution?.status === 'resolved' ? resolution.product : null;
   const trackingRef = resolution?.trackingRef || '';
   const info = productPresentation(product);
+  let approvedProductUrl = '';
+  if (product?.productUrl) {
+    try {
+      approvedProductUrl = validateStoreUrl(product.productUrl, import.meta.env.VITE_ZAYLO_STORE_DOMAINS || '');
+    } catch {
+      approvedProductUrl = '';
+    }
+  }
 
   useEffect(() => {
-    if (!approvedStoreOrigin || resolution?.status !== 'resolved' || !product?.id) return;
-    const refQuery = trackingRef ? `?ref=${encodeURIComponent(trackingRef)}&demo=1` : '?demo=1';
+    if ((!approvedStoreOrigin && !approvedProductUrl) || resolution?.status !== 'resolved' || !product?.id) return;
+    const destination = approvedProductUrl || `${approvedStoreOrigin}/products/${encodeURIComponent(product.id)}`;
+    const separator = destination.includes('?') ? '&' : '?';
+    const refQuery = trackingRef ? `${separator}ref=${encodeURIComponent(trackingRef)}&demo=1` : `${separator}demo=1`;
     window.location.replace(
-      `${approvedStoreOrigin}/products/${encodeURIComponent(product.id)}${refQuery}`,
+      destination + refQuery,
     );
-  }, [approvedStoreOrigin, resolution?.status, product?.id, trackingRef]);
+  }, [approvedStoreOrigin, approvedProductUrl, resolution?.status, product?.id, trackingRef]);
 
   return (
     <>
@@ -110,21 +125,27 @@ export default function PublicAffiliateProductPage() {
                     : 'Product destination unavailable'}
               </h1>
               <p>{resolution.error}</p>
-              <Link className="zp-public-home-link" to="/">
-                Back to ZayloPe Home
-              </Link>
+              {resolution.status === 'error' ? (
+                <button type="button" className="zp-public-home-link" onClick={() => { setLookup(null); setRetryNonce(value => value + 1); }}>
+                  Try again
+                </button>
+              ) : (
+                <Link className="zp-public-home-link" to="/">Back to ZayloPe Home</Link>
+              )}
             </section>
           ) : (
             <article className="zp-public-card zp-public-product-grid" data-product-id={product.id}>
-              <ProductArtwork
+              <ProductImageGallery
                 product={product}
-                className="zp-public-artwork"
+                className="zp-public-gallery"
                 isDemo={info.isDemo}
                 unavailable={!info.eligible}
               />
 
               <div className="zp-public-details">
-                <p className="zp-public-brand">{product.brand || 'ZAYLO'} · {product.category}</p>
+                <p className="zp-public-brand">
+                  {[product.brand || 'ZAYLO', product.category, product.subCategory].filter(Boolean).join(' · ')}
+                </p>
                 <h1>{product.name}</h1>
 
                 <div className="zp-public-pricing">
@@ -139,6 +160,25 @@ export default function PublicAffiliateProductPage() {
                   )}
                 </div>
 
+                {product.description && (
+                  <p className="zp-public-description">{product.description}</p>
+                )}
+
+                {(() => {
+                  const specs = getProductSpecifications(product).slice(0, 4);
+                  if (!specs.length) return null;
+                  return (
+                    <dl className="zp-public-specs">
+                      {specs.map(spec => (
+                        <div key={spec.key} className="zp-public-spec-row">
+                          <dt>{spec.label}</dt>
+                          <dd>{spec.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  );
+                })()}
+
                 <p className="zp-public-ref">
                   Canonical ID: <code>{product.id}</code>
                   {trackingRef && (
@@ -149,9 +189,11 @@ export default function PublicAffiliateProductPage() {
                 </p>
 
                 <p className="zp-public-note">
-                  {info.hasRate && info.earnings
-                    ? `Estimated affiliate earnings: ${info.earnings} (${product.rate}%).`
-                    : 'Earnings rate not available.'}
+                  {product.commissionType === 'fixed' && info.earnings
+                    ? `Estimated affiliate earnings: ${info.earnings} (Fixed commission).`
+                    : info.hasRate && info.earnings
+                      ? `Estimated affiliate earnings: ${info.earnings} (${product.rate}%).`
+                      : 'Earnings rate not available.'}
                 </p>
 
                 <div className="zp-public-actions">

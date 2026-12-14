@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductDetailsDialog, {
@@ -8,22 +8,23 @@ import ProductDetailsDialog, {
 import AffiliateDialog from '../components/AffiliateDialog';
 import ProductCard from '../product-catalog/components/ProductCard';
 import WhatsAppShareButton from '../affiliate-links/WhatsAppShareButton';
-import CampaignCalendar from '../promotions/components/CampaignCalendar';
 import ProductCarousel from '../product-catalog/components/ProductCarousel';
 import SectionHeader from '../components/AffiliateSectionHeader';
-import AffiliateLinksPage from '../affiliate-links/AffiliateLinksPage';
-import SocialDraftPage from '../affiliate-links/SocialDraftPage';
 import DashboardHomePage from '../dashboard-home/DashboardHomePage';
-import MyActivityPage from '../activity/MyActivityPage';
-import EarningsHistoryPage from '../../MyEarnings/MyEarnings';
-import NotificationsPage from '../notifications/NotificationsPage';
-import ProductCatalogPage from '../product-catalog/ProductCatalogPage';
-import ProfileSummaryPage from '../../MyAccount/MyAccount';
-import ContestPreviewPage from '../promotions/ContestPreviewPage';
-import MarketingToolsPage from '../promotions/MarketingToolsPage';
-import SupportPage from '../support/SupportPage';
-import TutorialsPage from '../tutorials/TutorialsPage';
-import MemberRewardsPage from '../reward-store/MemberRewardsPage';
+
+const CampaignCalendar = lazy(() => import('../promotions/components/CampaignCalendar'));
+const AffiliateLinksPage = lazy(() => import('../affiliate-links/AffiliateLinksPage'));
+const SocialDraftPage = lazy(() => import('../affiliate-links/SocialDraftPage'));
+const MyActivityPage = lazy(() => import('../activity/MyActivityPage'));
+const EarningsHistoryPage = lazy(() => import('../../MyEarnings/MyEarnings'));
+const NotificationsPage = lazy(() => import('../notifications/NotificationsPage'));
+const ProductCatalogPage = lazy(() => import('../product-catalog/ProductCatalogPage'));
+const ProfileSummaryPage = lazy(() => import('../../MyAccount/MyAccount'));
+const ContestPreviewPage = lazy(() => import('../promotions/ContestPreviewPage'));
+const MarketingToolsPage = lazy(() => import('../promotions/MarketingToolsPage'));
+const SupportPage = lazy(() => import('../support/SupportPage'));
+const TutorialsPage = lazy(() => import('../tutorials/TutorialsPage'));
+const MemberRewardsPage = lazy(() => import('../reward-store/MemberRewardsPage'));
 import { productMoney as money } from '../product-catalog/components/productPresentation';
 import {
   deriveHomeSections,
@@ -70,7 +71,7 @@ export default function AffiliateDashboardPage() {
       (demoMode || (getAuthToken(sessionStorage) && context.email?.trim()))
     ),
     authResolved: Boolean(context.authResolved ?? true),
-    demoMode: catalogMode,
+    demoMode,
   };
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -158,7 +159,7 @@ export default function AffiliateDashboardPage() {
   // =====================================================
   // PRODUCT CARD
   // =====================================================
-  const card = (product, popular = false, compact = false) => (
+  const card = (product, popular = false, compact = false, showPromotionalBadge = true) => (
     <ProductCard
       key={product.id}
       product={product}
@@ -167,6 +168,7 @@ export default function AffiliateDashboardPage() {
       onPreview={setPreview}
       popular={popular}
       compact={compact}
+      showPromotionalBadge={showPromotionalBadge}
     />
   );
   const productSection = (title, products, to = 'store', className = '', collectionKey = to) => {
@@ -208,7 +210,7 @@ export default function AffiliateDashboardPage() {
           <ProductCarousel
             title={title}
             products={products}
-            renderCard={product => card(product, to === 'most-shared', compact)}
+            renderCard={product => card(product, to === 'most-shared', compact, false)}
           />
         )}
       </Section>
@@ -228,6 +230,7 @@ export default function AffiliateDashboardPage() {
   const updateFilter = (key, value) => {
     const next = new URLSearchParams(params);
     next.delete('product');
+    if (key !== 'page') next.delete('page');
     if (key === 'category') next.delete('subcategory');
     if (value) {
       next.set(key, value);
@@ -443,7 +446,9 @@ export default function AffiliateDashboardPage() {
   // =====================================================
   return (
     <>
-      {content}
+      <Suspense fallback={<div className="af-empty" role="status" aria-busy="true"><p>Loading page…</p></div>}>
+        {content}
+      </Suspense>
       {/* PRODUCT DETAILS */}
       {(preview || selectedProduct) &&
         !sharing &&
@@ -466,11 +471,6 @@ export default function AffiliateDashboardPage() {
       {sharing && !context.modalBlocked && (
         <ProductDialog
           title="Share a little inspiration"
-          subtitle={
-            sharing.linkState?.isDemo
-              ? 'Choose how to share this demo product.'
-              : 'Choose how to share this product.'
-          }
           onClose={() => setSharing(null)}
           footer={
             <WhatsAppShareButton
@@ -483,11 +483,6 @@ export default function AffiliateDashboardPage() {
           }
         >
           <p>{sharing.product.name}</p>
-          <p>
-            {sharing.linkState?.isDemo
-              ? 'Demonstration link · no live commission tracking.'
-              : 'Share your affiliate link across channels.'}
-          </p>
           <DemoProductLink
             key={`${authContext.userId || 'guest'}::${sharing.product.id}`}
             product={sharing.product}

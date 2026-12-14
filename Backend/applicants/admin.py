@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Applicant
+from .models import Applicant, UserSession
 
 
 @admin.register(Applicant)
@@ -24,4 +24,30 @@ class ApplicantAdmin(admin.ModelAdmin):
     list_filter = (
         'mobile_verified',
         'email_verified',
+    )
+
+
+@admin.register(UserSession)
+class UserSessionAdmin(admin.ModelAdmin):
+    list_display = (
+        'session_id',
+        'user',
+        'is_active',
+        'expires_at',
+        'refresh_expires_at',
+        'last_activity_at',
+        'revoked_at',
+        'created_at',
+    )
+    search_fields = (
+        'user__email',
+        'user__username',
+        'session_id',
+    )
+    list_filter = ('is_active',)
+    readonly_fields = (
+        'session_id',
+        'access_token_hash',
+        'refresh_token_hash',
+        'created_at',
     )

@@ -1,6 +1,8 @@
 import { Download } from 'lucide-react';
 import CopyLinkButton from '../affiliate-links/CopyLinkButton';
 import { useAffiliateLink } from '../affiliate-links/useAffiliateLink';
+import ProductArtwork from '../product-catalog/components/ProductArtwork';
+import { getPrimaryProductImage } from '../services/productCatalogService';
 
 function MarketingToolProductCard({ product, authContext }) {
   const { linkState, ensurePrepared } = useAffiliateLink({
@@ -19,23 +21,22 @@ function MarketingToolProductCard({ product, authContext }) {
       : `Affiliate disclosure: I may earn from qualifying purchases. ${product.name}. ${resolved.url}`;
   };
 
-  const imageSource = product.image || `/affiliate/products/${product.assetId || product.id}.svg`;
+  const imageSource = getPrimaryProductImage(product);
 
   return (
     <article className="af-panel">
-      <img
+      <ProductArtwork
+        product={product}
         className="af-tool-image"
-        src={imageSource}
-        alt={product.name}
-        width="240"
-        height="240"
-        loading="lazy"
+        isDemo={!product?.isApiProduct}
       />
       <h2>{product.name}</h2>
-      <p>Discover {product.name.toLowerCase()} in this sample Zaylo collection. Demo offer; live price and availability unconfirmed.</p>
-      <a className="af-primary" href={imageSource} download>
-        <Download size={16} /> Download original SVG
-      </a>
+      <p>{product.description || `Discover ${product.name.toLowerCase()} on ZAYLO.`}</p>
+      {imageSource && (
+        <a className="af-primary" href={imageSource} download>
+          <Download size={16} aria-hidden="true" /> Download image
+        </a>
+      )}
       <CopyLinkButton
         linkState={linkState}
         productId={product.id}

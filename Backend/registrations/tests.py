@@ -4,6 +4,7 @@ import json
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
+import requests
 from cryptography.fernet import Fernet
 from django.contrib.auth.models import User
 from django.test import override_settings
@@ -184,6 +185,48 @@ class RazorpayXWithdrawalTests(APITestCase):
         self.assertIsNotNone(withdrawal.completed_at)
         self.assertEqual(self.wallet.pending_withdrawal, Decimal("0.00"))
         self.assertEqual(self.wallet.withdrawn_balance, Decimal("300.00"))
+
+    @patch("registrations.razorpayx_service.requests.request")
+    def test_get_withdrawals_sync_zero_skips_razorpayx_polling(self, mock_request):
+        Withdrawal.objects.create(
+            wallet=self.wallet,
+            amount=Decimal("100.00"),
+            payment_method="UPI",
+            upi_id="affiliate@okaxis",
+            status="PROCESSING",
+            payout_reference="pout_skip_1",
+        )
+
+        res = self.client.get(f"{self.withdrawals_url}?sync=0")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data["withdrawals"]), 1)
+        mock_request.assert_not_called()
+
+    @patch("registrations.razorpayx_service.requests.request")
+    def test_get_withdrawals_stops_sync_after_timeout(self, mock_request):
+        Withdrawal.objects.create(
+            wallet=self.wallet,
+            amount=Decimal("100.00"),
+            payment_method="UPI",
+            upi_id="affiliate@okaxis",
+            status="PROCESSING",
+            payout_reference="pout_timeout_1",
+        )
+        Withdrawal.objects.create(
+            wallet=self.wallet,
+            amount=Decimal("200.00"),
+            payment_method="UPI",
+            upi_id="affiliate@okaxis",
+            status="PROCESSING",
+            payout_reference="pout_timeout_2",
+        )
+        mock_request.side_effect = requests.Timeout("timed out")
+
+        res = self.client.get(self.withdrawals_url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data["withdrawals"]), 2)
+        self.assertEqual(mock_request.call_count, 1)
+        self.assertEqual(mock_request.call_args.kwargs["timeout"], 4)
 
     def test_razorpayx_webhook_processed_and_reversed_updates_status_and_wallet(self):
         self.wallet.available_balance = Decimal("800.00")

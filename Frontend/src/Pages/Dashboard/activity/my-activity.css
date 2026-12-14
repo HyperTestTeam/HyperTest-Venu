@@ -63,7 +63,7 @@
 
 .af-activity-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -633,6 +633,122 @@
   border: 1px solid #c7d7fe;
 }
 
+.af-cancel-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #f3f6f4;
+  color: #52665c;
+  border: 1px solid #dce5df;
+}
+
+.af-cancel-badge.af-cancel-nonzero {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.af-commission-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: #e6f6ee;
+  color: #006644;
+  border: 1px solid #bfe4cf;
+  white-space: nowrap;
+}
+
+.af-activity-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #eef3ef;
+}
+
+.af-pagination-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #52665c;
+}
+
+.af-pagination-info strong {
+  color: #142820;
+}
+
+.af-rows-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 !important;
+  font-weight: 500 !important;
+}
+
+.af-rows-select select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #bfd0c7;
+  border-radius: 9px;
+  background: #fff;
+  color: #142820;
+  font-size: 13px;
+}
+
+.af-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.af-page-btn,
+.af-page-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px 11px;
+  border-radius: 9px !important;
+  border: 1px solid #cbd5d0 !important;
+  background: #fff !important;
+  color: #142820 !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-page-btn:hover:not(:disabled),
+.af-page-num:hover:not(:disabled) {
+  background: #f2fbf6 !important;
+  border-color: var(--af-green, #007c59) !important;
+}
+
+.af-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.af-page-num.active {
+  background: var(--af-green, #007c59) !important;
+  border-color: var(--af-green, #007c59) !important;
+  color: #fff !important;
+}
+
 @keyframes afFadeSlideUp {
   from {
     opacity: 0;
@@ -706,18 +822,87 @@
   .af-activity-split {
     grid-template-columns: 1fr;
   }
+
+  .af-activity-page .af-table-wrap {
+    overflow-x: auto;
+  }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .af-activity-stats {
     grid-template-columns: 1fr;
   }
 
-  .af-activity-table {
-    min-width: 560px;
+  .af-activity-filters {
+    width: 100%;
   }
 
-  .af-table-wrap {
-    overflow-x: auto;
+  .af-activity-search {
+    width: 100%;
+  }
+
+  .af-activity-search input {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .af-activity-filters select {
+    width: 100%;
+  }
+
+  .af-activity-table thead {
+    display: none;
+  }
+
+  .af-activity-table,
+  .af-activity-table tbody,
+  .af-activity-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .af-activity-table tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid #e3e9e5;
+  }
+
+  .af-activity-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .af-activity-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .af-activity-table td::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    color: #52665c;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .af-table-link {
+    max-width: 190px;
+  }
+
+  .af-activity-pagination {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .af-pagination-info {
+    justify-content: space-between;
+  }
+
+  .af-pagination-controls {
+    justify-content: flex-end;
   }
 }

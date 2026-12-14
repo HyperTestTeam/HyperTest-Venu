@@ -19,6 +19,11 @@ import {
 } from "../Dashboard/services/earningsSessionStore";
 import "./Register.css";
 import API, { getApiErrorMessage, warmUpBackend } from "../../Services/api";
+import {
+    getStoredAuthToken,
+    getStoredAuthValue,
+    saveAuthSession,
+} from "../../Services/authSession";
 
 function extractIndianMobileDigits(value) {
     const digits = String(value || "").replace(/\D/g, "");
@@ -92,15 +97,15 @@ export default function Register() {
         Boolean(hasRouteProfile || hasRouteGoogleSignup)
     );
     const [googleSessionAuthenticated, setGoogleSessionAuthenticated] = useState(() =>
-        Boolean(hasRouteProfile && sessionStorage.getItem("zaylopeToken"))
+        Boolean(hasRouteProfile && getStoredAuthToken())
     );
     const [googleEmailVerified, setGoogleEmailVerified] = useState(() =>
         Boolean(hasRouteProfile && initialRouteProfile.email_verified === true)
     );
     const [restoringSession, setRestoringSession] = useState(() =>
         Boolean(
-            sessionStorage.getItem("zaylopeToken") &&
-            sessionStorage.getItem("zaylopeEmail") &&
+            getStoredAuthToken() &&
+            getStoredAuthValue("zaylopeEmail") &&
             !hasRouteProfile
         )
     );
@@ -164,8 +169,8 @@ export default function Register() {
     }, []);
 
     useEffect(() => {
-        const token = sessionStorage.getItem("zaylopeToken") || "";
-        const email = sessionStorage.getItem("zaylopeEmail") || "";
+        const token = getStoredAuthToken();
+        const email = getStoredAuthValue("zaylopeEmail");
         if (!token || !email.trim()) {
             return undefined;
         }
@@ -185,7 +190,7 @@ export default function Register() {
                 }
                 applyAuthenticatedOnboardingProfile(
                     profile,
-                    sessionStorage.getItem("zaylopeUserName") || "",
+                    getStoredAuthValue("zaylopeUserName"),
                     email
                 );
                 setRestoringSession(false);
@@ -361,7 +366,8 @@ export default function Register() {
                 credential,
             });
             const data = response.data;
-            if (!data?.token) {
+            const accessToken = data?.access_token || data?.token;
+            if (!accessToken) {
                 throw new Error("Authentication token was not received.");
             }
             const cleanEmail = (data.email || data.user?.email || "").trim().toLowerCase();
@@ -373,19 +379,17 @@ export default function Register() {
 
             clearAccountSessionState();
             clearEarningsSessionState();
-            sessionStorage.setItem("zaylopeToken", data.token);
-            sessionStorage.setItem("zaylopeEmail", cleanEmail);
-            sessionStorage.setItem("zaylopeUserName", preferredName);
+            saveAuthSession(data, { email: cleanEmail, name: preferredName });
 
             const profile = await accountSessionStore.loadProfile({
-                token: data.token,
+                token: accessToken,
                 email: cleanEmail,
                 force: true,
             });
 
             if (hasActiveMembership(profile)) {
                 markIntroductionLogin(sessionStorage);
-                navigateToDashboard(data.token, cleanEmail);
+                navigateToDashboard(accessToken, cleanEmail);
                 return;
             }
 
@@ -452,9 +456,9 @@ export default function Register() {
         setLoading(true);
 
         try {
-            if (googleSessionAuthenticated && sessionStorage.getItem("zaylopeToken")) {
-                const token = sessionStorage.getItem("zaylopeToken") || "";
-                const email = sessionStorage.getItem("zaylopeEmail") || formData.email;
+            if (googleSessionAuthenticated && getStoredAuthToken()) {
+                const token = getStoredAuthToken();
+                const email = getStoredAuthValue("zaylopeEmail") || formData.email;
                 const response = await API.patch("applicants/my-account/", {
                     mobile_number: mobileDigits,
                 });
@@ -503,18 +507,19 @@ export default function Register() {
                 ),
             }));
 
-            if (applicantData.token && applicantData.email_verified === true) {
+            if (
+                (applicantData.access_token || applicantData.token) &&
+                applicantData.email_verified === true
+            ) {
                 const cleanEmail = String(applicantData.email || formData.email)
                     .trim()
                     .toLowerCase();
                 clearAccountSessionState();
                 clearEarningsSessionState();
-                sessionStorage.setItem("zaylopeToken", applicantData.token);
-                sessionStorage.setItem("zaylopeEmail", cleanEmail);
-                sessionStorage.setItem(
-                    "zaylopeUserName",
-                    String(applicantData.full_name || formData.full_name).trim()
-                );
+                saveAuthSession(applicantData, {
+                    email: cleanEmail,
+                    name: String(applicantData.full_name || formData.full_name).trim(),
+                });
                 setGoogleSessionAuthenticated(true);
                 setGoogleEmailVerified(true);
                 setOtpVerified(true);
@@ -737,8 +742,8 @@ export default function Register() {
                             return;
                         }
 
-                        const activeToken = sessionStorage.getItem("zaylopeToken") || "";
-                        const activeEmail = sessionStorage.getItem("zaylopeEmail") || formData.email;
+                        const activeToken = getStoredAuthToken();
+                        const activeEmail = getStoredAuthValue("zaylopeEmail") || formData.email;
 
                         if (activeToken && activeEmail) {
                             const refreshedProfile = await accountSessionStore.loadProfile({

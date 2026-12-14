@@ -1,4 +1,9 @@
 import API from '../../Services/api.js';
+import {
+  getDefaultAuthStorage,
+  readStoredAuthSession,
+  setStoredAuthUserName,
+} from '../../Services/authSession.js';
 import { createAccountResources } from './accountResource.js';
 
 export const PROFILE_ENDPOINT = 'applicants/my-account/';
@@ -25,13 +30,11 @@ export function buildSessionTag(token = '', email = '') {
   return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
 }
 
-export function readAuthSession(storage = typeof sessionStorage !== 'undefined' ? sessionStorage : null) {
+export function readAuthSession(storage = getDefaultAuthStorage()) {
   if (!storage) {
     return { token: '', email: '', name: '', identity: ':' };
   }
-  const token = storage.getItem('zaylopeToken') || '';
-  const email = storage.getItem('zaylopeEmail') || '';
-  const name = storage.getItem('zaylopeUserName') || '';
+  const { token, email, name } = readStoredAuthSession(storage);
   return {
     token,
     email,
@@ -209,7 +212,7 @@ export function isAuthInvalidError(error) {
 
 export function createAccountSessionStore({
   apiGet = (endpoint, config) => API.get(endpoint, config),
-  getStorage = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null),
+  getStorage = () => getDefaultAuthStorage(),
   now = Date.now,
 } = {}) {
   const resources = createAccountResources(
@@ -250,11 +253,7 @@ export function createAccountSessionStore({
     if (!storage || !fullName) return;
     const current = readAuthSession(storage);
     if (current.identity === identity) {
-      try {
-        storage.setItem('zaylopeUserName', fullName);
-      } catch {
-        /* Ignore storage quota errors. */
-      }
+      setStoredAuthUserName(fullName, storage);
     }
   }
 

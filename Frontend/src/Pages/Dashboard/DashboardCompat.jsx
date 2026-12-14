@@ -1,6 +1,4 @@
-import { clearAuthSessionStorage, getStoredAuthToken } from '../../Services/authSession';
 import API from '../../Services/api';
-import { CLEAR_EVENT, authEpoch } from '../../auth/contract.js';
 export const ROUTES={home:'/',about:'/about',howItWorks:'/how-it-works',membership:'/membership',register:'/register',login:'/login',privacyPolicy:'/privacy-policy'};
 export const affiliatePath=(segment='')=>{
   const isPreview=Boolean(typeof import.meta!=='undefined'&&import.meta.env?.DEV)&&typeof window!=='undefined'&&window.location.pathname.startsWith('/dashboard-preview');
@@ -21,12 +19,11 @@ export const environment={
   zayloStoreDomains: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_DOMAINS : undefined) || '',
   zayloStoreUrl: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_URL : undefined) || '',
 };
-export const getAuthToken = (session = null) => getStoredAuthToken(session);
-export const clearAuthSession = (session = null) => { clearAuthSessionStorage(session); if (typeof window !== 'undefined') window.dispatchEvent(new Event(CLEAR_EVENT)); };
+export const getAuthToken=session=>session.getItem('zaylopeToken');
+export const clearAuthSession=session=>{session.removeItem('zaylopeToken');session.removeItem('zaylopeUserName');session.removeItem('zaylopeEmail');session.removeItem('zaylope:account_profile_display:v1');session.removeItem('zaylopeEarningsCache');};
 export const createInFlightRequest = () => {
   const pending = new Map();
-  return (resourceKey, fn) => {
-    const key = `${authEpoch()}:${resourceKey}`;
+  return (key, fn) => {
     if (pending.has(key)) return pending.get(key);
     const request = Promise.resolve()
       .then(fn)

@@ -125,6 +125,7 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  background: linear-gradient(180deg, #f2fbf6 0%, #e6f5ec 100%);
 }
 
 .zp-brand-row {

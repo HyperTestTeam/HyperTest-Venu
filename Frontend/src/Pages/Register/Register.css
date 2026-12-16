@@ -623,7 +623,8 @@
     font-family: "Outfit", "Space Grotesk", sans-serif;
     font-weight: 700;
     text-decoration: none;
-    padding: 6px 13px;
+    min-height: 42px;
+    padding: 8px 14px;
     border-radius: 9px;
     background: linear-gradient(135deg, #bbf7d0 0%, #86efac 100%);
     animation: loginCtaPulse 2.4s ease-in-out infinite;

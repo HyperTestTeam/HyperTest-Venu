@@ -18,8 +18,8 @@ export const environment={
   demoAffiliateLinksEnabled: (typeof import.meta !== 'undefined' && import.meta.env?.DEV)
     ? true
     : (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ENABLE_DEMO_AFFILIATE_LINKS : undefined) === 'true',
-  zayloStoreDomains: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_DOMAINS : undefined) || '',
-  zayloStoreUrl: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_URL : undefined) || '',
+  zayloStoreDomains: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_DOMAINS : undefined) || 'ecommerce-finall.vercel.app',
+  zayloStoreUrl: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ZAYLO_STORE_URL : undefined) || 'https://ecommerce-finall.vercel.app',
 };
 export const getAuthToken = (session = null) => getStoredAuthToken(session);
 export const clearAuthSession = (session = null) => { clearAuthSessionStorage(session); if (typeof window !== 'undefined') window.dispatchEvent(new Event(CLEAR_EVENT)); };

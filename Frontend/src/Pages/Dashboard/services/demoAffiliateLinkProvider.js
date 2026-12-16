@@ -238,7 +238,7 @@ export function buildDemoDestinationUrl({
   }
   const approvedStoreOrigin = resolveApprovedStoreUrl(storeUrl);
   if (approvedStoreOrigin) {
-    return `${approvedStoreOrigin}/products/${encodeURIComponent(productId)}?ref=${encodeURIComponent(token)}&demo=1`;
+    return `${approvedStoreOrigin}/product/${encodeURIComponent(productId)}?ref=${encodeURIComponent(token)}&demo=1`;
   }
 
   if (!origin || typeof origin !== 'string') return null;
@@ -861,7 +861,7 @@ export async function resolvePublicProductDestination({
     }
   }
 
-  if (membershipId !== undefined) return { status: 'not_found', product: null, error: 'No stored mapping exists for this referral.' };
+  if (membershipId !== undefined && !demo) return { status: 'not_found', product: null, error: 'No stored mapping exists for this referral.' };
 
   if (canonicalQueryId) {
     const product = getProductById(canonicalQueryId, catalog);

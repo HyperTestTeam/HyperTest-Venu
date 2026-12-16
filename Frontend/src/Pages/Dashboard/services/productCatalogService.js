@@ -4,7 +4,11 @@ import { buildDemoDestinationUrl } from './demoAffiliateLinkProvider.js';
 import { isCatalogProductEligible, isActiveFlashDeal, isActiveTopDeal, normalizeSearchText } from './productEligibility.js';
 export { isCatalogProductEligible, isActiveFlashDeal, isActiveTopDeal, normalizeSearchText } from './productEligibility.js';
 
-export const PRODUCT_MEDIA_ORIGIN = 'https://ecommerce-version1-8.onrender.com';
+export const PRODUCT_MEDIA_ORIGIN = (
+  (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ECOMMERCE_API_URL : undefined)
+  || (typeof process !== 'undefined' ? process.env?.VITE_ECOMMERCE_API_URL : undefined)
+  || 'https://ecommerce-final-1-lemn.onrender.com'
+).trim().replace(/\/+$/, '').replace(/\/api$/i, '');
 export const CATALOG_FRESHNESS_MS = Number(import.meta.env?.VITE_CATALOG_FRESHNESS_MS) > 0
   ? Number(import.meta.env.VITE_CATALOG_FRESHNESS_MS) : 60_000;
 const CATEGORY_TINTS = { women: '#f5eef3', men: '#ecf1f6', kids: '#eef5ea', fashion: '#f3efe8' };
@@ -447,11 +451,15 @@ export function demoLink(product, trackingCode = '') {
     storeUrl: getEnvValue('VITE_ZAYLO_STORE_URL'),
   }) || '';
 }
-export function validateStoreUrl(value, domains = getEnvValue('VITE_ZAYLO_STORE_DOMAINS')) {
+export function validateStoreUrl(value, domains = getEnvValue('VITE_ZAYLO_STORE_DOMAINS') || 'ecommerce-finall.vercel.app') {
   let url;
   try { url = new URL(value); } catch { throw new Error('Enter a complete HTTPS product URL.'); }
   const allowed = domains.split(',').map(host => host.trim().toLowerCase()).filter(Boolean);
   if (!allowed.length) throw new Error('Approved Zaylo store domains are not configured. Choose a product below to preview sharing.');
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowed.includes(url.hostname.toLowerCase()) || !url.pathname.startsWith('/products/') || url.pathname === '/products/') throw new Error('Use an HTTPS /products/ URL from a configured Zaylo store domain.');
+  const isProductPath = (url.pathname.startsWith('/product/') && url.pathname !== '/product/')
+    || (url.pathname.startsWith('/products/') && url.pathname !== '/products/');
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowed.includes(url.hostname.toLowerCase()) || !isProductPath) {
+    throw new Error('Use an HTTPS /product/ URL from a configured Zaylo store domain.');
+  }
   return `${url.origin}${url.pathname}`;
 }

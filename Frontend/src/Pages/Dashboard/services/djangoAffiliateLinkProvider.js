@@ -10,11 +10,20 @@ export const AFFILIATE_LINKS_ENDPOINT = 'registrations/affiliate/links/';
 
 const REFERRAL_ID_PATTERN = /^[A-Za-z0-9]{12}$/;
 
+const APPROVED_REFERRAL_ORIGINS = new Set([
+  'https://zaylope.in',
+  'https://www.zaylope.in',
+  'https://hyper-test-venu.vercel.app',
+]);
+
 function getConfiguredReferralOrigin() {
-  return typeof import.meta !== 'undefined' &&
-    import.meta.env?.VITE_AFFILIATE_REFERRAL_ORIGIN
-    ? import.meta.env.VITE_AFFILIATE_REFERRAL_ORIGIN
-    : '';
+  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AFFILIATE_REFERRAL_ORIGIN) {
+    return import.meta.env.VITE_AFFILIATE_REFERRAL_ORIGIN;
+  }
+  if (typeof window !== 'undefined' && APPROVED_REFERRAL_ORIGINS.has(window.location?.origin)) {
+    return window.location.origin;
+  }
+  return 'https://hyper-test-venu.vercel.app';
 }
 
 function normalizeReferralOrigin(value) {

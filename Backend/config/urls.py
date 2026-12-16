@@ -37,6 +37,12 @@ urlpatterns = [
         'api/v1/registrations/',
         include('registrations.urls')
     ),
+
+    # Real-time Notifications API
+    path(
+        'api/v1/notifications/',
+        include('applicants.notification_urls')
+    ),
 ]
 
 if settings.DEBUG:

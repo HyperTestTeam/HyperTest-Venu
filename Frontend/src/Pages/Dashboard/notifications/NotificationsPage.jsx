@@ -5,14 +5,26 @@ import {
   BellRing,
   Check,
   CheckCheck,
+  Megaphone,
   RefreshCw,
   RotateCcw,
+  Send,
   Store,
   Trash2,
 } from 'lucide-react';
 import { affiliatePath } from '../DashboardCompat';
 import { initialNotifications } from './notificationMockData';
-import { formatNotificationDateTime, syncBackendNotifications } from './notificationStore';
+import {
+  clearAllNotifications,
+  deleteSingleNotification,
+  formatNotificationDateTime,
+  getNotificationMeta,
+  markAllNotificationsRead,
+  markNotificationRead,
+  sendAdminNotification,
+  subscribeNotificationMeta,
+  syncBackendNotifications,
+} from './notificationStore';
 import './notifications.css';
 
 const FILTER_TABS = [
@@ -21,14 +33,36 @@ const FILTER_TABS = [
   { value: 'read', label: 'Read' },
 ];
 
+const ADMIN_CATEGORIES = ['Announcement', 'Product', 'Offer', 'Earnings', 'System'];
+const ADMIN_AUDIENCES = [
+  { value: 'ALL', label: 'All users' },
+  { value: 'AFFILIATES', label: 'All affiliates' },
+  { value: 'ACTIVE_MEMBERS', label: 'Active members only' },
+];
+
 export default function NotificationsPage({ notifications = [], setNotifications }) {
   const [filter, setFilter] = useState('all');
   const [syncing, setSyncing] = useState(false);
+  const [canSend, setCanSend] = useState(() => getNotificationMeta().canSend);
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [category, setCategory] = useState('Announcement');
+  const [targetAudience, setTargetAudience] = useState('ALL');
+  const [actionRoute, setActionRoute] = useState('');
+  const [actionLabel, setActionLabel] = useState('');
+  const [sending, setSending] = useState(false);
+  const [adminError, setAdminError] = useState('');
+  const [adminSuccess, setAdminSuccess] = useState('');
   const [, setTick] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => setTick((t) => t + 1), 30000);
-    return () => clearInterval(timer);
+    const unsubMeta = subscribeNotificationMeta((meta) => setCanSend(Boolean(meta?.canSend)));
+    syncBackendNotifications();
+    return () => {
+      clearInterval(timer);
+      unsubMeta();
+    };
   }, []);
 
   const handleSync = async () => {
@@ -52,33 +86,63 @@ export default function NotificationsPage({ notifications = [], setNotifications
     return notifications;
   }, [notifications, filter]);
 
-  const markAsRead = (id) => {
-    setNotifications((items) =>
-      items.map((item) => (item.id === id ? { ...item, read: true } : item)),
-    );
+  const markAsRead = (notification) => {
+    markNotificationRead(notification, true);
   };
 
-  const toggleRead = (id) => {
-    setNotifications((items) =>
-      items.map((item) => (item.id === id ? { ...item, read: !item.read } : item)),
-    );
+  const toggleRead = (notification) => {
+    markNotificationRead(notification, !notification.read);
   };
 
-  const deleteNotification = (id) => {
-    setNotifications((items) => items.filter((item) => item.id !== id));
+  const deleteNotification = (notification) => {
+    deleteSingleNotification(notification);
   };
 
   const markAllAsRead = () => {
-    setNotifications((items) => items.map((item) => ({ ...item, read: true })));
+    markAllNotificationsRead();
   };
 
   const clearAll = () => {
-    setNotifications([]);
+    clearAllNotifications();
   };
 
   const restoreDefaults = () => {
     setNotifications(initialNotifications);
     setFilter('all');
+  };
+
+  const handleSendAdminNotification = async (event) => {
+    event.preventDefault();
+    setAdminError('');
+    setAdminSuccess('');
+
+    if (!title.trim() || !message.trim()) {
+      setAdminError('Please enter both a title and message.');
+      return;
+    }
+
+    setSending(true);
+    try {
+      const result = await sendAdminNotification({
+        title: title.trim(),
+        message: message.trim(),
+        category,
+        target_audience: targetAudience,
+        action_route: actionRoute.trim(),
+        action_label: actionLabel.trim(),
+      });
+      setTitle('');
+      setMessage('');
+      setActionRoute('');
+      setActionLabel('');
+      setAdminSuccess(
+        `Notification sent to ${result?.recipients_count ?? 0} recipient(s) in real time.`,
+      );
+    } catch (err) {
+      setAdminError(err?.response?.data?.error || 'Unable to send notification.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -95,7 +159,7 @@ export default function NotificationsPage({ notifications = [], setNotifications
             )}
           </div>
           <p>
-            Real-time Zaylo Store updates, withdrawal alerts, coin credits, and link activity.
+            Real-time admin announcements, Zaylo Store updates, withdrawal alerts, coin credits, and link activity.
           </p>
         </div>
 
@@ -130,6 +194,85 @@ export default function NotificationsPage({ notifications = [], setNotifications
         </div>
       </div>
 
+      {canSend && (
+        <section className="af-panel af-notif-admin-composer" aria-label="Send real-time admin notification">
+          <div className="af-notif-admin-head">
+            <span className="af-notif-welcome-icon" aria-hidden="true">
+              <Megaphone size={20} />
+            </span>
+            <div>
+              <h2>Send real-time notification</h2>
+              <p>Broadcast an instant update to ZayloPe users.</p>
+            </div>
+          </div>
+
+          <form className="af-notif-admin-form" onSubmit={handleSendAdminNotification}>
+            <div className="af-notif-admin-grid">
+              <input
+                type="text"
+                placeholder="Notification title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={200}
+              />
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                aria-label="Notification category"
+              >
+                {ADMIN_CATEGORIES.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+              <select
+                value={targetAudience}
+                onChange={(e) => setTargetAudience(e.target.value)}
+                aria-label="Target audience"
+              >
+                {ADMIN_AUDIENCES.map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <textarea
+              rows={3}
+              placeholder="Write your announcement or update..."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+
+            <div className="af-notif-admin-grid af-notif-admin-actions-row">
+              <input
+                type="text"
+                placeholder="Optional route (e.g. store, flash-deals, earnings)"
+                value={actionRoute}
+                onChange={(e) => setActionRoute(e.target.value)}
+                maxLength={120}
+              />
+              <input
+                type="text"
+                placeholder="Optional button label (e.g. Explore Zaylo Store)"
+                value={actionLabel}
+                onChange={(e) => setActionLabel(e.target.value)}
+                maxLength={80}
+              />
+              <button
+                type="submit"
+                className="af-notif-store-cta"
+                disabled={sending}
+              >
+                <Send size={15} aria-hidden="true" />
+                <span>{sending ? 'Sending...' : 'Send notification'}</span>
+              </button>
+            </div>
+
+            {adminError && <p className="af-notif-admin-alert is-error" role="alert">{adminError}</p>}
+            {adminSuccess && <p className="af-notif-admin-alert is-success" role="status">{adminSuccess}</p>}
+          </form>
+        </section>
+      )}
+
       <section className="af-notif-welcome-banner">
         <div className="af-notif-welcome-left">
           <span className="af-notif-welcome-icon" aria-hidden="true">
@@ -138,7 +281,7 @@ export default function NotificationsPage({ notifications = [], setNotifications
           <div>
             <strong>Welcome to Zaylo Store</strong>
             <p>
-              Discover eligible products, create demo affiliate links, and manage your updates here.
+              Discover eligible products, create affiliate links, and manage your updates here.
             </p>
           </div>
         </div>
@@ -190,6 +333,9 @@ export default function NotificationsPage({ notifications = [], setNotifications
                     {notification.category && (
                       <span className="af-notif-category">{notification.category}</span>
                     )}
+                    {notification.sender && (
+                      <span className="af-notif-sender">From {notification.sender}</span>
+                    )}
                     {(notification.createdAt || notification.time) && (
                       <time
                         className="af-notif-time"
@@ -209,7 +355,7 @@ export default function NotificationsPage({ notifications = [], setNotifications
                     <Link
                       to={affiliatePath(notification.actionRoute)}
                       className="af-notif-action-link"
-                      onClick={() => markAsRead(notification.id)}
+                      onClick={() => markAsRead(notification)}
                     >
                       <span>{notification.actionLabel || 'Open'}</span>
                       <ArrowUpRight size={14} aria-hidden="true" />
@@ -221,7 +367,7 @@ export default function NotificationsPage({ notifications = [], setNotifications
                   <button
                     type="button"
                     className={`af-notif-read-btn${notification.read ? ' is-read' : ''}`}
-                    onClick={() => toggleRead(notification.id)}
+                    onClick={() => toggleRead(notification)}
                     aria-label={
                       notification.read
                         ? `Mark "${notification.title}" as unread`
@@ -234,7 +380,7 @@ export default function NotificationsPage({ notifications = [], setNotifications
                   <button
                     type="button"
                     className="af-notif-delete-btn"
-                    onClick={() => deleteNotification(notification.id)}
+                    onClick={() => deleteNotification(notification)}
                     aria-label={`Delete "${notification.title}"`}
                     title="Delete notification"
                   >

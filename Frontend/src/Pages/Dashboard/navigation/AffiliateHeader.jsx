@@ -16,6 +16,10 @@ import { affiliatePath } from '../DashboardCompat';
 import { getSavedAvatar, subscribeAvatarChange } from '../../../Components/UserAvatar/avatarStorage';
 import ProductSearchBar from './ProductSearchBar';
 import {
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../notifications/notificationStore';
+import {
   formatEarningsAmount,
   formatInrFromPaise,
   getInitialEarningsSummary,
@@ -216,7 +220,10 @@ export default function AffiliateHeader({
                 <button
                   type="button"
                   className="af-mark-read-btn"
-                  onClick={() => setNotifications((list) => list.map((item) => ({ ...item, read: true })))}
+                  onClick={() => {
+                    markAllNotificationsRead();
+                    setNotifications((list) => list.map((item) => ({ ...item, read: true })));
+                  }}
                 >
                   <CheckCheck size={14} aria-hidden="true" />
                   <span>Mark all read</span>
@@ -230,11 +237,12 @@ export default function AffiliateHeader({
                     key={n.id}
                     type="button"
                     className={`af-notif-item ${n.read ? 'is-read' : 'is-unread'}`}
-                    onClick={() =>
+                    onClick={() => {
+                      markNotificationRead(n, true);
                       setNotifications((list) =>
                         list.map((item) => (item.id === n.id ? { ...item, read: true } : item))
-                      )
-                    }
+                      );
+                    }}
                   >
                     {!n.read && <span className="af-notif-dot" aria-hidden="true" />}
                     <span>{n.title}</span>

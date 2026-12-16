@@ -5,6 +5,8 @@ from .models import (
     Applicant,
     ApplicantAddress,
     ApplicantNotification,
+    NotificationBroadcast,
+    UserNotification,
 )
 
 
@@ -179,3 +181,59 @@ class ApplicantNotificationSerializer(serializers.ModelSerializer):
             'sms_notifications',
             'whatsapp_notifications',
         ]
+
+
+# ==========================================
+# REAL-TIME USER NOTIFICATIONS SERIALIZERS
+# ==========================================
+
+class UserNotificationSerializer(serializers.ModelSerializer):
+
+    sender = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UserNotification
+        fields = [
+            'id',
+            'title',
+            'message',
+            'category',
+            'action_label',
+            'action_route',
+            'is_read',
+            'sender',
+            'created_at',
+        ]
+
+    def get_sender(self, obj):
+        if obj.sender:
+            return obj.sender.get_full_name() or obj.sender.username or "ZayloPe Admin"
+        return "ZayloPe Admin"
+
+
+class AdminNotificationSendSerializer(serializers.Serializer):
+
+    title = serializers.CharField(max_length=200, trim_whitespace=True)
+    message = serializers.CharField(trim_whitespace=True)
+    category = serializers.ChoiceField(
+        choices=[choice[0] for choice in NotificationBroadcast.CATEGORY_CHOICES],
+        default="Announcement",
+        required=False,
+    )
+    action_label = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    action_route = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    target_audience = serializers.ChoiceField(
+        choices=[choice[0] for choice in NotificationBroadcast.AUDIENCE_CHOICES],
+        default="ALL",
+        required=False,
+    )
+    recipient_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        required=False,
+        allow_empty=True,
+    )
+    recipient_emails = serializers.ListField(
+        child=serializers.EmailField(),
+        required=False,
+        allow_empty=True,
+    )

@@ -41,7 +41,7 @@ test('one eligibility rule excludes disabled, missing, unavailable, zero-stock a
 });
 
 test('images resolve against media origin, reject localhost/malformed/insecure/admin sources, preserve order, and use legacy images only as fallback', () => {
-  assert.equal(resolveProductImage('/media/products/shirt.jpg'), 'https://ecommerce-version1-8.onrender.com/media/products/shirt.jpg');
+  assert.equal(resolveProductImage('/media/products/shirt.jpg'), 'https://ecommerce-final-1-lemn.onrender.com/media/products/shirt.jpg');
   for (const value of [
     'http://localhost:5173/a',
     'https://localhost/a',
@@ -64,10 +64,10 @@ test('images resolve against media origin, reject localhost/malformed/insecure/a
   assert.equal(resolveProductImage('https://example.com/index.html'), '');
   const product = p('REAL-1', {images:'https://cdn.example.com/fallback.jpg,http://localhost/a',product_images:[{image:'/media/one.jpg'},{image:'/media/one.jpg'},{image:'https://cdn.example.com/two.jpg'}]});
   assert.deepEqual(product.gallery, [
-    'https://ecommerce-version1-8.onrender.com/media/one.jpg',
+    'https://ecommerce-final-1-lemn.onrender.com/media/one.jpg',
     'https://cdn.example.com/two.jpg',
   ]);
-  assert.equal(product.image, 'https://ecommerce-version1-8.onrender.com/media/one.jpg');
+  assert.equal(product.image, 'https://ecommerce-final-1-lemn.onrender.com/media/one.jpg');
   // Legacy images field is used only when product_images has no usable URLs.
   assert.deepEqual(
     extractApiGallery({

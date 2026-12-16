@@ -625,14 +625,45 @@
 }
 
 @media(max-width:1023px) {
-  .af-dashboard-body { grid-template-columns: minmax(0,1fr); gap: 0; padding: 14px 16px 20px; }
-  .af-sidebar { display: none; }
-  .af-app .af-main { grid-column: 1; padding: 0; }
-  .af-menu-toggle { display: grid!important; place-items: center; min-width: 44px; min-height: 44px; padding: 7px!important; border: 0!important; }
-  .af-header .brand { width: auto; margin-right: 8px; }
-  .af-search { max-width: none; }
-  .af-header-action>button span { display: none; }
-  .af-tutorial { width: calc(33.333% - 11px); min-width: 205px; }
+  .af-dashboard-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 14px 16px 20px;
+  }
+
+  .af-sidebar {
+    display: none;
+  }
+
+  .af-app .af-main {
+    grid-column: 1;
+    padding: 0;
+  }
+
+  .af-menu-toggle {
+    display: grid !important;
+    place-items: center;
+    padding: 7px !important;
+    border: 0 !important;
+  }
+
+  .af-header .brand {
+    width: auto;
+    margin-right: 8px;
+  }
+
+  .af-search {
+    max-width: none;
+  }
+
+  .af-header-action>button span {
+    display: none;
+  }
+
+  .af-tutorial {
+    width: calc(33.333% - 11px);
+    min-width: 205px;
+  }
 }
 
 @media(max-width:600px) {

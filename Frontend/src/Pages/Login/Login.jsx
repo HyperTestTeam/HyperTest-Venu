@@ -16,12 +16,6 @@ function Login() {
     const [otpSent, setOtpSent] = useState(false);
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState(() => authSession.getLogoutNotice() ? 'Signed out on this device. Server revocation could not be confirmed.' : '');
-    const [messageType, setMessageType] = useState("error");
-
-    const showMessage = (text, type = "error") => {
-        setMessage(text);
-        setMessageType(text ? type : "error");
-    };
 
     const navigate = useNavigate();
     const location = useLocation();
@@ -41,12 +35,12 @@ function Login() {
     // SEND LOGIN OTP
     const handleSendOTP = async (e) => {
         e.preventDefault();
-        showMessage("");
+        setMessage("");
 
         const cleanEmail = email.trim().toLowerCase();
 
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-            showMessage("Please enter a valid email address.");
+            setMessage("Please enter a valid email address.");
             return;
         }
 
@@ -59,10 +53,10 @@ function Login() {
 
             setEmail(cleanEmail);
             setOtpSent(true);
-            showMessage("OTP sent successfully to your email.", "success");
+            setMessage("OTP sent successfully to your email.");
 
         } catch (error) {
-            showMessage(getApiErrorMessage(error, "Unable to send OTP."));
+            setMessage(getApiErrorMessage(error, "Unable to send OTP."));
         } finally {
             setLoading(false);
         }
@@ -71,10 +65,10 @@ function Login() {
     // VERIFY LOGIN OTP
     const handleVerifyOTP = async (e) => {
         e.preventDefault();
-        showMessage("");
+        setMessage("");
 
         if (!otp.trim()) {
-            showMessage("Please enter the OTP.");
+            setMessage("Please enter the OTP.");
             return;
         }
 
@@ -90,7 +84,7 @@ function Login() {
             await completeAuthSession(response.data, cleanEmail);
 
         } catch (error) {
-            showMessage(getApiErrorMessage(error, "OTP verification failed."));
+            setMessage(getApiErrorMessage(error, "OTP verification failed."));
         } finally {
             setLoading(false);
         }
@@ -100,11 +94,11 @@ function Login() {
     const handleGoogleSuccess = async (credentialResponse) => {
         const credential = credentialResponse?.credential;
         if (!credential) {
-            showMessage("Google sign-in did not return a credential token.");
+            setMessage("Google sign-in did not return a credential token.");
             return;
         }
 
-        showMessage("");
+        setMessage("");
         setLoading(true);
 
         try {
@@ -251,7 +245,7 @@ function Login() {
                                 onClick={() => {
                                     setOtpSent(false);
                                     setOtp("");
-                                    showMessage("");
+                                    setMessage("");
                                 }}
                             >
                                 Change Email Address
@@ -270,7 +264,7 @@ function Login() {
                         <GoogleSignInButton
                             onSuccess={handleGoogleSuccess}
                             onError={() =>
-                                showMessage("Google login was unsuccessful.")
+                                setMessage("Google login was unsuccessful.")
                             }
                             text="continue_with"
                             shape="pill"
@@ -281,11 +275,7 @@ function Login() {
 
                     {message && (
                         <p
-                            className={`login-message ${
-                                messageType === "success"
-                                    ? "login-message-success"
-                                    : "login-message-error"
-                            }`}
+                            className="login-message"
                             role="status"
                             aria-live="polite"
                         >

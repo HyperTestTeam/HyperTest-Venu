@@ -12,6 +12,7 @@ import useWelcomeController from '../onboarding/useWelcomeController';
 import {
   getStoredNotifications,
   saveStoredNotifications,
+  startNotificationStream,
   subscribeNotifications,
   syncBackendNotifications,
 } from '../notifications/notificationStore';
@@ -65,18 +66,20 @@ export default function AffiliateDashboardLayout() {
 
   useEffect(() => {
     if (!hasToken) return undefined;
-    const initialTimer = setTimeout(() => {
-      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        syncBackendNotifications();
-      }
-    }, 1500);
+    const stopStream = startNotificationStream({
+      onIncoming: (item) => {
+        if (item?.title) {
+          setToast(`New notification: ${item.title}`);
+        }
+      },
+    });
     const interval = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         syncBackendNotifications();
       }
     }, 30000);
     return () => {
-      clearTimeout(initialTimer);
+      stopStream();
       clearInterval(interval);
     };
   }, [hasToken]);

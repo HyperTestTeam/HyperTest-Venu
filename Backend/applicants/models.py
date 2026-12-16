@@ -216,3 +216,98 @@ class UserSession(models.Model):
     def __str__(self):
         status_label = "Active" if self.is_active and self.revoked_at is None else "Revoked"
         return f"{self.user.username} - {self.session_id} ({status_label})"
+
+
+class NotificationBroadcast(models.Model):
+    """Admin-authored notification broadcast dispatched to HyperTest-Venu users."""
+
+    CATEGORY_CHOICES = [
+        ("Announcement", "Announcement"),
+        ("Product", "Product"),
+        ("Offer", "Offer"),
+        ("Earnings", "Earnings"),
+        ("System", "System"),
+    ]
+
+    AUDIENCE_CHOICES = [
+        ("ALL", "All Users"),
+        ("AFFILIATES", "All Affiliates"),
+        ("ACTIVE_MEMBERS", "Active Members"),
+        ("SELECTED", "Selected Recipients"),
+    ]
+
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    category = models.CharField(
+        max_length=50,
+        choices=CATEGORY_CHOICES,
+        default="Announcement",
+    )
+    action_label = models.CharField(max_length=80, blank=True, default="")
+    action_route = models.CharField(max_length=120, blank=True, default="")
+    target_audience = models.CharField(
+        max_length=20,
+        choices=AUDIENCE_CHOICES,
+        default="ALL",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_notification_broadcasts",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.title} ({self.target_audience})"
+
+
+class UserNotification(models.Model):
+    """Per-recipient notification item supporting real-time delivery and read tracking."""
+
+    broadcast = models.ForeignKey(
+        NotificationBroadcast,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="deliveries",
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="user_notifications",
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="dispatched_notifications",
+    )
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    category = models.CharField(max_length=50, default="Announcement")
+    action_label = models.CharField(max_length=80, blank=True, default="")
+    action_route = models.CharField(max_length=120, blank=True, default="")
+    is_read = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["recipient", "is_read", "-created_at"],
+                name="usernotif_rec_read_idx",
+            ),
+            models.Index(
+                fields=["recipient", "-id"],
+                name="usernotif_rec_id_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} -> {self.recipient.username}"

@@ -569,3 +569,161 @@ class SessionManagementTests(APITestCase):
         self.assertEqual(self.client.get(self.my_account_url).status_code, status.HTTP_401_UNAUTHORIZED)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {res2.data['access_token']}")
         self.assertEqual(self.client.get(self.my_account_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class RealTimeNotificationTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        from .models import NotificationBroadcast, UserNotification
+
+        self.User = User
+        self.NotificationBroadcast = NotificationBroadcast
+        self.UserNotification = UserNotification
+
+        self.admin_user = User.objects.create_user(
+            username="admin@zaylope.test",
+            email="admin@zaylope.test",
+            password="AdminPassword123!",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.member_user = User.objects.create_user(
+            username="member@zaylope.test",
+            email="member@zaylope.test",
+            password="MemberPassword123!",
+        )
+        self.other_user = User.objects.create_user(
+            username="other@zaylope.test",
+            email="other@zaylope.test",
+            password="OtherPassword123!",
+        )
+
+        self.list_url = reverse("notifications-list")
+        self.send_url = reverse("notifications-send")
+        self.stream_url = reverse("notifications-stream")
+        self.mark_all_url = reverse("notifications-mark-all-read")
+        self.clear_url = reverse("notifications-clear")
+
+    def test_admin_can_send_broadcast_and_member_receives_and_manages_notifications(self):
+        # Non-admin cannot send
+        self.client.force_authenticate(user=self.member_user)
+        forbidden_res = self.client.post(
+            self.send_url,
+            {"title": "Unauthorized", "message": "Should fail"},
+            format="json",
+        )
+        self.assertEqual(forbidden_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Admin sends broadcast to all users
+        self.client.force_authenticate(user=self.admin_user)
+        send_res = self.client.post(
+            self.send_url,
+            {
+                "title": "Flash Deal Live",
+                "message": "New high-commission Zaylo products are live now!",
+                "category": "Product",
+                "action_label": "Explore Zaylo Store",
+                "action_route": "store",
+                "target_audience": "ALL",
+            },
+            format="json",
+        )
+        self.assertEqual(send_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(send_res.data["recipients_count"], 3)
+
+        # Member fetches notifications
+        self.client.force_authenticate(user=self.member_user)
+        list_res = self.client.get(self.list_url)
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_res.data["unread_count"], 1)
+        self.assertFalse(list_res.data["can_send"])
+        notif = list_res.data["notifications"][0]
+        self.assertEqual(notif["title"], "Flash Deal Live")
+        self.assertEqual(notif["category"], "Product")
+        self.assertFalse(notif["is_read"])
+
+        # Mark single notification read
+        detail_url = reverse("notifications-detail", kwargs={"notification_id": notif["id"]})
+        patch_res = self.client.patch(detail_url, {"is_read": True}, format="json")
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(patch_res.data["is_read"])
+
+        # Send another notification and test since_id + mark-all-read + delete
+        self.client.force_authenticate(user=self.admin_user)
+        self.client.post(
+            self.send_url,
+            {"title": "Bonus Alert", "message": "Earn extra coins today.", "category": "Offer"},
+            format="json",
+        )
+
+        self.client.force_authenticate(user=self.member_user)
+        delta_res = self.client.get(self.list_url, {"since_id": notif["id"]})
+        self.assertEqual(delta_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(delta_res.data["notifications"]), 1)
+        self.assertEqual(delta_res.data["notifications"][0]["title"], "Bonus Alert")
+
+        mark_all_res = self.client.post(self.mark_all_url, {}, format="json")
+        self.assertEqual(mark_all_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(mark_all_res.data["updated_count"], 1)
+
+        clear_res = self.client.delete(self.clear_url)
+        self.assertEqual(clear_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(clear_res.data["deleted_count"], 2)
+
+    def test_django_admin_save_model_delivers_notifications_and_stream_emits_sse(self):
+        from django.contrib.admin.sites import AdminSite
+        from django.test import RequestFactory
+        from .admin import NotificationBroadcastAdmin
+
+        admin_view = NotificationBroadcastAdmin(self.NotificationBroadcast, AdminSite())
+        req = RequestFactory().post("/admin/applicants/notificationbroadcast/add/")
+        req.user = self.admin_user
+        broadcast = self.NotificationBroadcast(
+            title="Admin Panel Alert",
+            message="Sent directly from Django Admin",
+            category="Announcement",
+            target_audience="ALL",
+        )
+        admin_view.save_model(req, broadcast, form=None, change=False)
+
+        self.assertEqual(self.UserNotification.objects.filter(recipient=self.member_user).count(), 1)
+
+        self.client.force_authenticate(user=self.member_user)
+        with patch("applicants.notification_views.time.sleep", return_value=None):
+            stream_res = self.client.get(self.stream_url, {"last_id": "0"})
+            self.assertEqual(stream_res.status_code, status.HTTP_200_OK)
+            self.assertIn("text/event-stream", stream_res["Content-Type"])
+            body = b"".join(stream_res.streaming_content).decode("utf-8")
+            self.assertIn("event: notification", body)
+            self.assertIn("Admin Panel Alert", body)
+
+    def test_affiliate_audience_targets_only_zp_affiliates(self):
+        Applicant.objects.create(
+            full_name="Affiliate Member",
+            mobile_number="9876543211",
+            email="member@zaylope.test",
+            role="ZP-Affiliate",
+            email_verified=True,
+        )
+        Applicant.objects.create(
+            full_name="Non Affiliate",
+            mobile_number="9876543212",
+            email="other@zaylope.test",
+            role="",
+            email_verified=True,
+        )
+
+        self.client.force_authenticate(user=self.admin_user)
+        send_res = self.client.post(
+            self.send_url,
+            {
+                "title": "Affiliates Only Bonus",
+                "message": "Exclusive update for affiliates.",
+                "target_audience": "AFFILIATES",
+            },
+            format="json",
+        )
+        self.assertEqual(send_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(send_res.data["recipients_count"], 1)
+        self.assertEqual(self.UserNotification.objects.filter(recipient=self.member_user).count(), 1)
+        self.assertEqual(self.UserNotification.objects.filter(recipient=self.other_user).count(), 0)

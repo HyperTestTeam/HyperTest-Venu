@@ -1521,3 +1521,44 @@
     font-weight: 700;
     flex-shrink: 0;
 }
+
+/* Color-coded overview cards matching the payout distribution legend */
+.z-earnings-overview .z-overview-tile.is-total {
+    background: #f4f8f6;
+    border-color: #cfe0d7;
+}
+.z-earnings-overview .z-overview-tile.is-total .z-overview-icon {
+    background: #e2efe8;
+    border-color: #b7d4c5;
+    color: #083d31;
+}
+
+.z-earnings-overview .z-overview-tile.is-available {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+.z-earnings-overview .z-overview-tile.is-available .z-overview-icon {
+    background: #d1fae5;
+    border-color: #6ee7b7;
+    color: #047857;
+}
+
+.z-earnings-overview .z-overview-tile.is-pending {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+.z-earnings-overview .z-overview-tile.is-pending .z-overview-icon {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #b45309;
+}
+
+.z-earnings-overview .z-overview-tile.is-withdrawn {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+.z-earnings-overview .z-overview-tile.is-withdrawn .z-overview-icon {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #334155;
+}

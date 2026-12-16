@@ -40,10 +40,10 @@ import './MyAccount.css';
 const resources = accountSessionStore.resources;
 
 const tabs = [
-  { label: 'Profile', icon: UserRound },
-  { label: 'Address', icon: MapPin },
-  { label: 'Manage Password', icon: LockKeyhole },
-  { label: 'Bank Details', icon: Landmark },
+  { label: 'Profile', hint: 'Personal & contact info', icon: UserRound },
+  { label: 'Address', hint: 'Payout & GST address', icon: MapPin },
+  { label: 'Manage Password', hint: 'Security & sign-in', icon: LockKeyhole },
+  { label: 'Bank Details', hint: 'Payout bank account', icon: Landmark },
 ];
 
 const EMPTY_PASSWORD = { currentPassword: '', newPassword: '', confirmPassword: '' };
@@ -604,7 +604,7 @@ function AccountPortal({ context, email, token, identity }) {
       />
 
       <div className="account-tabs" role="tablist" aria-label="Account settings">
-        {tabs.map(({ label, icon: Icon }, index) => (
+        {tabs.map(({ label, hint, icon: Icon }, index) => (
           <button
             key={label}
             ref={el => { tabRefs.current[index] = el; }}
@@ -618,8 +618,13 @@ function AccountPortal({ context, email, token, identity }) {
             onClick={() => selectTab(index)}
             onKeyDown={e => tabKey(e, index)}
           >
-            <Icon size={18} aria-hidden="true" />
-            <span>{label}</span>
+            <span className="account-tab-icon" aria-hidden="true">
+              <Icon size={17} />
+            </span>
+            <span className="account-tab-text">
+              <span className="account-tab-label">{label}</span>
+              <small className="account-tab-hint">{hint}</small>
+            </span>
           </button>
         ))}
       </div>
@@ -634,6 +639,13 @@ function AccountPortal({ context, email, token, identity }) {
         aria-labelledby={`account-tab-${tabs.findIndex(t => t.label === activeTab)}`}
         tabIndex={0}
       >
+        <div className="account-ambient-bg" aria-hidden="true">
+          <span className="account-ambient-orb is-left" />
+          <span className="account-ambient-orb is-right" />
+          <span className="account-ambient-ring is-left" />
+          <span className="account-ambient-ring is-right" />
+        </div>
+        <div key={activeTab} className="account-panel-animated">
         {activeTab === 'Profile' && (
           <>
             {!editing ? (
@@ -888,6 +900,7 @@ function AccountPortal({ context, email, token, identity }) {
         )}
 
         {activeTab === 'Bank Details' && <BankDetails />}
+        </div>
       </section>
     </div>
   );

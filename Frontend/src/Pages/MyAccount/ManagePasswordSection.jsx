@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import { Check, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { AccountFormActions, AccountSectionHeader } from './AccountPrimitives';
 import {
   evaluatePasswordRules,
@@ -86,6 +86,28 @@ export default function ManagePasswordSection({
       />
 
       <form className="account-password-form" onSubmit={handleSubmit} noValidate>
+        <div className="account-bank-trust-bar">
+          <div className="account-bank-trust-info">
+            <span className="account-bank-trust-icon" aria-hidden="true">
+              <ShieldCheck size={18} />
+            </span>
+            <div>
+              <strong>Account Protection</strong>
+              <span>Use 8+ chars with uppercase, lowercase, and a number.</span>
+            </div>
+          </div>
+          <span
+            className={`account-bank-status-pill${
+              strength.label === 'Strong' || strength.label === 'Good'
+                ? ' is-verified'
+                : strength.label === 'Weak' && passwordData.newPassword
+                  ? ' is-error'
+                  : ''
+            }`}
+          >
+            {passwordData.newPassword ? `${strength.label} password` : 'Password rules'}
+          </span>
+        </div>
         {email && (
           <input
             type="text"

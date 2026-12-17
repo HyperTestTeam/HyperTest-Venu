@@ -124,6 +124,20 @@ export default function AddressSection({
 
       {!addressLoading && !addressError && addressEditing && (
         <form className="account-profile-form account-address-form" onSubmit={handleSubmit} noValidate>
+          <div className="account-bank-trust-bar">
+            <div className="account-bank-trust-info">
+              <span className="account-bank-trust-icon" aria-hidden="true">
+                <MapPin size={18} />
+              </span>
+              <div>
+                <strong>Payout &amp; Invoice Address</strong>
+                <span>Used for GST invoices and affiliate payout verification.</span>
+              </div>
+            </div>
+            <span className="account-bank-status-pill">
+              {/^\d{6}$/.test(address.pinCode.trim()) ? `PIN ${address.pinCode.trim()}` : '6-digit PIN required'}
+            </span>
+          </div>
           <fieldset className="account-fields" disabled={saving}>
             <div className="account-form-field account-field-full">
               <div className="account-field-label-row">

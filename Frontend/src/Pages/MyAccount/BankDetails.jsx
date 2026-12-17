@@ -1,14 +1,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  CheckCircle2,
   CreditCard,
   Eye,
   EyeOff,
   Hash,
+  Info,
   Landmark,
   Lock,
-  UserRound,
   MapPin,
+  ShieldCheck,
+  UserRound,
 } from 'lucide-react';
 
 import {
@@ -449,6 +452,37 @@ export default function BankDetails({
               : 'bank-draft-note'
           }
         >
+          <div className="account-bank-trust-bar">
+            <div className="account-bank-trust-info">
+              <span className="account-bank-trust-icon" aria-hidden="true">
+                <ShieldCheck size={18} />
+              </span>
+              <div>
+                <strong>Secure Payout Account</strong>
+                <span>Masked entry with live IFSC branch verification.</span>
+              </div>
+            </div>
+            <span
+              className={`account-bank-status-pill${
+                ifscLookup.loading
+                  ? ' is-loading'
+                  : ifscLookup.data
+                    ? ' is-verified'
+                    : ifscLookup.error
+                      ? ' is-error'
+                      : ''
+              }`}
+            >
+              {ifscLookup.loading
+                ? 'Verifying IFSC…'
+                : ifscLookup.data
+                  ? 'IFSC Verified'
+                  : ifscLookup.error
+                    ? 'Invalid IFSC'
+                    : 'Awaiting IFSC'}
+            </span>
+          </div>
+
           <fieldset
             className="account-fields account-bank-grid"
             disabled={saving}
@@ -458,6 +492,11 @@ export default function BankDetails({
               const isVisible = field.sensitive
                 ? Boolean(visibility[field.name])
                 : true;
+              const numbersMatch =
+                field.name === 'confirmAccountNumber' &&
+                !error &&
+                draft.accountNumber.trim().length > 0 &&
+                draft.accountNumber.trim() === draft.confirmAccountNumber.trim();
 
               return (
                 <div
@@ -473,6 +512,9 @@ export default function BankDetails({
                       {field.label}
                       <span aria-hidden="true"> *</span>
                     </label>
+                    {field.name === 'bankName' && ifscLookup.data && (
+                      <span className="account-field-autofill-tag">Auto-filled</span>
+                    )}
                   </div>
 
                   {field.sensitive ? (
@@ -573,6 +615,13 @@ export default function BankDetails({
                     </small>
                   )}
 
+                  {numbersMatch && (
+                    <small className="account-field-match" role="status">
+                      <CheckCircle2 size={13} aria-hidden="true" />
+                      <span>Account numbers match</span>
+                    </small>
+                  )}
+
                   {field.name === 'ifsc' && (
                     <div className="ifsc-lookup-feedback">
                       {ifscLookup.loading && (
@@ -641,13 +690,19 @@ export default function BankDetails({
             </small>
 
             {!apiConnected && (
-              <p
-                className="account-bank-unavailable-text account-field-full"
+              <div
+                className="account-bank-unavailable-banner account-field-full"
                 id="bank-unavailable-note"
                 role="status"
               >
-                Bank details are temporarily unavailable.
-              </p>
+                <Info size={18} aria-hidden="true" />
+                <div>
+                  <strong>Bank saving is temporarily unavailable</strong>
+                  <p>
+                    You can still validate your 11-character IFSC and preview branch details. Saving will re-enable once the payout service is connected.
+                  </p>
+                </div>
+              </div>
             )}
 
             <AccountFormActions

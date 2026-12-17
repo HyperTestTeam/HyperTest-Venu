@@ -13,7 +13,6 @@ function getIdentityEmail() {
     return 'guest';
   }
 }
-
 function getStorageKey() {
   return `${STORAGE_PREFIX}${getIdentityEmail()}`;
 }
@@ -114,7 +113,7 @@ export function pushNotification({
 }
 
 export function subscribeNotifications(listener) {
-  if (typeof window === 'undefined') return () => {};
+  if (typeof window === 'undefined') return () => { };
   const onCustom = () => listener(getStoredNotifications());
   const onStorage = (e) => {
     if (e.key === getStorageKey()) {

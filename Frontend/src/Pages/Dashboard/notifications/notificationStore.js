@@ -1,5 +1,6 @@
 import { getCouponCoins, getWithdrawals } from '../services/earningsService';
 import { initialNotifications } from './notificationMockData';
+import { authVersion } from '../../../Services/authSession';
 
 const STORAGE_PREFIX = 'zaylopeNotifications:';
 const SEEN_PREFIX = 'zaylopeNotificationSeen:';
@@ -157,6 +158,10 @@ export function formatRelativeTime(createdAt, fallbackLabel = '') {
 }
 
 let syncInFlight = null;
+let syncState = { version: '', loading: false, error: '' };
+export function getNotificationSyncState() {
+  return syncState.version === authVersion() ? syncState : { loading: false, error: '' };
+}
 
 export async function syncBackendNotifications() {
   let token = '';
@@ -168,6 +173,13 @@ export async function syncBackendNotifications() {
   if (!token) return getStoredNotifications();
 
   if (syncInFlight) return syncInFlight;
+  const version = authVersion();
+  const publishSync = next => {
+    if (version !== authVersion()) return;
+    syncState = { ...syncState, ...next, version };
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: getStoredNotifications() }));
+  };
+  publishSync({ loading: true, error: '' });
 
   syncInFlight = (async () => {
     try {
@@ -175,6 +187,8 @@ export async function syncBackendNotifications() {
         getCouponCoins({ timeout: 25_000 }),
         getWithdrawals({ sync: false, timeout: 25_000 }),
       ]);
+      if (version !== authVersion()) return getStoredNotifications();
+      if (coinsRes.status === 'rejected' || withdrawalsRes.status === 'rejected') publishSync({ error: 'Some notifications could not be updated. Please try again.' });
 
       const seen = readSeenSet();
       const firstRun = seen.size === 0;
@@ -242,6 +256,7 @@ export async function syncBackendNotifications() {
       return getStoredNotifications();
     } finally {
       syncInFlight = null;
+      publishSync({ loading: false });
     }
   })();
 

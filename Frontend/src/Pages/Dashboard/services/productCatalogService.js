@@ -102,7 +102,20 @@ function resolveGalleryEntries(source) {
 export function extractApiGallery(raw) {
   const primary = resolveGalleryEntries(raw?.product_images);
   if (primary.length > 0) return primary;
-  return resolveGalleryEntries(raw?.images);
+  const secondary = resolveGalleryEntries(raw?.images);
+  if (secondary.length > 0) return secondary;
+  // Catalog APIs in the wild commonly expose one primary image under one of
+  // these names. Keep this mapping frontend-only and still validate every URL.
+  return resolveGalleryEntries([
+    raw?.image_url,
+    raw?.imageUrl,
+    raw?.product_image_url,
+    raw?.productImageUrl,
+    raw?.image,
+    raw?.thumbnail,
+    raw?.thumbnail_url,
+    raw?.image_file,
+  ].filter(Boolean));
 }
 
 export function extractApiProductImage(raw) { return extractApiGallery(raw)[0] || ''; }

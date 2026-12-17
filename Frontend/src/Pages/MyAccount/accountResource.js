@@ -1,6 +1,8 @@
 // Private, short-lived memory cache. Identity includes the current session token;
 // nothing is persisted to localStorage and another account cannot reuse it.
 export function createAccountResources(get, now = Date.now) {
+  const permissionFields = ['email', 'email_verified', 'mobile_number', 'mobile_verified', 'membership_id', 'membership_status', 'membership_type'];
+  const resultFor = (entry, promise, authoritative) => authoritative ? promise.then(() => entry.serverData) : promise;
   let identity = '';
   let sessionEpoch = 0;
   let revision = 0;
@@ -54,10 +56,13 @@ export function createAccountResources(get, now = Date.now) {
         inFlight: Boolean(entry.promise),
       };
     },
-    load(key, endpoint, email, { force = false, validateCompleteness = null, merge = null } = {}) {
+    load(key, endpoint, email, { force = false, validateCompleteness = null, merge = null, requestConfig, authoritative = false } = {}) {
       select(key);
       const existing = entries.get(endpoint);
-      if (existing?.promise) return existing.promise;
+      if (existing?.promise) {
+        if (authoritative) existing.authoritative = true;
+        return resultFor(existing, existing.promise, authoritative);
+      }
 
       const fresh = isFresh(existing);
       const needsRevalidation = Boolean(existing?.incomplete && existing?.fromServer !== true);
@@ -68,19 +73,23 @@ export function createAccountResources(get, now = Date.now) {
       const epochAtStart = sessionEpoch;
       const revisionAtStart = existing?.revision ?? revision;
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const cancel = () => controller?.abort();
+      if (requestConfig?.signal?.aborted) cancel();
+      else requestConfig?.signal?.addEventListener('abort', cancel, { once: true });
       const entry = {
         data: existing?.data,
         savedAt: existing?.savedAt,
         incomplete: Boolean(existing?.incomplete),
         fromServer: Boolean(existing?.fromServer),
         revision: revisionAtStart,
+        authoritative,
         controller,
         promise: null,
       };
 
       let rawPromise;
       try {
-        rawPromise = Promise.resolve(get(endpoint, controller ? { signal: controller.signal } : undefined));
+        rawPromise = Promise.resolve(get(endpoint, { ...requestConfig, ...(controller ? { signal: controller.signal } : {}) }));
       } catch (syncError) {
         rawPromise = Promise.reject(syncError);
       }
@@ -107,6 +116,14 @@ export function createAccountResources(get, now = Date.now) {
               ? merge(data, entry.data, { source: 'client_over_server' })
               : merge(entry.data, data, { source: 'server' });
           }
+          entry.serverData = data;
+          if (entry.authoritative) {
+            resolvedData = { ...resolvedData };
+            for (const field of permissionFields) {
+              if (Object.hasOwn(data, field)) resolvedData[field] = data[field];
+              else delete resolvedData[field];
+            }
+          }
 
           const incomplete = typeof validateCompleteness === 'function' ? !validateCompleteness(resolvedData) : false;
           entry.data = resolvedData;
@@ -127,11 +144,11 @@ export function createAccountResources(get, now = Date.now) {
             }
           }
           throw error;
-        });
+        }).finally(() => requestConfig?.signal?.removeEventListener('abort', cancel));
 
       entry.promise = requestPromise;
       entries.set(endpoint, entry);
-      return requestPromise;
+      return resultFor(entry, requestPromise, authoritative);
     },
     update(key, endpoint, data, { complete = true, merge = null } = {}) {
       select(key);

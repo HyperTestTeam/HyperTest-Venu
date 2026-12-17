@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { affiliatePath } from '../DashboardCompat';
 import { initialNotifications } from './notificationMockData';
-import { formatNotificationDateTime, syncBackendNotifications } from './notificationStore';
+import { formatNotificationDateTime, syncBackendNotifications, getNotificationSyncState } from './notificationStore';
+import SectionSkeleton, { SectionError } from '../../../Components/Loading/SectionSkeleton';
 import './notifications.css';
 
 const FILTER_TABS = [
@@ -25,6 +26,7 @@ export default function NotificationsPage({ notifications = [], setNotifications
   const [filter, setFilter] = useState('all');
   const [syncing, setSyncing] = useState(false);
   const [, setTick] = useState(0);
+  const syncStatus = getNotificationSyncState();
 
   useEffect(() => {
     const timer = setInterval(() => setTick((t) => t + 1), 30000);
@@ -149,6 +151,8 @@ export default function NotificationsPage({ notifications = [], setNotifications
       </section>
 
       <div className="af-panel af-notif-panel">
+        {syncStatus.error && <SectionError message={syncStatus.error} onRetry={handleSync} />}
+        {syncStatus.loading && !notifications.length && <SectionSkeleton kind="notifications" label="Loading notifications" count={4} />}
         <div className="af-notif-toolbar">
           <div className="af-notif-tabs" role="tablist" aria-label="Filter notifications">
             {FILTER_TABS.map((tab) => {

@@ -171,7 +171,7 @@ export default function AffiliateDashboardLayout() {
     if (!auth?.token || !auth?.email?.trim()) return;
     prefetchAccountSession({ token: auth.token, email: auth.email });
     prefetchEarningsSession({ token: auth.token, email: auth.email });
-  }, [auth]);
+  }, [auth.token, auth.email]);
   useEffect(() => {
     if (!auth?.token || !auth?.email?.trim()) return undefined;
     const unsubProfile = accountSessionStore.subscribe(() => {
@@ -184,7 +184,7 @@ export default function AffiliateDashboardLayout() {
       unsubProfile();
       unsubEarnings();
     };
-  }, [auth]);
+  }, [auth.token, auth.email]);
   useEffect(() => {
     affiliateLinkService.setAuthContext({
       userId: auth?.email || '',
@@ -192,7 +192,7 @@ export default function AffiliateDashboardLayout() {
       authResolved: true,
       demoMode: environment.demoAffiliateLinksEnabled,
     });
-  }, [auth]);
+  }, [auth.token, auth.email]);
   const recordAutomaticIntroduction = useWelcomeController({ auth, onboard, setOnboard });
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
   const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};

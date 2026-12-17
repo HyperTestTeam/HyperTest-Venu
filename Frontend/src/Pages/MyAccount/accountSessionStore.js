@@ -219,7 +219,7 @@ export function createAccountSessionStore({
     (endpoint, requestConfig) =>
       apiGet(endpoint, {
         ...(requestConfig || {}),
-        timeout: endpoint === ADDRESS_ENDPOINT ? ADDRESS_TIMEOUT_MS : PROFILE_TIMEOUT_MS,
+        timeout: requestConfig?.timeout ?? (endpoint === ADDRESS_ENDPOINT ? ADDRESS_TIMEOUT_MS : PROFILE_TIMEOUT_MS),
       }),
     now,
   );
@@ -265,7 +265,7 @@ export function createAccountSessionStore({
     return { token, email, identity };
   }
 
-  async function loadProfile({ token, email, force = false } = {}) {
+  async function loadProfile({ token, email, force = false, requestConfig } = {}) {
     const creds = resolveCredentials({ token, email });
     if (!creds.token || !creds.email?.trim()) {
       return null;
@@ -288,13 +288,16 @@ export function createAccountSessionStore({
         force,
         validateCompleteness: isCompleteProfileData,
         merge: mergeProfileData,
+        requestConfig,
+        authoritative: requestConfig?._authValidation === true,
       });
       if (epochAtStart !== sessionEpoch || activeIdentity !== creds.identity) {
         return null;
       }
       profileErrors.delete(creds.identity);
-      writeSessionDisplayCache(getStorage(), creds.token, creds.email, data, now);
-      syncSessionUserName(data, creds.identity);
+      const displayData = resources.peek(creds.identity, PROFILE_ENDPOINT) || data;
+      writeSessionDisplayCache(getStorage(), creds.token, creds.email, displayData, now);
+      syncSessionUserName(displayData, creds.identity);
       notify();
       return data;
     } catch (error) {

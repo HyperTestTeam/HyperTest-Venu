@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { AUTH_EVENT, authEpoch } from '../auth/contract.js';
+import { AUTH_RESTORE_TIMEOUT_MS } from '../auth/lifecycle.js';
 import { getStoredAuthToken, getStoredRefreshToken, readStoredAuthSession,
   updateRefreshedAuthTokens, isAccessTokenExpiringSoon, authVersion } from './authSession.js';
 export const API_BASE_URL = import.meta.env?.VITE_API_URL || 'https://hypertest-venu.onrender.com/api/v1/';
@@ -23,18 +24,22 @@ export async function optionalAuthRequest(path, request, now = Date.now()) {
   }
 }
 export function recheckAuthCapabilities() { missingCapabilities.clear(); }
-export const AUTH_VALIDATION_REQUEST_TIMEOUT_MS = 10_000;
+export const AUTH_VALIDATION_REQUEST_TIMEOUT_MS = AUTH_RESTORE_TIMEOUT_MS;
+let authProfileLoader = (_credentials, config) => API.get('applicants/my-account/', config).then(response => response.data);
+export function configureAuthProfileLoader(loader) { authProfileLoader = loader; }
 let validationFlight = null;
 export function validateAuthProfile(_credentials, { signal } = {}) {
   const identity = `${authEpoch()}:${authVersion()}`;
   if (validationFlight?.identity === identity) return validationFlight.promise;
   const config = { signal, timeout: AUTH_VALIDATION_REQUEST_TIMEOUT_MS, _authValidation: true };
+  const credentials = _credentials || readStoredAuthSession();
   const flight = { identity, promise: null };
   flight.promise = (async () => {
-    const response = await optionalAuthRequest('applicants/auth/session/', () => API.get('applicants/auth/session/', config));
-    if (response && response.data?.authenticated !== true) throw new Error('Session was not confirmed.');
-    // Only authenticated My Account can confirm a legacy session. Its 404 never falls back.
-    return (await API.get('applicants/my-account/', config)).data;
+    // My Account uses the backend authenticator in both contracts and returns membership eligibility.
+    // One authoritative request replaces the redundant status-then-profile waterfall.
+    const profile = await authProfileLoader(credentials, config);
+    if (!profile?.email || profile.email.trim().toLowerCase() !== credentials.email?.trim().toLowerCase()) throw new Error('Session profile was not confirmed.');
+    return profile;
   })().finally(() => { if (validationFlight === flight) validationFlight = null; });
   validationFlight = flight;
   return flight.promise;

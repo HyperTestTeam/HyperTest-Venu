@@ -63,7 +63,7 @@ function RegisterRoute() {
     return (
         <>
             <Navbar />
-            <Register />
+            <AuthGate><Register /></AuthGate>
         </>
     );
 }
@@ -209,7 +209,7 @@ export default function App() {
                     />
                     <Route
                         path="/register"
-                        element={<AuthGate><RegisterRoute /></AuthGate>}
+                        element={<RegisterRoute />}
                     />
 
                     {/* Public Affiliate Product Destination (Demo / Redirect) */}

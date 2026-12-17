@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { promotions as defaultPromotions } from '../../mocks/promotionMockData';
@@ -68,6 +68,10 @@ export default function PromotionCarousel({ suspended = false, promotions = defa
   useEffect(() => {
     advanceRef.current = advance;
   });
+
+  useLayoutEffect(() => {
+    if (viewport.current) setWidth(viewport.current.getBoundingClientRect().width);
+  }, [single]);
 
   useEffect(() => {
     const observer = new ResizeObserver(entries => setWidth(entries[0].contentRect.width));

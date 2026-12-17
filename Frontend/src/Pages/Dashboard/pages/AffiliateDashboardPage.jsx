@@ -10,7 +10,8 @@ import ProductCard from '../product-catalog/components/ProductCard';
 import WhatsAppShareButton from '../affiliate-links/WhatsAppShareButton';
 import ProductCarousel from '../product-catalog/components/ProductCarousel';
 import SectionHeader from '../components/AffiliateSectionHeader';
-import DashboardHomePage from '../dashboard-home/DashboardHomePage';
+import SectionSkeleton from '../../../Components/Loading/SectionSkeleton';
+const DashboardHomePage = lazy(() => import('../dashboard-home/DashboardHomePage'));
 
 const CampaignCalendar = lazy(() => import('../promotions/components/CampaignCalendar'));
 const AffiliateLinksPage = lazy(() => import('../affiliate-links/AffiliateLinksPage'));
@@ -446,7 +447,7 @@ export default function AffiliateDashboardPage() {
   // =====================================================
   return (
     <>
-      <Suspense fallback={<div className="af-empty" role="status" aria-busy="true"><p>Loading page…</p></div>}>
+      <Suspense fallback={<SectionSkeleton kind={page === 'notifications' ? 'notifications' : page === 'earnings' ? 'summary' : page === 'learning' ? 'learning' : 'cards'} label="Loading page" />}>
         {content}
       </Suspense>
       {/* PRODUCT DETAILS */}

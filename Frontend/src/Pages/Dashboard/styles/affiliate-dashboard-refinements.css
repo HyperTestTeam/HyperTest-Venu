@@ -84,6 +84,17 @@
   scrollbar-color: rgba(0, 124, 89, 0.2) transparent;
 }
 
+.af-sidebar .af-welcome-copy {
+  min-width: 0;
+  width: 100%;
+}
+
+.af-sidebar .af-welcome strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .af-sidebar::-webkit-scrollbar {
   width: 4px;
 }
@@ -212,7 +223,7 @@
   background: var(--af-green, #007c59);
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(0, 124, 89, 0.18);
+  box-shadow: 0 2px 8px rgba(0, 124, 89, 0.12);
 }
 
 .af-sidebar-note {

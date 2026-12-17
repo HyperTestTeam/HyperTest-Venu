@@ -518,6 +518,11 @@ test('ProductCatalogPage renders subcategories below selected parent, chevron br
   });
   assert.ok(womenHtml.includes('Gold Plated Traditional Jhumka Earrings'));
   assert.ok(!womenHtml.includes('zs-chips'));
+  assert.ok(womenHtml.includes('aria-label="Category: Fashion / Women"'));
+  assert.ok(!womenHtml.includes('zs-category-option-main is-selected'));
+  assert.ok(womenHtml.includes('zs-category-option zs-category-suboption is-selected'));
+  assert.ok(!womenHtml.includes('lucide-check'));
+  assert.ok(!womenHtml.includes('zs-category-indicator'));
 
   // Additional price filter adds Price chip & Clear All without repeating Category chip
   const pricedHtml = renderStore({
@@ -527,10 +532,11 @@ test('ProductCatalogPage renders subcategories below selected parent, chevron br
   });
   assert.ok(pricedHtml.includes('zs-chips'));
   assert.ok(pricedHtml.includes('Min price'));
-  assert.ok(!pricedHtml.includes('Category: Fashion'));
+  const priceChips = pricedHtml.match(/<div class="zs-chips"[^>]*>(.*?)<\/div>/s)?.[1] || '';
+  assert.ok(!priceChips.includes('Category: Fashion'));
   assert.ok(pricedHtml.includes('Clear All'));
 
-  // Flash Deals uses All deals and scoped category counts (excludes Footwear which isn't a flash deal)
+  // Flash Deals uses All deals and scoped categories (excludes Footwear which isn't a flash deal)
   const flashHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(Store, {
     page: 'flash-deals',
     catalog,
@@ -554,4 +560,34 @@ test('ProductCatalogPage renders subcategories below selected parent, chevron br
   }));
   const largeHtml = renderStore({ catalog: manyCatsCatalog });
   assert.ok(largeHtml.includes('View all (15)'));
+});
+
+
+test('related catalog pages reuse compact count-free and check-free category navigation', () => {
+  const catalog = [product(901, {
+    category: 'Electronics', subcategory: 'Phones', stock_quantity: 10,
+    is_flash_deal: true, is_today_top_deal: true, share_count: 12,
+  })];
+  for (const page of ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate']) {
+    for (const query of ['', 'category=electronics&subcategory=electronics::phones']) {
+      const html = renderToString(React.createElement(MemoryRouter, null, React.createElement(Store, {
+        page, catalog, filtered:catalog, catalogState:{hasLoaded:true}, params:new URLSearchParams(query),
+        setSort(){}, updateFilter(){}, setParams(){}, card:p=>React.createElement('article',{key:p.id},p.name),
+      })));
+      assert.ok(html.includes('zs-catalog--compact-categories'), page);
+      assert.ok(!html.includes('zs-heading-count'), page);
+      assert.ok(!html.includes('zs-menu-count'), page);
+      assert.ok(!html.includes('zs-sub-count'), page);
+      assert.ok(!html.includes('zs-category-indicator'), page);
+      assert.ok(!html.includes('lucide-check'), page);
+      assert.ok(html.includes('lucide-smartphone'), page);
+      if (query) {
+        assert.ok(html.includes('Category: Electronics / Phones'), page);
+        assert.ok(html.includes('zs-category-option zs-category-suboption is-selected'), page);
+        assert.ok(!html.includes('zs-category-option-main is-selected'), page);
+      } else {
+        assert.ok(html.includes(page === 'store' || page === 'smart-affiliate' ? 'All products' : 'All deals'), page);
+      }
+    }
+  }
 });

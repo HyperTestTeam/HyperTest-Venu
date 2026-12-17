@@ -68,10 +68,19 @@ try {
   await context.close(); context = null;
   page = await launch(); await page.goto(base + '/dashboard/account'); await dashboard(page);
   report.checks.push('Entire Chrome process closed and relaunched with same persistent profile; expired access refreshed and session restored');
-  delay = 800; await page.reload(); await page.getByRole('status').filter({ hasText: 'Checking your ZAYLOPe session' }).waitFor();
+  delay = 800; await page.reload(); await page.locator('.auth-dashboard-shell').waitFor();
   assert.equal(await page.locator('.af-app').count(), 0); await dashboard(page); delay = 0;
   report.checks.push('Private content withheld during validation');
   status = 503; await page.reload(); await page.getByRole('button', { name: 'Try again', exact: true }).waitFor();
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    assert.ok((await page.getByRole('button', { name: 'Try again', exact: true }).boundingBox()).height >= 44);
+    assert.ok((await page.getByRole('link', { name: 'Back to Home', exact: true }).boundingBox()).height >= 44);
+  }
+  await page.locator('.auth-shell-status').focus(); await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Try again');
+  report.checks.push('Recovery controls are keyboard reachable, at least 44px tall, and do not overflow at 320/768/1440px');
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('zaylope:session:v2')).refreshToken));
   status = 200; await page.getByRole('button', { name: 'Try again', exact: true }).click(); await dashboard(page);
   report.checks.push('503 retains credentials and retry recovers');
@@ -86,7 +95,7 @@ try {
   assert.equal(sessionCalls, navigationValidations);
   report.checks.push('Dashboard navigation including earnings preserves layout and performs no session revalidation');
   delay = 500;
-  const validationStarted = page.waitForRequest(request => request.url().includes('/auth/session/'));
+  const validationStarted = page.waitForRequest(request => request.url().includes('/my-account/'));
   const background = page.evaluate(async () => { const { authSession } = await import('/src/auth/session.js'); await authSession.restore({ force: true }); });
   await validationStarted;
   assert.equal(await page.locator('.af-app').getAttribute('data-validation-continuity'), 'mounted');
@@ -94,13 +103,13 @@ try {
   await background; delay = 0;
   report.checks.push('Forced background validation preserves the mounted authenticated dashboard');
   // Abort fixture requests to simulate a network outage without an artificial 401.
-  await context.route('**/api/v1/applicants/auth/session/', route => route.abort('internetdisconnected'));
+  await context.route('**/api/v1/applicants/my-account/', route => route.abort('internetdisconnected'));
   await page.evaluate(async () => { const { authSession } = await import('/src/auth/session.js'); await authSession.restore({ force: true }); });
   await dashboard(page);
   assert.equal(await page.locator('.af-app').getAttribute('data-validation-continuity'), 'mounted');
   assert.equal(await page.locator('.auth-session-status').count(), 0);
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('zaylope:session:v2')).token));
-  await context.unroute('**/api/v1/applicants/auth/session/');
+  await context.unroute('**/api/v1/applicants/my-account/');
   await page.evaluate(() => window.dispatchEvent(new Event('online'))); await dashboard(page);
   report.checks.push('Network failure preserves credentials; online event recovers');
   delay = 12000;
@@ -244,6 +253,6 @@ try {
 finally {
   await context?.close(); await server.close();
   report.passed = report.checks.length; report.failed = report.failure ? 1 : 0;
-  await writeFile('docs/auth-loading-browser.json', JSON.stringify(report, null, 2));
+  await writeFile('docs/perf-auth-browser.json', JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
 }

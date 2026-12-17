@@ -4,6 +4,7 @@ import { useViewportObserver } from '../../motion/index.js';
 import Icon from './HomeIcon';
 import HomeHowItWorksSection from './HomeHowItWorksSection';
 import { currency, membershipBenefits as benefits } from './HomeData';
+import InteractiveBrandText from '../../Components/InteractiveBrandText/InteractiveBrandText';
 import './HomeSections.css';
 
 const EarningsCalculator = lazy(() => import('./EarningsCalculator'));
@@ -130,6 +131,7 @@ export default function HomeSections() {
       <HowToEarnSection />
       <OurPartners />
     </Suspense>
+    <InteractiveBrandText />
     <FinalMembershipCTA />
   </main>;
 }

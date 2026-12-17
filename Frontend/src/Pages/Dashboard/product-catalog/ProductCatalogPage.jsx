@@ -1,20 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  Armchair,
+  Check,
   ChevronDown,
   ChevronLeft,
+  ChevronUp,
   ChevronRight,
   Footprints,
   Gem,
   Home,
   LayoutGrid,
+  Package,
   Search,
+  Smartphone,
   Shirt,
   SlidersHorizontal,
   Sparkles,
   Tag,
+  Watch,
   X,
 } from 'lucide-react';
 import AffiliateDialog from '../components/AffiliateDialog';
+import ProductSortMenu from './components/ProductSortMenu';
 import { ProductGridSkeleton } from './components/ProductCardSkeleton';
 import CollectionComingSoon from './components/CollectionComingSoon';
 import ProductPagination from './components/ProductPagination';
@@ -57,8 +64,6 @@ import {
 } from './storeFilterHelpers';
 import './store-discovery.css';
 
-const LARGE_CATEGORY_THRESHOLD = 12;
-
 const filterLabels = {
   q: 'Search',
   category: 'Category',
@@ -86,13 +91,86 @@ const choiceKeys = ['category', 'subcategory', 'brand', 'availability', 'commiss
 const offerTypes = ['flash', 'trending', 'top'];
 const noOffers = { flash: false, trending: false, top: false };
 
-function categoryIcon(name) {
+const storeCategoryIcons = [
+  [/\b(fashion|clothing|apparel|women|men|kids)\b/i, Shirt],
+  [/electronic|smartphone|phone|mobile|computer|laptop|tablet/i, Smartphone],
+  [/accessor|jewel|watch/i, Watch],
+  [/footwear|shoe|sandal/i, Footprints],
+  [/home|living|decor|kitchen|furniture/i, Armchair],
+];
+
+function categoryIcon(name, storeIcons = false) {
+  if (storeIcons) return storeCategoryIcons.find(([pattern]) => pattern.test(name))?.[1] || Package;
   if (/jewel|accessor|watch/i.test(name)) return Gem;
   if (/fashion|clothing|apparel|women|men|kids/i.test(name)) return Shirt;
   if (/beauty|personal|cosmetic|skincare/i.test(name)) return Sparkles;
   if (/home|living|decor|kitchen/i.test(name)) return Home;
   if (/footwear|shoe|sandal/i.test(name)) return Footprints;
   return Tag;
+}
+
+function CategoryIcon({ name, size = 18, storeIcons = false }) {
+  const Icon = categoryIcon(name, storeIcons);
+  return createElement(Icon, { size, strokeWidth: 2, 'aria-hidden': true });
+}
+
+function CatalogCategoryRow({ label, icon, selected, onSelect, store = false, nested = false, count, expanded = false, submenuId, onToggle }) {
+  const expandable = Boolean(onToggle);
+  const selectionProps = store ? { 'aria-pressed': selected } : { role: 'option', 'aria-selected': selected };
+  const content = (
+    <>
+      {icon}
+      <span className="zs-category-label" title={store ? undefined : label}>{label}</span>
+      {!store && <span className="zs-menu-count">{count}</span>}
+      {!store && !expandable && (
+        <span className="zs-category-indicator" aria-hidden="true">
+          {selected && <Check size={16} strokeWidth={2} />}
+        </span>
+      )}
+    </>
+  );
+  const selectionButton = (
+    <button
+      type="button"
+      className={`${expandable ? 'zs-category-option-main' : 'zs-category-option'}${nested ? ' zs-category-suboption' : ''}${selected ? ' is-selected' : ''}`}
+      {...selectionProps}
+      onClick={onSelect}
+    >
+      {content}
+    </button>
+  );
+  if (!expandable) return selectionButton;
+  return (
+    <div className={`zs-category-menu-row${selected ? ' is-selected' : ''}`}>
+      {selectionButton}
+      <button
+        type="button"
+        className="zs-category-expand"
+        aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label} subcategories`}
+        aria-expanded={expanded}
+        aria-controls={submenuId}
+        onClick={onToggle}
+      >
+        {store && !expanded
+          ? <ChevronRight key="collapsed" size={18} strokeWidth={2} aria-hidden="true" />
+          : <ChevronDown key="expanded" size={store ? 18 : 16} strokeWidth={2} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
+
+// Reveal an option within the menu without scrolling dashboard ancestors.
+function revealCategoryMenuItem(item, menu) {
+  if (!item || !menu) return;
+  const scrollArea = menu.querySelector('.zs-category-menu-scroll') || menu;
+  const itemBounds = item.getBoundingClientRect();
+  const menuBounds = scrollArea.getBoundingClientRect();
+  const inset = parseFloat(getComputedStyle(scrollArea).paddingBlockStart) || 0;
+  if (itemBounds.top < menuBounds.top + inset) {
+    scrollArea.scrollTop += itemBounds.top - menuBounds.top - inset;
+  } else if (itemBounds.bottom > menuBounds.bottom - inset) {
+    scrollArea.scrollTop += itemBounds.bottom - menuBounds.bottom + inset;
+  }
 }
 
 function FilterSection({ title, initiallyOpen = false, children }) {
@@ -112,7 +190,7 @@ function FacetRow({ name, count, checked, onChange }) {
     <label className="zs-checkbox">
       <input type="checkbox" checked={checked} onChange={onChange} />
       <span className="zs-facet-name">{name}</span>
-      <span className="zs-facet-count" aria-label={`${count} products`}>{count}</span>
+      {count !== undefined && <span className="zs-facet-count" aria-label={`${count} products`}>{count}</span>}
     </label>
   );
 }
@@ -201,11 +279,13 @@ function HorizontalNavScroller({
     const el = trackRef.current;
     if (!el) return;
     const activeEl = el.querySelector('[aria-pressed="true"], [aria-current="true"]');
-    activeEl?.scrollIntoView?.({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      inline: 'nearest',
-      block: 'nearest',
-    });
+    if (!activeEl) return;
+    const trackBounds = el.getBoundingClientRect();
+    const activeBounds = activeEl.getBoundingClientRect();
+    const left = activeBounds.left < trackBounds.left
+      ? activeBounds.left - trackBounds.left
+      : activeBounds.right > trackBounds.right ? activeBounds.right - trackBounds.right : 0;
+    if (left) el.scrollBy({ left, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [selectedKey]);
 
   const nudge = direction => {
@@ -266,11 +346,24 @@ export default function ProductCatalogPage({
   const { loading = false, error = '', refreshing = false, hasLoaded = false, retry } = catalogState;
   const isInitialLoading = loading && !hasLoaded && !catalog.length;
   const config = getListingPageConfig(page);
+  const compactCategoryNavigation = ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate'].includes(config.page);
+  const categoryIconSize = compactCategoryNavigation ? 20 : 16;
+  const categoryActionSize = compactCategoryNavigation ? 18 : 16;
   const [panelOpen, setPanelOpen] = useState(false);
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [expandedCategoryIds, setExpandedCategoryIds] = useState(() => new Set());
   const [allCategoriesOpen, setAllCategoriesOpen] = useState(false);
   const [categoryFilterText, setCategoryFilterText] = useState('');
   const [draft, setDraft] = useState(EMPTY_FILTER_DRAFT);
   const gridRef = useRef(null);
+  const categoryMenuRef = useRef(null);
+  const categoryTriggerRef = useRef(null);
+  const categoryMenuId = useId();
+
+  const closeCategoryMenu = useCallback(() => {
+    setCategoryMenuOpen(false);
+    categoryTriggerRef.current?.focus({ preventScroll: true });
+  }, []);
   const debounceTimerRef = useRef(null);
   const pageTrackerRef = useRef({ page, currentPage: 1, ready: false });
 
@@ -284,6 +377,89 @@ export default function ProductCatalogPage({
       debounceTimerRef.current = null;
     }
   }, []);
+
+  useEffect(() => {
+    if (!categoryMenuOpen) return undefined;
+    const updateMenuBounds = () => {
+      const picker = categoryMenuRef.current;
+      const trigger = categoryTriggerRef.current;
+      if (!picker || !trigger) return;
+      const bounds = trigger.getBoundingClientRect();
+      const header = document.querySelector('.af-header');
+      const nav = document.querySelector('.af-bottom');
+      const headerBottom = header?.getBoundingClientRect().bottom || 0;
+      const navBounds = nav?.getBoundingClientRect();
+      const navPosition = nav ? getComputedStyle(nav).position : '';
+      const hasFixedBottomNav = navBounds?.height && (navPosition === 'fixed' || navPosition === 'sticky') && navBounds.top > 0;
+      const viewportBottom = hasFixedBottomNav ? Math.min(window.innerHeight, navBounds.top) : window.innerHeight;
+      const gap = 6;
+      const edgePad = 8;
+      const below = viewportBottom - bounds.bottom - gap - edgePad;
+      const above = bounds.top - headerBottom - gap - edgePad;
+      const openUpward = below < 180 && above > below;
+      const availableHeight = Math.max(44, Math.floor(openUpward ? above : below));
+      let maxHeight = Math.min(compactCategoryNavigation ? 400 : 380, Math.max(44, window.innerHeight - 140), availableHeight);
+      const menu = picker.querySelector('.zs-category-menu');
+      const scrollArea = menu?.querySelector('.zs-category-menu-scroll');
+      if (compactCategoryNavigation && menu && scrollArea) {
+        const menuBounds = menu.getBoundingClientRect();
+        const menuStyle = getComputedStyle(menu);
+        const bottomInset = parseFloat(menuStyle.paddingBottom) + parseFloat(menuStyle.borderBottomWidth);
+        const rowEnds = [...menu.querySelectorAll('.zs-category-menu-row, .zs-category-option, .zs-view-all-cats-btn')]
+          .filter(row => row.getClientRects().length > 0)
+          .map(row => Math.ceil(row.getBoundingClientRect().bottom - menuBounds.top + scrollArea.scrollTop + bottomInset))
+          .filter(height => height <= maxHeight);
+        // Prefer a complete final visible row; tiny viewports still use all available space.
+        if (rowEnds.length) maxHeight = Math.max(...rowEnds);
+      }
+      picker.style.setProperty('--zs-menu-max-height', `${maxHeight}px`);
+      picker.style.setProperty('--zs-menu-top-position', openUpward ? 'auto' : `calc(100% + ${gap}px)`);
+      picker.style.setProperty('--zs-menu-bottom-position', openUpward ? `calc(100% + ${gap}px)` : 'auto');
+    };
+    updateMenuBounds();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateMenuBounds) : null;
+    if (categoryTriggerRef.current) observer?.observe(categoryTriggerRef.current);
+    if (categoryMenuRef.current) observer?.observe(categoryMenuRef.current);
+    const menu = categoryMenuRef.current?.querySelector('.zs-category-menu');
+    if (menu) observer?.observe(menu);
+    window.addEventListener('resize', updateMenuBounds);
+    window.addEventListener('scroll', updateMenuBounds, true);
+    const closeOnOutsidePointer = event => {
+      if (!categoryMenuRef.current?.contains(event.target)) closeCategoryMenu();
+    };
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeCategoryMenu();
+      }
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateMenuBounds);
+      window.removeEventListener('scroll', updateMenuBounds, true);
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [categoryMenuOpen, closeCategoryMenu, compactCategoryNavigation, expandedCategoryIds, catalog]);
+
+  const handleCategoryMenuKeyDown = event => {
+    const items = [...event.currentTarget.querySelectorAll('button')]
+      .filter(item => item.getClientRects().length > 0);
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement);
+    let next = current;
+    if (event.key === 'ArrowDown') next = (current + 1 + items.length) % items.length;
+    if (event.key === 'ArrowUp') next = (current - 1 + items.length) % items.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = items.length - 1;
+    if (next !== current) {
+      event.preventDefault();
+      items[next]?.focus({ preventScroll: true });
+      revealCategoryMenuItem(items[next], event.currentTarget);
+    }
+  };
 
   const filtered = useMemo(() => (
     Array.isArray(filteredProp)
@@ -376,6 +552,9 @@ export default function ProductCatalogPage({
 
   const selectedCategoryTokens = selectedFacets(applied.category);
   const selectedSubcategoryTokens = selectedFacets(applied.subcategory);
+  const categoryTriggerLabel = compactCategoryNavigation && activeCategory && activeSubcategory
+    ? `${activeCategory.name} / ${activeSubcategory.name}`
+    : activeCategory?.name || config.allLabel;
   const selectedDraftCategories = selectedFacets(draft.category);
   const categoryGroups = getCategoryGroups(hierarchy, selectedDraftCategories);
   const draftMatchCount = draftError ? 0 : countMatches(draft);
@@ -461,7 +640,26 @@ export default function ProductCatalogPage({
     commit(scopeFilterDraft(nextDraft, hierarchy));
   };
 
+  const prepareCategoryMenuOpen = () => {
+    if (compactCategoryNavigation && !selectedCategoryTokens.length) {
+      setExpandedCategoryIds(new Set());
+    } else if (activeCategory?.id && activeSubcategory?.id) {
+      setExpandedCategoryIds(current => compactCategoryNavigation
+        ? new Set([activeCategory.id])
+        : new Set([...current, activeCategory.id]));
+    }
+  };
+
+  const revealSelectedCategory = () => {
+    const menu = categoryMenuRef.current?.querySelector('.zs-category-menu');
+    const selected = menu?.querySelector('.zs-category-suboption:is([aria-selected="true"], [aria-pressed="true"])')
+      || menu?.querySelector('[aria-selected="true"], [aria-pressed="true"]');
+    revealCategoryMenuItem(selected, menu);
+    return selected;
+  };
+
   const selectParentCategory = categoryId => {
+    if (compactCategoryNavigation && !categoryId) setExpandedCategoryIds(new Set());
     commit({
       ...applied,
       category: categoryId || '',
@@ -469,11 +667,20 @@ export default function ProductCatalogPage({
     });
   };
 
-  const selectSubcategory = subcategoryId => {
-    if (!activeCategory) return;
+  const selectSubcategory = (subcategoryId, categoryId = activeCategory?.id) => {
+    if (!categoryId) return;
+    if (subcategoryId) {
+      setExpandedCategoryIds(current => {
+        if (compactCategoryNavigation) return new Set([categoryId]);
+        if (current.has(categoryId)) return current;
+        const next = new Set(current);
+        next.add(categoryId);
+        return next;
+      });
+    }
     commit({
       ...applied,
-      category: activeCategory.id,
+      category: categoryId,
       subcategory: subcategoryId || '',
     });
   };
@@ -545,7 +752,7 @@ export default function ProductCatalogPage({
     <FacetRow
       key={id}
       name={name}
-      count={facetCount(key, id)}
+      count={compactCategoryNavigation && ['category', 'subcategory'].includes(key) ? undefined : facetCount(key, id)}
       checked={selectedFacets(draft[key]).includes(id)}
       onChange={() => toggleFacet(key, id)}
     />
@@ -565,15 +772,17 @@ export default function ProductCatalogPage({
   const maxPct = priceSpan > 0 ? ((sliderMax - priceBounds.min) / priceSpan) * 100 : 100;
   const prioritizeMinThumb = priceSpan > 0 && sliderMin >= priceBounds.min + priceSpan * 0.5;
 
-  const hasCatalogData = hasLoaded || catalog.length > 0;
-  const allProductsCount = countMatches({ ...applied, category: '', subcategory: '' });
+  const allProductsCount = compactCategoryNavigation ? undefined : countMatches({ ...applied, category: '', subcategory: '' });
   const totalScopedCount = baseCatalog.length;
+  const displayedChips = useMemo(() => (
+    queryText.trim()
+      ? [{ key: 'q', value: queryText, label: filterLabels.q, displayValue: queryText.trim() }, ...chips]
+      : chips
+  ), [queryText, chips]);
+  const hasAnyResettableFilter = hasResettableFilters || Boolean(queryText.trim());
   const collectionHasProducts = page === 'store'
     ? totalScopedCount > 0
     : filtered.length > 0 || hasResettableFilters || Boolean(queryText.trim());
-  const showCategoryNav = isInitialLoading || totalScopedCount > 0 || hierarchy.length > 0;
-  const showAllCategoriesButton = hierarchy.length >= LARGE_CATEGORY_THRESHOLD;
-
   const normalizedCategoryFilter = normalizeSearchText(categoryFilterText);
   const filteredModalCategories = normalizedCategoryFilter
     ? hierarchy.filter(cat =>
@@ -583,19 +792,163 @@ export default function ProductCatalogPage({
     : hierarchy;
 
   return (
-    <section className="zs-store" aria-labelledby="zs-store-title">
+    <section className={`zs-store${compactCategoryNavigation ? ' zs-catalog--compact-categories' : ''}`} aria-labelledby="zs-store-title">
       <header className="zs-heading">
-        <h1 id="zs-store-title">{config.title}</h1>
+        {compactCategoryNavigation ? <h1 id="zs-store-title">{config.title}</h1> : (
+        <div className="zs-heading-row">
+          <h1 id="zs-store-title">{config.title}</h1>
+          <p className="zs-heading-count" role="status" aria-live="polite">
+            {isInitialLoading
+              ? 'Loading products'
+              : error && !catalog.length
+                ? 'Products unavailable'
+                : `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}`}
+          </p>
+        </div>
+        )}
         <p>{config.subtitle}</p>
       </header>
 
-      <div className="zs-search-row">
+      <div className="zs-discovery-toolbar">
+        <div className="zs-category-picker" ref={categoryMenuRef} onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setCategoryMenuOpen(false);
+        }}>
+          <button
+            type="button"
+            className="zs-category-trigger"
+            ref={categoryTriggerRef}
+            aria-haspopup={compactCategoryNavigation ? undefined : 'listbox'}
+            aria-expanded={categoryMenuOpen}
+            aria-controls={categoryMenuId}
+            aria-label={compactCategoryNavigation ? `Category: ${categoryTriggerLabel}` : undefined}
+            title={compactCategoryNavigation ? undefined : activeCategory?.name || config.allLabel}
+            onKeyDown={event => {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                prepareCategoryMenuOpen();
+                setCategoryMenuOpen(true);
+                requestAnimationFrame(() => {
+                  const menuEl = categoryMenuRef.current?.querySelector('.zs-category-menu');
+                  const selectedEl = revealSelectedCategory();
+                  const items = [...(menuEl?.querySelectorAll('button') || [])]
+                    .filter(item => item.getClientRects().length > 0);
+                  if (event.key === 'ArrowUp') {
+                    items[items.length - 1]?.focus({ preventScroll: true });
+                    revealCategoryMenuItem(items[items.length - 1], menuEl);
+                  } else {
+                    (selectedEl || items[0])?.focus({ preventScroll: true });
+                  }
+                });
+              }
+            }}
+            onClick={() => {
+              if (!categoryMenuOpen) {
+                prepareCategoryMenuOpen();
+                requestAnimationFrame(revealSelectedCategory);
+              }
+              setCategoryMenuOpen(open => !open);
+            }}
+          >
+            {activeCategory
+              ? <CategoryIcon name={activeCategory.name} size={categoryIconSize} storeIcons={compactCategoryNavigation} />
+              : <LayoutGrid size={categoryIconSize} strokeWidth={2} aria-hidden="true" />}
+            <span className="zs-category-trigger-label">{categoryTriggerLabel}</span>
+            {compactCategoryNavigation && categoryMenuOpen
+              ? <ChevronUp size={categoryActionSize} strokeWidth={2} aria-hidden="true" />
+              : <ChevronDown size={categoryActionSize} strokeWidth={2} aria-hidden="true" />}
+          </button>
+          <div
+            id={categoryMenuId}
+            className="zs-category-menu"
+            role={compactCategoryNavigation ? 'group' : 'listbox'}
+            aria-label="Choose a category"
+            aria-hidden={!categoryMenuOpen}
+            hidden={!categoryMenuOpen}
+            onKeyDown={handleCategoryMenuKeyDown}
+          >
+            <div className="zs-category-menu-scroll">
+              <CatalogCategoryRow
+                label={config.allLabel}
+                icon={<LayoutGrid size={categoryIconSize} strokeWidth={2} aria-hidden="true" />}
+                selected={!selectedCategoryTokens.length}
+                store={compactCategoryNavigation}
+                count={allProductsCount}
+                onSelect={() => { selectParentCategory(''); closeCategoryMenu(); }}
+              />
+              {hierarchy.map(category => {
+                const isSelected = selectedCategoryTokens.some(token => matchesCategoryToken(category, token))
+                  && (!compactCategoryNavigation || !selectedSubcategoryTokens.length);
+                const isExpanded = expandedCategoryIds.has(category.id);
+                const hasSubcategories = category.subcategories.length > 0;
+                const submenuId = `${categoryMenuId}-sub-${encodeURIComponent(category.id)}`;
+                return (
+                  <div key={category.id} className="zs-category-menu-group">
+                    <CatalogCategoryRow
+                      label={category.name}
+                      icon={<CategoryIcon name={category.name} size={categoryIconSize} storeIcons={compactCategoryNavigation} />}
+                      selected={isSelected}
+                      store={compactCategoryNavigation}
+                      count={compactCategoryNavigation ? undefined : countMatches({ ...applied, category: category.id, subcategory: '' })}
+                      expanded={isExpanded}
+                      submenuId={submenuId}
+                      onSelect={() => { selectParentCategory(category.id); closeCategoryMenu(); }}
+                      onToggle={hasSubcategories ? () => setExpandedCategoryIds(current => {
+                        if (compactCategoryNavigation) return current.has(category.id) ? new Set() : new Set([category.id]);
+                        const next = new Set(current);
+                        if (next.has(category.id)) next.delete(category.id); else next.add(category.id);
+                        return next;
+                      }) : undefined}
+                    />
+                    {hasSubcategories && (
+                      <div id={submenuId} hidden={!isExpanded} className="zs-category-submenu" role="group" aria-label={`${category.name} subcategories`}>
+                        {category.subcategories.map(sub => {
+                          const isSubSelected = compactCategoryNavigation
+                            ? selectedCategoryTokens.some(token => matchesCategoryToken(category, token))
+                              && selectedSubcategoryTokens.some(token => matchesSubcategoryToken(sub, token))
+                            : activeCategory?.id === category.id && activeSubcategory?.id === sub.id;
+                          return (
+                            <CatalogCategoryRow
+                              key={sub.id}
+                              label={sub.name}
+                              icon={compactCategoryNavigation ? null : <span className="zs-subcategory-marker" aria-hidden="true" />}
+                              nested
+                              selected={isSubSelected}
+                              store={compactCategoryNavigation}
+                              count={compactCategoryNavigation ? undefined : countMatches({ ...applied, category: category.id, subcategory: sub.id })}
+                              onSelect={() => { selectSubcategory(sub.id, category.id); closeCategoryMenu(); }}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {hierarchy.length >= 12 && (
+                <button
+                  type="button"
+                  role={compactCategoryNavigation ? undefined : 'option'}
+                  aria-selected={compactCategoryNavigation ? undefined : false}
+                  className="zs-view-all-cats-btn"
+                  onClick={() => {
+                    setCategoryFilterText('');
+                    setAllCategoriesOpen(true);
+                    closeCategoryMenu();
+                  }}
+                >
+                  {`View all (${hierarchy.length})`}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         <label className="zs-search">
-          <Search size={20} aria-hidden="true" />
+          <Search size={19} aria-hidden="true" />
           <input
             type="search"
             aria-label={config.searchAriaLabel}
-            placeholder={config.searchPlaceholder}
+            placeholder="Search products..."
             value={displaySearch}
             onChange={e => handleSearchChange(e.target.value)}
             onKeyDown={handleSearchKeyDown}
@@ -606,60 +959,21 @@ export default function ProductCatalogPage({
             </button>
           )}
         </label>
-      </div>
 
-      {showCategoryNav && (
-        <HorizontalNavScroller
-          shellClassName="zs-categories-shell"
-          navClassName="zs-categories"
-          ariaLabel="Product categories"
-          selectedKey={activeCategory?.id || 'all'}
-          prevLabel="Scroll categories left"
-          nextLabel="Scroll categories right"
-          trailingSlot={showAllCategoriesButton ? (
-            <button
-              type="button"
-              className="zs-view-all-cats-btn"
-              onClick={() => {
-                setCategoryFilterText('');
-                setAllCategoriesOpen(true);
-              }}
-            >
-              {`View all (${hierarchy.length})`}
-            </button>
-          ) : null}
+        <button
+          type="button"
+          className={`zs-filter-button ${activeAdvancedFilterCount > 0 ? 'is-active' : ''}`.trim()}
+          onClick={openPanel}
+          aria-haspopup="dialog"
+          aria-expanded={panelOpen}
+          aria-label={activeAdvancedFilterCount > 0 ? `Filters (${activeAdvancedFilterCount} active)` : 'Filters'}
+          title={activeAdvancedFilterCount > 0 ? `Filters (${activeAdvancedFilterCount})` : 'Filters'}
         >
-          <button
-            type="button"
-            aria-pressed={!selectedCategoryTokens.length}
-            onClick={() => selectParentCategory('')}
-          >
-            <LayoutGrid size={18} aria-hidden="true" />
-            <span className="zs-cat-label">{config.allLabel}</span>
-            {hasCatalogData && !isInitialLoading && (
-              <span className="zs-cat-count">{allProductsCount}</span>
-            )}
-          </button>
-          {hierarchy.map(category => {
-            const Icon = categoryIcon(category.name);
-            const isSelected = selectedCategoryTokens.some(token => matchesCategoryToken(category, token));
-            return (
-              <button
-                type="button"
-                key={category.id}
-                aria-pressed={isSelected}
-                onClick={() => selectParentCategory(category.id)}
-              >
-                <Icon size={18} aria-hidden="true" />
-                <span className="zs-cat-label">{category.name}</span>
-                <span className="zs-cat-count">
-                  {countMatches({ ...applied, category: category.id, subcategory: '' })}
-                </span>
-              </button>
-            );
-          })}
-        </HorizontalNavScroller>
-      )}
+          <SlidersHorizontal size={18} aria-hidden="true" />
+          <span>{activeAdvancedFilterCount > 0 ? `Filters (${activeAdvancedFilterCount})` : 'Filters'}</span>
+        </button>
+        <ProductSortMenu options={sorts} value={selectedSort} onChange={setSort} />
+      </div>
 
       {activeCategory && activeCategory.subcategories.length > 0 && (
         <HorizontalNavScroller
@@ -676,9 +990,9 @@ export default function ProductCatalogPage({
             onClick={() => selectSubcategory('')}
           >
             <span className="zs-sub-label">{`All ${activeCategory.name}`}</span>
-            <span className="zs-sub-count">
+            {!compactCategoryNavigation && <span className="zs-sub-count">
               {countMatches({ ...applied, category: activeCategory.id, subcategory: '' })}
-            </span>
+            </span>}
           </button>
           {activeCategory.subcategories.map(sub => {
             const isSubSelected = selectedSubcategoryTokens.some(token => matchesSubcategoryToken(sub, token));
@@ -690,9 +1004,9 @@ export default function ProductCatalogPage({
                 onClick={() => selectSubcategory(sub.id)}
               >
                 <span className="zs-sub-label">{sub.name}</span>
-                <span className="zs-sub-count">
+                {!compactCategoryNavigation && <span className="zs-sub-count">
                   {countMatches({ ...applied, category: activeCategory.id, subcategory: sub.id })}
-                </span>
+                </span>}
               </button>
             );
           })}
@@ -747,37 +1061,9 @@ export default function ProductCatalogPage({
         </nav>
       )}
 
-      <div className="zs-toolbar">
-        <p role="status" aria-live="polite">
-          {isInitialLoading
-            ? 'Products'
-            : error && !catalog.length
-              ? 'Products unavailable'
-              : `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}`}
-        </p>
-        <div className="zs-toolbar-controls">
-          <button
-            type="button"
-            className="zs-filter-button"
-            onClick={openPanel}
-            aria-haspopup="dialog"
-            aria-expanded={panelOpen}
-          >
-            <SlidersHorizontal size={18} aria-hidden="true" />
-            <span>{activeAdvancedFilterCount > 0 ? `Filters (${activeAdvancedFilterCount})` : 'Filters'}</span>
-          </button>
-          <label className="zs-sort-control">
-            <span className="zs-sr">Sort products</span>
-            <select aria-label="Sort products" value={selectedSort} onChange={e => setSort(e.target.value)}>
-              {sorts.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </label>
-        </div>
-      </div>
-
-      {chips.length > 0 && (
+      {displayedChips.length > 0 && (
         <div className="zs-chips" aria-label="Applied filters">
-          {chips.map(chip => (
+          {displayedChips.map(chip => (
             <button
               type="button"
               key={`${chip.key}:${chip.value}`}
@@ -791,9 +1077,15 @@ export default function ProductCatalogPage({
               <X size={14} aria-hidden="true" />
             </button>
           ))}
-          <button type="button" className="zs-chips-clear" onClick={clearAppliedFilters}>
-            Clear All
-          </button>
+          {hasAnyResettableFilter && (
+            <button
+              type="button"
+              className="zs-chips-clear"
+              onClick={queryText.trim() ? clearAllFiltersAndSearch : clearAppliedFilters}
+            >
+              Clear All
+            </button>
+          )}
         </div>
       )}
 
@@ -864,7 +1156,7 @@ export default function ProductCatalogPage({
         <AffiliateDialog
           title="All categories"
           hideTitle
-          className="zs-all-categories-dialog"
+          className={`zs-all-categories-dialog${compactCategoryNavigation ? ' zs-catalog-categories-dialog' : ''}`}
           onClose={() => setAllCategoriesOpen(false)}
         >
           {titleId => (
@@ -886,36 +1178,45 @@ export default function ProductCatalogPage({
               </div>
               <div className="zs-all-cats-list">
                 {filteredModalCategories.length ? filteredModalCategories.map(cat => {
-                  const Icon = categoryIcon(cat.name);
-                  const isSelected = selectedCategoryTokens.some(token => matchesCategoryToken(cat, token));
+                  const Icon = categoryIcon(cat.name, compactCategoryNavigation);
+                  const isSelected = selectedCategoryTokens.some(token => matchesCategoryToken(cat, token))
+                    && (!compactCategoryNavigation || !selectedSubcategoryTokens.length);
                   return (
                     <div key={cat.id} className="zs-all-cat-item">
                       <button
                         type="button"
                         className={`zs-all-cat-btn ${isSelected ? 'is-selected' : ''}`.trim()}
+                        aria-pressed={compactCategoryNavigation ? isSelected : undefined}
                         onClick={() => {
                           selectParentCategory(cat.id);
                           setAllCategoriesOpen(false);
                         }}
                       >
-                        <Icon size={18} aria-hidden="true" />
+                        <Icon size={compactCategoryNavigation ? 20 : 18} strokeWidth={2} aria-hidden="true" />
                         <span>{cat.name}</span>
-                        <span className="zs-cat-count">{cat.count}</span>
+                        {!compactCategoryNavigation && <span className="zs-cat-count">{cat.count}</span>}
                       </button>
                       {cat.subcategories.length > 0 && (
                         <div className="zs-all-cat-subs">
-                          {cat.subcategories.map(sub => (
+                          {cat.subcategories.map(sub => {
+                            const isSelectedSub = compactCategoryNavigation
+                              && selectedCategoryTokens.some(token => matchesCategoryToken(cat, token))
+                              && selectedSubcategoryTokens.some(token => matchesSubcategoryToken(sub, token));
+                            return (
                             <button
                               key={sub.id}
                               type="button"
+                              className={isSelectedSub ? 'is-selected' : undefined}
+                              aria-pressed={compactCategoryNavigation ? isSelectedSub : undefined}
                               onClick={() => {
-                                commit({ ...applied, category: cat.id, subcategory: sub.id });
+                                selectSubcategory(sub.id, cat.id);
                                 setAllCategoriesOpen(false);
                               }}
                             >
-                              {sub.name} ({sub.count})
+                              <span>{sub.name}{!compactCategoryNavigation && ` (${sub.count})`}</span>
                             </button>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>

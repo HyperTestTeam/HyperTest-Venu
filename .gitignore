@@ -10,6 +10,7 @@ env/
 .env
 .env.*
 !.env.example
+!Frontend/.env.development
 
 # Django
 db.sqlite3

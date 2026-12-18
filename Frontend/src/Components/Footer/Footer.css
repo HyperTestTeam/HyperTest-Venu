@@ -22,7 +22,6 @@
 .footer-bottom { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; padding:18px 0; border-top:1px solid #dce7df; color:#385346; font-size:13px; }
 .footer-bottom nav { display:flex; gap:16px; flex-wrap:wrap; }
 .footer-bottom nav a { display:inline-flex; align-items:center; min-height:44px; color:#142820; }
-.footer-back-top { display:grid; place-items:center; width:44px; height:44px; flex-shrink:0; padding:0; color:#083d31; border:1px solid #dce7df; border-radius:50%; background:white; cursor:pointer; }
 @media(max-width:1050px) { .footer-inner { padding-top:36px; } .footer-container { grid-template-columns:1fr 1fr; gap:28px 36px; } }
 @media(max-width:560px) { .footer-inner { padding-top:28px; } .footer-container { grid-template-columns:1fr; gap:24px; } .footer-brand p { max-width:none; } .zaylope-footer h2 { margin:0 0 10px; } .footer-bottom { align-items:flex-start; } .footer-bottom>span { max-width:calc(100% - 60px); } }
 @media(prefers-reduced-motion:no-preference) { .zaylope-footer[data-entered=true] .footer-container { animation:footer-enter 350ms ease-out both; } }

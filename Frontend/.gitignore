@@ -1,4 +1,6 @@
+# ==========================================
 # Logs
+# ==========================================
 logs
 *.log
 npm-debug.log*
@@ -7,22 +9,105 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# ==========================================
+# Dependencies
+# ==========================================
+node_modules/
+**/node_modules/
+
+# ==========================================
+# Build outputs
+# ==========================================
+dist/
+dist-ssr/
+build/
+coverage/
 *.local
+
+# ==========================================
+# Environment variables and secrets
+# ==========================================
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# ==========================================
+# Python / Django Backend
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+
+.python-version
+venv/
+.venv/
+ENV/
+env/
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Django generated files
+staticfiles/
+media/
+*.sqlite3
+db.sqlite3
+
+# ==========================================
+# Frontend temporary files
+# ==========================================
 .welcome-check-dist/
 .welcome-check.html
 .welcome-check.jsx
 .tmp-welcome-verify*
 
+# ==========================================
 # Editor directories and files
+# ==========================================
 .vscode/*
 !.vscode/extensions.json
-.idea
+
+.idea/
 .DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# ==========================================
+# Operating system files
+# ==========================================
+Thumbs.db
+Desktop.ini
+
+# ==========================================
+# Temporary files
+# ==========================================
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+
+# ==========================================
+# Test and debug artifacts
+# ==========================================
+playwright-report/
+test-results/
+.nyc_output/
+
+# ==========================================
+# Deployment and local configuration
+# ==========================================
+.vercel/
+.netlify/
+
+# ==========================================
+# Local environment files
+# ==========================================
+.DS_Store?

@@ -6,3 +6,12 @@
 @media(prefers-reduced-motion:reduce){.af-app *,.af-dialog *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 .af-table-wrap{position:relative}
 .af-campaign-status{font-size:10px;color:#52665c}.af-product-price>div>small{font-size:9px;color:#52665c}
+
+/* Shared natural document layout: sidebar and content scroll together. */
+.af-dashboard-scroll{overflow:visible;min-height:0}
+.af-dashboard-body{display:grid;grid-template-columns:260px minmax(0,1fr);align-items:start;gap:24px;padding:16px 24px 0}
+.af-sidebar{position:static;inset:auto;width:auto;max-height:none;overflow:visible;overscroll-behavior:auto;align-self:start}
+.af-main{margin:0;min-width:0;padding:0;}
+.af-shared-footer{margin-left:308px;padding:0 24px 20px;min-width:0}
+@media(max-width:950px){.af-dashboard-body{grid-template-columns:minmax(0,1fr);padding:0}.af-main{padding:22px}.af-shared-footer{margin-left:0;padding:0 22px 20px}}
+@media(max-width:600px){.af-main{padding:70px 15px 70px}.af-shared-footer{padding:0 15px 75px}}

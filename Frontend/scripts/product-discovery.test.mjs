@@ -241,9 +241,29 @@ test('failed refresh retains existing products, retry recovers, and superseded r
   mode='recovered';await resource.load({force:true});assert.equal(resource.snapshot().catalog[0].id,'recovered');
   const resolves=[];
   const pending=createCatalogResource({fetcher:()=>new Promise(resolve=>resolves.push(resolve))});
-  const first=pending.load().catch(e=>e.name);const second=pending.load({force:true});
+  const first=pending.load().catch(e=>e.name);pending.reset();const second=pending.load({force:true});
   resolves[1]({data:[raw('new')]});await second;resolves[0]({data:[raw('old')]});
   assert.equal(await first,'AbortError');assert.equal(pending.snapshot().catalog[0].id,'new');
+});
+
+test('forced catalog refreshes share pending work without canceling other consumers', async () => {
+  let resolve, calls = 0;
+  let requestSignal;
+  const resource = createCatalogResource({ fetcher: (_endpoint, { signal }) => {
+    calls++;
+    requestSignal = signal;
+    return new Promise(done => { resolve = done; });
+  } });
+  const first = resource.load();
+  const refresh = resource.load({ force: true });
+  const secondRefresh = resource.load({ force: true });
+  assert.equal(calls, 1);
+  assert.equal(requestSignal.aborted, false);
+  resolve({ data: [raw('shared')] });
+  const results = await Promise.all([first, refresh, secondRefresh]);
+  assert.ok(results.every(items => items[0].id === 'shared'));
+  await resource.load();
+  assert.equal(calls, 1);
 });
 
 test('canceling one consumer does not cancel the shared request for another consumer', async () => {

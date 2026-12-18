@@ -30,9 +30,10 @@ export function useAffiliateLink({
   autoPrepare = false,
 } = {}) {
   const productId = product?.id || '';
+  const variantId = product?.variantId || '';
   const eligible = isProductEligible(product);
   const normalizedUser = typeof userId === 'string' ? userId.trim().toLowerCase() : '';
-  const identityKey = `${normalizedUser}::${productId}::${Boolean(isAuthenticated)}::${Boolean(authResolved)}::${Boolean(demoMode)}::${eligible}`;
+  const identityKey = `${normalizedUser}::${productId}::${variantId}::${Boolean(isAuthenticated)}::${Boolean(authResolved)}::${Boolean(demoMode)}::${eligible}`;
 
   const syncState = useMemo(() => {
     if (!authResolved) {
@@ -44,7 +45,7 @@ export function useAffiliateLink({
         status: 'unauthenticated',
         productId: productId || null,
         isDemo: Boolean(demoMode),
-        reason: 'Sign in to generate affiliate links.',
+        reason: 'Sign in to copy affiliate links.',
       };
     }
     if (!eligible) {
@@ -159,6 +160,7 @@ export function useAffiliateLink({
     const unsubscribe = affiliateLinkService.subscribe({
       userId: normalizedUser,
       productId,
+      variantId,
       listener: next => {
         if (!cancelled && mountedRef.current && identityKeyRef.current === identityKey) {
           setAsyncResult({ key: identityKey, state: recoverable(next) });
@@ -213,10 +215,11 @@ export function useAffiliateLink({
     eligible,
     product,
     productId,
+    variantId,
     demoMode,
     autoPrepare,
     ensurePrepared,
   ]);
 
-  return { linkState, ensurePrepared };
+  return { linkState: { ...linkState, variantId }, ensurePrepared };
 }

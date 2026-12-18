@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { savedAffiliateLinksStore } from '../services/savedAffiliateLinksStore';
 import { AlertCircle, Check, Copy, Loader2 } from 'lucide-react';
 
 const COPIED_RESET_MS = 2000;
@@ -17,7 +18,7 @@ export default function CopyLinkButton({
   copyTextOverride = null,
 }) {
   const resolvedUrl = linkState?.status === 'ready' && linkState?.url ? linkState.url : '';
-  const contextKey = `${String(userId)}::${String(productId)}`;
+  const contextKey = `${String(userId)}::${String(productId)}::${linkState?.variantId || ''}`;
 
   const [feedbackState, setFeedbackState] = useState({ key: contextKey, status: 'idle', fallbackText: '' });
   const [retrievingKey, setRetrievingKey] = useState('');
@@ -61,6 +62,7 @@ export default function CopyLinkButton({
 
     const activeContextKey = contextKey;
     copyingRef.current = true;
+    setRetrievingKey(activeContextKey);
     let activeLinkState = linkState;
     let targetText = '';
 
@@ -101,6 +103,12 @@ export default function CopyLinkButton({
         clearTimeout(timerRef.current);
       }
       setFeedbackState({ key: activeContextKey, status: 'copied', fallbackText: '' });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('zaylope:link-copied', { detail: { confirmed: Boolean(!activeLinkState.isDemo && activeLinkState.linkId) } }));
+      }
+      if (!activeLinkState.isDemo && activeLinkState.linkId) {
+        void savedAffiliateLinksStore.recordLinkAction(activeLinkState.linkId, 'COPY').catch(() => {});
+      }
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         if (mountedRef.current && contextKeyRef.current === activeContextKey) {
@@ -122,7 +130,7 @@ export default function CopyLinkButton({
       if (mountedRef.current) {
         setRetrievingKey(current => (current === activeContextKey ? '' : current));
       }
-      copyingRef.current = false;
+      if (contextKeyRef.current === activeContextKey) copyingRef.current = false;
     }
   };
 
@@ -131,7 +139,7 @@ export default function CopyLinkButton({
   let stateClass = '';
 
   if (isPreparing) {
-    label = linkState?.stage === 'membership' ? 'Checking membership...' : 'Preparing link...';
+    label = resolvedUrl ? 'Copying...' : linkState?.stage === 'membership' ? 'Checking...' : 'Preparing...';
     Icon = Loader2;
     stateClass = 'zp-copy-preparing';
   } else if (isUnavailable) {
@@ -147,7 +155,7 @@ export default function CopyLinkButton({
     Icon = Check;
     stateClass = 'zp-copy-copied';
   } else if (feedback === 'failed') {
-    label = 'Copy failed — Retry';
+    label = 'Retry Copy';
     Icon = AlertCircle;
     stateClass = 'zp-copy-failed';
   }
@@ -183,7 +191,7 @@ export default function CopyLinkButton({
       )}
       <span className="af-sr" role="status" aria-live="polite">
         {feedback === 'copied'
-          ? `${productName} link copied to clipboard.`
+          ? `Link copied! ${productName} link copied to clipboard.`
           : feedback === 'failed'
             ? `Could not write ${productName} link to clipboard. Select and copy manually.`
             : ''}

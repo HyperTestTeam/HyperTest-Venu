@@ -1,3 +1,5 @@
+import { memo, useState } from 'react';
+import { Info, Wallet } from 'lucide-react';
 import { useAffiliateLink } from '../../affiliate-links/useAffiliateLink';
 import ProductShareActions from '../../affiliate-links/ProductShareActions';
 import ProductArtwork from './ProductArtwork';
@@ -5,7 +7,7 @@ import { productPresentation, productMoney as money } from './productPresentatio
 import { isActiveFlashDeal } from '../../services/productEligibility.js';
 import './product-experience.css';
 
-export default function ProductCard({
+function ProductCard({
   product,
   onShare,
   onPreview,
@@ -14,6 +16,7 @@ export default function ProductCard({
   compact = false,
   showPromotionalBadge = true,
 }) {
+  const [infoOpen, setInfoOpen] = useState(false);
   const info = productPresentation(product);
 
   const { linkState, ensurePrepared } = useAffiliateLink({
@@ -34,35 +37,51 @@ export default function ProductCard({
         : product?.isTrending ? { label: 'Trending' }
           : (product?.isMostShared || product?.shares > 0) ? { label: 'Most Shared' } : null;
 
+  const categoryParts = [product?.category, product?.subCategory]
+    .map(part => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean);
+  const categoryLabel = categoryParts
+    .filter((part, index, list) => list.findIndex(item => item.toLowerCase() === part.toLowerCase()) === index)
+    .join(' · ');
+
   return (
     <article
-      className={`af-product zp-product-card ${compact ? 'zp-trending-card' : ''}`.trim()}
+      className={`af-product zp-product-card ${compact ? 'zp-trending-card' : ''}${isUnavailable ? ' is-unavailable' : ''}`.trim()}
       data-product-id={product?.id || ''}
     >
-      <button
-        type="button"
-        className="zp-art-button"
-        onClick={() => onPreview?.(product)}
-        aria-label={`Preview ${product?.name || 'product'}`}
-      >
-        <ProductArtwork
-          product={product}
-          isDemo={isDemoProduct}
-          unavailable={isUnavailable}
-        />
-        {showPromotionalBadge && primaryBadge && (
-          <div className="zp-card-badges" aria-label="Product highlights">
-            <span className={`zp-product-badge ${primaryBadge.className || ''}`.trim()}>{primaryBadge.label}</span>
-          </div>
-        )}
-      </button>
+      <div className="zp-art-shell">
+        <button
+          type="button"
+          className="zp-art-button"
+          onClick={() => onPreview?.(product)}
+          aria-label={`Preview ${product?.name || 'product'}`}
+        >
+          <ProductArtwork
+            product={product}
+            isDemo={isDemoProduct}
+            unavailable={isUnavailable}
+          />
+          {showPromotionalBadge && primaryBadge && (
+            <div className="zp-card-badges" aria-label="Product highlights">
+              <span className={`zp-product-badge ${primaryBadge.className || ''}`.trim()}>{primaryBadge.label}</span>
+            </div>
+          )}
+        </button>
+      </div>
 
       <div className="zp-card-body">
         <div className="zp-brand-row">
-          <span className="zp-brand-badge">
-            <span className="zp-brand-z" aria-hidden="true">Z</span>
-            <span>{product?.brand || 'ZAYLO'}</span>
-          </span>
+          <div className="zp-meta-left">
+            <span className="zp-brand-badge">
+              <span className="zp-brand-z" aria-hidden="true">Z</span>
+              <span>{product?.brand || 'ZAYLO'}</span>
+            </span>
+            {categoryLabel && (
+              <span className="zp-card-category" title={categoryLabel}>
+                {categoryLabel}
+              </span>
+            )}
+          </div>
           {showPromotionalBadge && popular && Number.isFinite(product?.shares) && (
             <span className="zp-popular-chip">{product.shares} {info.isDemo ? 'sample shares' : 'shares'}</span>
           )}
@@ -78,41 +97,57 @@ export default function ProductCard({
           </button>
         </h3>
 
-        <p className={`zp-product-description${product?.description ? '' : ' is-empty'}`}>
-          {product?.description || 'Description unavailable'}
-        </p>
-
-        <hr className="zp-card-divider" />
-
-        <div className="zp-price-earnings">
-          <div className="zp-price-col">
-            <span className="zp-price-label">{info.priceLabel}</span>
+        <div className="zp-price-row">
+          <span className="zp-price-label">{info.priceLabel}</span>
+          <div className="zp-price-main">
             <strong className="zp-price-value">
               {info.hasPrice ? money(product.price) : 'Unavailable'}
             </strong>
             {info.showDiscount && (
               <span className="zp-price-discount">
                 <del>{money(product.original)}</del>
-                <span>{info.discount}% off</span>
+                <span className="zp-discount-badge">{info.discount}% off</span>
               </span>
             )}
           </div>
-
-          {info.earnings ? (
-            <div className="zp-potential zp-earnings-col">
-              <span className="zp-earn-pill">{info.earningRateLabel}</span>
-              <span className="zp-earn-label">Potential earnings</span>
-              <strong className="zp-earn-amount">{info.earnings}</strong>
-              <small>{info.earningsSubLabel}</small>
-            </div>
-          ) : (
-            <div className="zp-potential zp-earnings-col is-unavailable">
-              <span className="zp-earn-unavailable">Earnings rate not available</span>
-            </div>
-          )}
         </div>
 
-        <hr className="zp-card-divider" />
+        {info.earnings ? (
+          <div className="zp-potential zp-earnings-box">
+            <div className="zp-earn-head">
+              <span className="zp-earn-title">
+                <Wallet size={15} strokeWidth={2} aria-hidden="true" />
+                <span className="zp-earn-label">Potential earnings</span>
+              </span>
+              <span className="zp-earn-info-wrap">
+                <button
+                  type="button"
+                  className="zp-earn-info-btn"
+                  aria-label="Earnings eligibility information"
+                  aria-expanded={infoOpen}
+                  title={info.eligibilityText}
+                  onClick={() => setInfoOpen(open => !open)}
+                  onBlur={() => setInfoOpen(false)}
+                >
+                  <Info size={14} strokeWidth={2} aria-hidden="true" />
+                </button>
+                {infoOpen && (
+                  <span className="zp-earn-tooltip" role="tooltip">
+                    {info.eligibilityText}
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="zp-earn-values">
+              <strong className="zp-earn-amount">{info.earnings}</strong>
+              <span className="zp-earn-pill">{info.earningRateLabel}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="zp-potential zp-earnings-box is-unavailable">
+            <span className="zp-earn-unavailable">Earnings rate not available</span>
+          </div>
+        )}
 
         <ProductShareActions
           product={product}
@@ -125,3 +160,5 @@ export default function ProductCard({
     </article>
   );
 }
+
+export default memo(ProductCard);

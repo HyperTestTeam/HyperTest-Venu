@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { Check, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
-import { AccountFormActions, AccountSectionHeader } from './AccountPrimitives';
+import { Check, LockKeyhole } from 'lucide-react';
+import { FormField, PasswordInput } from '../../Components/Form';
+import { AccountFormActions } from './AccountPrimitives';
 import {
   evaluatePasswordRules,
-  evaluatePasswordStrength,
   PASSWORD_MIN_LENGTH,
   validatePasswordDraft,
 } from './passwordHelpers';
@@ -30,7 +30,6 @@ export default function ManagePasswordSection({
   const requireCurrent = hasPassword === true;
   const showCurrentField = hasPassword !== false;
   const rules = evaluatePasswordRules(passwordData);
-  const strength = evaluatePasswordStrength(passwordData.newPassword);
   const errors = validatePasswordDraft(passwordData, { requireCurrent });
   const isFormValid = Object.keys(errors).length === 0;
 
@@ -64,50 +63,24 @@ export default function ManagePasswordSection({
     }
   }
 
-  const confirmErrorVisible = Boolean(
-    (touched.confirmPassword || passwordData.confirmPassword.length > 0) && errors.confirmPassword,
-  );
+  const currentErrorVisible = Boolean(touched.currentPassword && errors.currentPassword);
   const newErrorVisible = Boolean(
     (touched.newPassword || passwordData.newPassword.length > 0) && errors.newPassword,
+  );
+  const confirmErrorVisible = Boolean(
+    (touched.confirmPassword || passwordData.confirmPassword.length > 0) && errors.confirmPassword,
   );
 
   return (
     <div className="account-password-section">
-      <AccountSectionHeader
-        mode="edit"
-        compact
-        icon={LockKeyhole}
-        title={hasPassword === false ? 'Create Password' : 'Manage Password'}
-        subtitle={
-          hasPassword === false
-            ? 'Set a password for your account in addition to Email OTP sign-in.'
-            : 'Update your password to keep your ZayloPe account secure.'
-        }
-      />
-
       <form className="account-password-form" onSubmit={handleSubmit} noValidate>
-        <div className="account-bank-trust-bar">
-          <div className="account-bank-trust-info">
-            <span className="account-bank-trust-icon" aria-hidden="true">
-              <ShieldCheck size={18} />
-            </span>
-            <div>
-              <strong>Account Protection</strong>
-              <span>Use 8+ chars with uppercase, lowercase, and a number.</span>
-            </div>
-          </div>
-          <span
-            className={`account-bank-status-pill${
-              strength.label === 'Strong' || strength.label === 'Good'
-                ? ' is-verified'
-                : strength.label === 'Weak' && passwordData.newPassword
-                  ? ' is-error'
-                  : ''
-            }`}
-          >
-            {passwordData.newPassword ? `${strength.label} password` : 'Password rules'}
+        <header className="account-password-header">
+          <span className="account-password-header-icon" aria-hidden="true">
+            <LockKeyhole size={20} strokeWidth={2} />
           </span>
-        </div>
+          <h2>Manage Password</h2>
+        </header>
+
         {email && (
           <input
             type="text"
@@ -120,177 +93,125 @@ export default function ManagePasswordSection({
             aria-hidden="true"
           />
         )}
+
         <fieldset className="account-password-fields" disabled={saving || !hasToken}>
           {showCurrentField && (
-            <div className="account-form-field">
-              <div className="account-field-label-row">
-                <label htmlFor="current-password">
-                  Current Password{hasPassword === null ? <> <span>(if already set)</span></> : ''}
-                </label>
-              </div>
-              <div className="account-password-input-wrap">
-                <input
-                  ref={node => { inputRefs.current.currentPassword = node; }}
-                  id="current-password"
-                  type={visibility.currentPassword ? 'text' : 'password'}
-                  name="currentPassword"
-                  autoComplete="current-password"
-                  value={passwordData.currentPassword}
-                  onChange={onChange}
-                  onBlur={() => setTouched(current => ({ ...current, currentPassword: true }))}
-                  placeholder="Enter current password"
-                  aria-invalid={Boolean(touched.currentPassword && errors.currentPassword)}
-                  aria-describedby={
-                    touched.currentPassword && errors.currentPassword
-                      ? 'current-password-error'
-                      : (hasPassword === null ? 'current-password-help' : undefined)
-                  }
-                />
-                <button
-                  type="button"
-                  className="account-password-toggle"
-                  onClick={() => toggleVisibility('currentPassword')}
-                  aria-label={visibility.currentPassword ? 'Hide current password' : 'Show current password'}
-                  aria-pressed={visibility.currentPassword}
-                >
-                  {visibility.currentPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                </button>
-              </div>
-              <div className="account-password-subrow">
-                {touched.currentPassword && errors.currentPassword ? (
-                  <small id="current-password-error" className="account-field-error" role="alert">
-                    {errors.currentPassword}
-                  </small>
-                ) : hasPassword === null ? (
-                  <small id="current-password-help">
-                    Leave blank if you have not set a password yet.
-                  </small>
-                ) : null}
-                <div className="account-forgot-password">
-                  <button
-                    type="button"
-                    onClick={onForgotPassword}
-                    aria-label="Forgot password? Recover via Email OTP"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-              </div>
-            </div>
+            <FormField
+              id="current-password"
+              label="Current Password"
+              hint={hasPassword === null ? 'Leave blank if you have not set a password yet.' : ''}
+              error={currentErrorVisible ? errors.currentPassword : ''}
+              labelTrailing={(
+                <>
+                  {hasPassword === null && (
+                    <span className="zp-field-optional">(if already set)</span>
+                  )}
+                  <span className="account-forgot-password">
+                    <button
+                      type="button"
+                      onClick={onForgotPassword}
+                      aria-label="Forgot password? Recover via Email OTP"
+                    >
+                      Forgot password?
+                    </button>
+                  </span>
+                </>
+              )}
+            >
+              <PasswordInput
+                ref={node => { inputRefs.current.currentPassword = node; }}
+                id="current-password"
+                name="currentPassword"
+                autoComplete="current-password"
+                toggleLabel="current password"
+                visible={visibility.currentPassword}
+                onToggleVisible={() => toggleVisibility('currentPassword')}
+                value={passwordData.currentPassword}
+                onChange={onChange}
+                onBlur={() => setTouched(current => ({ ...current, currentPassword: true }))}
+                placeholder="Enter current password"
+                error={currentErrorVisible ? errors.currentPassword : ''}
+                aria-invalid={currentErrorVisible}
+                aria-describedby={
+                  currentErrorVisible
+                    ? 'current-password-error'
+                    : (hasPassword === null ? 'current-password-hint' : undefined)
+                }
+              />
+            </FormField>
           )}
 
-          <div className="account-form-field">
-            <div className="account-field-label-row">
-              <label htmlFor="new-password">New Password</label>
-            </div>
-            <div className="account-password-input-wrap">
-              <input
-                ref={node => { inputRefs.current.newPassword = node; }}
-                id="new-password"
-                type={visibility.newPassword ? 'text' : 'password'}
-                name="newPassword"
-                autoComplete="new-password"
-                value={passwordData.newPassword}
-                onChange={onChange}
-                onBlur={() => setTouched(current => ({ ...current, newPassword: true }))}
-                placeholder="Enter new password"
-                minLength={PASSWORD_MIN_LENGTH}
-                required
-                aria-invalid={newErrorVisible}
-                aria-describedby="new-password-rules"
-              />
-              <button
-                type="button"
-                className="account-password-toggle"
-                onClick={() => toggleVisibility('newPassword')}
-                aria-label={visibility.newPassword ? 'Hide new password' : 'Show new password'}
-                aria-pressed={visibility.newPassword}
-              >
-                {visibility.newPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-              </button>
-            </div>
-
-            {strength.level > 0 && (
-              <div className="account-password-strength" aria-live="polite">
-                <div className="account-password-strength-bars" aria-hidden="true">
-                  {[1, 2, 3, 4].map(step => (
-                    <span
-                      key={step}
-                      className={step <= strength.level ? `is-${strength.tone}` : ''}
-                    />
-                  ))}
-                </div>
-                <span className={`account-password-strength-label is-${strength.tone}`}>
-                  {strength.label}
-                </span>
-              </div>
-            )}
-
-            <div id="new-password-rules" className="account-password-rules" aria-live="polite">
-              <span className={rules.minLengthMet ? 'account-password-rule is-met' : 'account-password-rule'}>
+          <FormField
+            id="new-password"
+            label="New Password"
+            error={newErrorVisible ? errors.newPassword : ''}
+          >
+            <PasswordInput
+              ref={node => { inputRefs.current.newPassword = node; }}
+              id="new-password"
+              name="newPassword"
+              autoComplete="new-password"
+              toggleLabel="new password"
+              visible={visibility.newPassword}
+              onToggleVisible={() => toggleVisibility('newPassword')}
+              value={passwordData.newPassword}
+              onChange={onChange}
+              onBlur={() => setTouched(current => ({ ...current, newPassword: true }))}
+              placeholder="Enter new password"
+              minLength={PASSWORD_MIN_LENGTH}
+              required
+              error={newErrorVisible ? errors.newPassword : ''}
+              aria-invalid={newErrorVisible}
+              aria-describedby="new-password-rules"
+            />
+            <ul id="new-password-rules" className="account-password-rules" aria-live="polite">
+              <li className={rules.minLengthMet ? 'account-password-rule is-met' : 'account-password-rule'}>
                 {rules.minLengthMet ? (
-                  <Check size={14} aria-hidden="true" />
+                  <Check size={15} strokeWidth={2.25} aria-hidden="true" />
                 ) : (
                   <span className="account-rule-dot" aria-hidden="true" />
                 )}
-                At least {PASSWORD_MIN_LENGTH} characters
-              </span>
-            </div>
-            {newErrorVisible && (
-              <small className="account-field-error" role="alert">
-                {errors.newPassword}
-              </small>
-            )}
-          </div>
+                <span>At least {PASSWORD_MIN_LENGTH} characters</span>
+              </li>
+            </ul>
+          </FormField>
 
-          <div className="account-form-field">
-            <div className="account-field-label-row">
-              <label htmlFor="confirm-password">Confirm New Password</label>
-            </div>
-            <div className="account-password-input-wrap">
-              <input
-                ref={node => { inputRefs.current.confirmPassword = node; }}
-                id="confirm-password"
-                type={visibility.confirmPassword ? 'text' : 'password'}
-                name="confirmPassword"
-                autoComplete="new-password"
-                value={passwordData.confirmPassword}
-                onChange={onChange}
-                onBlur={() => setTouched(current => ({ ...current, confirmPassword: true }))}
-                placeholder="Re-enter new password"
-                minLength={PASSWORD_MIN_LENGTH}
-                required
-                aria-invalid={confirmErrorVisible}
-                aria-describedby={confirmErrorVisible ? 'confirm-password-error' : undefined}
-              />
-              <button
-                type="button"
-                className="account-password-toggle"
-                onClick={() => toggleVisibility('confirmPassword')}
-                aria-label={visibility.confirmPassword ? 'Hide confirm new password' : 'Show confirm new password'}
-                aria-pressed={visibility.confirmPassword}
-              >
-                {visibility.confirmPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-              </button>
-            </div>
-            {confirmErrorVisible ? (
-              <small id="confirm-password-error" className="account-field-error" role="alert">
-                {errors.confirmPassword}
-              </small>
-            ) : rules.matchesConfirm ? (
-              <div className="account-password-rules">
-                <span className="account-password-rule is-met">
-                  <Check size={14} aria-hidden="true" />
-                  Passwords match
-                </span>
-              </div>
-            ) : null}
-          </div>
+          <FormField
+            id="confirm-password"
+            label="Confirm New Password"
+            error={confirmErrorVisible ? errors.confirmPassword : ''}
+          >
+            <PasswordInput
+              ref={node => { inputRefs.current.confirmPassword = node; }}
+              id="confirm-password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              toggleLabel="confirm new password"
+              visible={visibility.confirmPassword}
+              onToggleVisible={() => toggleVisibility('confirmPassword')}
+              value={passwordData.confirmPassword}
+              onChange={onChange}
+              onBlur={() => setTouched(current => ({ ...current, confirmPassword: true }))}
+              placeholder="Re-enter new password"
+              minLength={PASSWORD_MIN_LENGTH}
+              required
+              error={confirmErrorVisible ? errors.confirmPassword : ''}
+              aria-invalid={confirmErrorVisible}
+            />
+            {!confirmErrorVisible && rules.matchesConfirm && (
+              <ul className="account-password-rules" aria-live="polite">
+                <li className="account-password-rule is-met">
+                  <Check size={15} strokeWidth={2.25} aria-hidden="true" />
+                  <span>Passwords match</span>
+                </li>
+              </ul>
+            )}
+          </FormField>
 
           <AccountFormActions
             onCancel={handleCancel}
-            submitLabel={hasPassword === false ? 'Create Password' : 'Update Password'}
-            savingLabel="Updating..."
+            submitLabel={hasPassword === false ? 'Set Password' : 'Update Password'}
+            savingLabel={hasPassword === false ? 'Setting...' : 'Updating...'}
             saving={saving}
             submitDisabled={!hasToken || !isFormValid}
             submitClassName="account-save account-password-save"

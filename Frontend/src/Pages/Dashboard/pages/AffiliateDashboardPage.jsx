@@ -51,8 +51,6 @@ export default function AffiliateDashboardPage() {
   const {
     copyText,
     notify,
-    notifications,
-    setNotifications,
     name,
     membership,
     demoMode = false,
@@ -375,10 +373,7 @@ export default function AffiliateDashboardPage() {
     );
   } else if (page === 'notifications') {
     content = (
-      <NotificationsPage
-        notifications={notifications}
-        setNotifications={setNotifications}
-      />
+      <NotificationsPage />
     );
   } else if (page === 'account') {
     content = (
@@ -392,11 +387,15 @@ export default function AffiliateDashboardPage() {
   } else if (page === 'activity') {
     content = (
       <MyActivityPage
-        {...{ channel, setChannel, period, setPeriod, history, demoMode }}
+        period={period}
+        setPeriod={setPeriod}
+        catalog={catalog}
+        authContext={authContext}
+        demoMode={demoMode}
       />
     );
   } else if (
-    ['earnings', 'activity', 'traffic-sources'].includes(page)
+    ['earnings', 'traffic-sources'].includes(page)
   ) {
     content = (
       <EarningsHistoryPage

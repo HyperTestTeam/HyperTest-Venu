@@ -5,9 +5,11 @@ import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 import { normalizeApiProduct } from '../src/Pages/Dashboard/services/productCatalogService.js';
-let server, Store, Artwork, Gallery, ProductDetailsDialog, ComingSoon, SectionHeader, ProductCard, ProductPagination;
+let Guidance, ActivityActions, server, Store, Artwork, Gallery, ProductDetailsDialog, ComingSoon, SectionHeader, ProductCard, ProductPagination;
 before(async () => {
   server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  Guidance = (await server.ssrLoadModule('/src/Pages/Dashboard/activity/ActivityGuidance.jsx')).default;
+  ActivityActions = (await server.ssrLoadModule('/src/Pages/Dashboard/activity/MyActivityPage.jsx')).SavedLinkActions;
   Store = (await server.ssrLoadModule('/src/Pages/Dashboard/product-catalog/ProductCatalogPage.jsx')).default;
   Artwork = (await server.ssrLoadModule('/src/Pages/Dashboard/product-catalog/components/ProductArtwork.jsx')).default;
   Gallery = (await server.ssrLoadModule('/src/Pages/Dashboard/product-catalog/components/ProductImageGallery.jsx')).default;
@@ -378,7 +380,7 @@ test('ProductDetailsDialog renders two-column layout, jewellery specs, affiliate
   }));
   assert.ok(html30Guest.includes('>WhatsApp<'));
   assert.ok(html30Guest.includes('Sign in to share'));
-  assert.ok(html30Guest.includes('Sign in to generate affiliate links.'));
+  assert.ok(html30Guest.includes('Sign in to copy affiliate links.'));
 
   const fixedLongProd = product(25, {
     product_id: 'ZAYLO-FIXED-25',
@@ -590,4 +592,35 @@ test('related catalog pages reuse compact count-free and check-free category nav
       }
     }
   }
+});
+
+test('product previews remain idle until an explicit sharing action and retain Copy Link', () => {
+  const html = renderToString(React.createElement(ProductDetailsDialog, {
+    product: product(47), authContext: { userId: 'member@example.test', isAuthenticated: true, authResolved: true, demoMode: true }, onClose() {}, onShare() {},
+  }));
+  assert.ok(html.includes('Use Copy Link to access your link'));
+  assert.ok(html.includes('data-copy-state="idle"'));
+  assert.ok(!html.includes('data-copy-state="preparing"'));
+});
+
+test('table and Link Details share validated complete URL actions with stable labels', () => {
+  const link = { id: 9, product_id: 'P1', productLabel: 'Complete product name', affiliate_url: 'https://example.test/r/original?product=P1&ref=unaltered' };
+  const html = renderToString(React.createElement(ActivityActions, { link, userId: 'member@example.test' }));
+  assert.ok(html.includes('Copy Link'));
+  assert.ok(html.includes('Open Link'));
+  assert.ok(html.includes('ref=unaltered'));
+  assert.ok(html.includes('rel="noopener noreferrer"'));
+  const unsafe = renderToString(React.createElement(ActivityActions, { link: { ...link, affiliate_url: 'javascript:alert(1)' }, userId: 'member@example.test' }));
+  assert.ok(!unsafe.includes('href="javascript:'));
+  assert.ok(unsafe.includes('aria-disabled="true"'));
+});
+
+test('beginner guidance has three eligible-purchase steps and stays compact for returning users', () => {
+  const first = renderToString(React.createElement(Guidance, { firstTime: true }));
+  const returning = renderToString(React.createElement(Guidance));
+  assert.ok(first.includes('open=""'));
+  assert.ok(!returning.includes('open=""'));
+  assert.equal((first.match(/<li>/g) || []).length, 3);
+  assert.ok(first.includes('How does it work?'));
+  assert.ok(first.includes('eligible purchases'));
 });

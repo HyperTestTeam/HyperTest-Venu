@@ -3,12 +3,13 @@ import { useLayoutEffect, useId, useRef } from 'react';
 let activeDialogCount = 0;
 let lockedBaseStyles = null;
 
-export default function AffiliateDialog({ title, children, onClose, className = '', hideTitle = false }) {
+export default function AffiliateDialog({ title, children, onClose, className = '', hideTitle = false, closeIcon = '×', restoreFocusTo = null }) {
   const ref = useRef(null);
   const titleId = useId();
 
   useLayoutEffect(() => {
     const previous = document.activeElement;
+    const preferredRestoreTarget = restoreFocusTo?.current;
     const dialog = ref.current;
     const root = document.documentElement;
     const body = document.body;
@@ -34,9 +35,12 @@ export default function AffiliateDialog({ title, children, onClose, className = 
         body.style.overflow = lockedBaseStyles.bodyOverflow;
         lockedBaseStyles = null;
       }
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
+      const restoreTarget = preferredRestoreTarget?.isConnected && !preferredRestoreTarget.disabled
+        ? preferredRestoreTarget
+        : previous;
+      if (restoreTarget?.isConnected && !restoreTarget.disabled) restoreTarget.focus({ preventScroll: true });
     };
-  }, []);
+  }, [restoreFocusTo]);
 
   return (
     <dialog ref={ref} className={`af-dialog ${className}`} aria-modal="true" aria-labelledby={titleId}
@@ -74,7 +78,7 @@ export default function AffiliateDialog({ title, children, onClose, className = 
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
       }}>
-      <button type="button" className="af-close" aria-label="Close dialog" onClick={onClose}>×</button>
+      <button type="button" className="af-close" aria-label="Close dialog" onClick={onClose}>{closeIcon}</button>
       {!hideTitle && <h2 id={titleId}>{title}</h2>}
       {typeof children === 'function' ? children(titleId) : children}
     </dialog>

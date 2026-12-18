@@ -18,11 +18,16 @@ export function getInitialEarningsSummary() {
 }
 
 export function rupeesToPaise(value) {
-  if (value === null || value === undefined || value === '') return null;
-  const parsed = typeof value === 'number' ? value : Number(String(value).replace(/,/g, '').trim());
-  if (!Number.isFinite(parsed) || parsed < 0) return null;
-  const paise = Math.round(parsed * 100);
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const decimal = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value).replace(/,/g, '').trim());
+  if (!decimal) return null;
+  const paise = Number(decimal[1] + (decimal[2] || '').padEnd(2, '0'));
   return Number.isSafeInteger(paise) ? paise : null;
+}
+
+export function paiseToDecimal(paise) {
+  const digits = String(paise).padStart(3, '0');
+  return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }
 
 export function mapEarningsApiToSummary(data, { updatedAt = null } = {}) {
@@ -33,9 +38,10 @@ export function mapEarningsApiToSummary(data, { updatedAt = null } = {}) {
   const totalPaise = rupeesToPaise(data.total_earnings);
   const redeemedPaise = rupeesToPaise(data.withdrawn_balance);
   const approvedPaise = rupeesToPaise(data.available_balance);
+  const pendingCommissionPaise = rupeesToPaise(data.pending_commission);
   const pendingPaise = rupeesToPaise(data.pending_withdrawal);
 
-  if (totalPaise === null && redeemedPaise === null && approvedPaise === null && pendingPaise === null) {
+  if (totalPaise === null && redeemedPaise === null && approvedPaise === null && pendingPaise === null && pendingCommissionPaise === null) {
     return getInitialEarningsSummary();
   }
 
@@ -46,10 +52,11 @@ export function mapEarningsApiToSummary(data, { updatedAt = null } = {}) {
     approvedPaise,
     pendingPaise,
     raw: {
-      total_earnings: data.total_earnings ?? 0,
-      available_balance: data.available_balance ?? 0,
-      pending_withdrawal: data.pending_withdrawal ?? 0,
-      withdrawn_balance: data.withdrawn_balance ?? 0,
+      total_earnings: totalPaise === null ? null : data.total_earnings,
+      available_balance: approvedPaise === null ? null : data.available_balance,
+      pending_commission: pendingCommissionPaise === null ? null : data.pending_commission,
+      pending_withdrawal: pendingPaise === null ? null : data.pending_withdrawal,
+      withdrawn_balance: redeemedPaise === null ? null : data.withdrawn_balance,
     },
     lastUpdatedAt: updatedAt,
   };
@@ -59,7 +66,10 @@ export function formatInrFromPaise(paise) {
   if (typeof paise !== 'number' || !Number.isSafeInteger(paise) || paise < 0) {
     return '—';
   }
-  return inrFormatter.format(paise / 100);
+  const decimal = paiseToDecimal(paise);
+  return inrFormatter.formatToParts(BigInt(decimal.slice(0, -3)))
+    .map(part => part.type === 'fraction' ? decimal.slice(-2) : part.value)
+    .join('');
 }
 
 export function formatEarningsAmount(summary) {
@@ -83,10 +93,6 @@ export function getEarningsErrorMessage(err) {
   }
   if (!err?.response) {
     return 'Unable to connect right now. Check your connection and retry.';
-  }
-  const serverMessage = err.response?.data?.message || err.response?.data?.detail || err.response?.data?.error;
-  if (typeof serverMessage === 'string' && serverMessage.trim()) {
-    return serverMessage;
   }
   return 'Unable to load your earnings right now. Please try again.';
 }

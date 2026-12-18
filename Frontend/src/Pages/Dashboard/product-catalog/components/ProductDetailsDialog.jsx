@@ -221,7 +221,7 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
     isAuthenticated: Boolean(authContext.isAuthenticated),
     authResolved: Boolean(authContext.authResolved),
     demoMode: Boolean(authContext.demoMode),
-    autoPrepare: true,
+    autoPrepare: false,
   });
 
   const isReady = linkState.status === 'ready' && Boolean(linkState.url);
@@ -255,7 +255,7 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
         ? 'Preparing your personalized affiliate link…'
         : isReady
           ? 'Qualifying purchases through this link are tracked for affiliate commission.'
-          : 'Generate your link to share and track qualifying ZAYLO orders.';
+          : 'Use Copy Link to access your affiliate link.';
 
   const hasSecondaryContent = Boolean(description || specs.length > 0 || productIdText);
 
@@ -513,7 +513,7 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
                 readOnly
                 className="zp-footer-link-input"
                 value={resolvedUrl}
-                placeholder={isPreparing ? 'Preparing your affiliate link…' : 'Link unavailable'}
+                placeholder={isPreparing ? 'Preparing your affiliate link…' : isIdle ? 'Use Copy Link to access your link' : 'Link unavailable'}
                 title={resolvedUrl || undefined}
                 aria-labelledby={linkHeadingId}
                 onFocus={event => event.target.select()}

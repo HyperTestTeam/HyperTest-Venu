@@ -867,6 +867,7 @@ dialog.af-dialog.zs-all-categories-dialog[open] {
 
 @container store (min-width: 512px) { .af-app .zs-store > .af-product-grid.zs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container store (min-width: 800px) { .af-app .zs-store > .af-product-grid.zs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container store (min-width: 1120px) { .af-app .zs-store > .af-product-grid.zs-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 @media (max-width: 600px) {
   .zs-toolbar { flex-wrap: wrap; }
@@ -899,6 +900,7 @@ dialog.af-dialog.zs-all-categories-dialog[open] {
 .zs-grid-wrap > .af-product-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; }
 @container store-loading (min-width: 512px) { .zs-grid-wrap > .af-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container store-loading (min-width: 800px) { .zs-grid-wrap > .af-product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container store-loading (min-width: 1120px) { .zs-grid-wrap > .af-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) {
   .zs-categories,
   .zs-subcategories,

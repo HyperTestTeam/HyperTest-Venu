@@ -1,567 +1,672 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
-  ChevronLeft,
-  ChevronRight,
+  CalendarDays,
+  Info,
+  Package,
+  CircleAlert,
+  ChevronDown,
   Download,
+  ExternalLink,
   IndianRupee,
   Link2,
   MousePointerClick,
+  RefreshCw,
   Search,
-  Share2,
   ShoppingBag,
-  Sparkles,
+  WifiOff,
   X,
 } from 'lucide-react';
-import { sampleEarningsRecords } from '../mocks/sampleEarningsMockData';
+import { SelectField } from '../../../Components/Form';
+import DateRangeFields from '../../../Components/Form/DateRangeFields';
+import { Skeleton } from '../../../Components/Loading/SectionSkeleton';
+import ActivityGuidance from './ActivityGuidance';
+import CopyLinkButton from '../affiliate-links/CopyLinkButton';
+import AffiliateDialog from '../components/AffiliateDialog';
+import ProductArtwork from '../product-catalog/components/ProductArtwork';
+import { authVersion, readStoredAuthSession, subscribeAuthSession } from '../../../Services/authSession';
 import { affiliatePath } from '../DashboardCompat';
+import ProductPagination from '../product-catalog/components/ProductPagination';
+import { paginateItems } from '../product-catalog/paginationHelpers';
+import { getCatalogSnapshot, subscribeCatalog } from '../services/productCatalogService';
+import { savedAffiliateLinksStore } from '../services/savedAffiliateLinksStore';
+import {
+  ACTIVITY_PAGE_SIZES,
+  ACTIVITY_PERIODS,
+  ACTIVITY_SORT_OPTIONS,
+  buildLinksCreatedTrend,
+  getTrendScale,
+  buildActivityCsv,
+  enrichSavedLinks,
+  filterLinksByDateRange,
+  filterLinksByQuery,
+  formatActivityDate,
+  formatActivityDateTime,
+  formatCompactUrlPreview,
+  getCsvExportFilename,
+  getSafeExternalUrl,
+  isValidCustomDateRange,
+  sortSavedLinks,
+} from './activityLinksUtils';
 import './my-activity.css';
 
-const PERIODS = [
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: 'all', label: 'All time' },
-];
+const VALID_PERIODS = new Set(ACTIVITY_PERIODS.map(p => p.value));
 
-const WEEKLY_CLICKS = [
-  { day: 'Mon', WhatsApp: 6, Telegram: 5, Instagram: 3, orders: 1 },
-  { day: 'Tue', WhatsApp: 10, Telegram: 7, Instagram: 5, orders: 1 },
-  { day: 'Wed', WhatsApp: 8, Telegram: 6, Instagram: 4, orders: 0 },
-  { day: 'Thu', WhatsApp: 13, Telegram: 9, Instagram: 7, orders: 2 },
-  { day: 'Fri', WhatsApp: 11, Telegram: 8, Instagram: 5, orders: 1 },
-  { day: 'Sat', WhatsApp: 16, Telegram: 11, Instagram: 8, orders: 2 },
-  { day: 'Sun', WhatsApp: 12, Telegram: 9, Instagram: 7, orders: 1 },
-];
-
-function buildSmoothPath(points) {
-  if (points.length === 0) return '';
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const p0 = points[i];
-    const p1 = points[i + 1];
-    const cx = ((p0.x + p1.x) / 2).toFixed(1);
-    d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
-  }
-  return d;
+function getLocalTodayInputValue() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
-function buildSampleLink(productName) {
-  const slug = String(productName || 'product')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return `zaylope.in/r/${slug}`;
+function ActivityKpiCard({ label, icon: Icon, tone = 'green', value, helper, loading = false, descriptionId }) {
+  return (
+    <article className="af-activity-kpi" aria-describedby={descriptionId}>
+      <span className={`af-kpi-icon af-kpi-icon-${tone}`} aria-hidden="true">
+        <Icon size={18} strokeWidth={1.75} />
+      </span>
+      <div className="af-kpi-body">
+        <small>{label}</small>
+        <strong className="af-kpi-value">
+          {loading ? <Skeleton className="af-kpi-skeleton" /> : value}
+        </strong>
+        {helper && <span className="af-kpi-tag">{helper}</span>}
+      </div>
+    </article>
+  );
+}
+
+function LinksCreatedTrend({ links, period, customRange, loading, error }) {
+  const trend = useMemo(() => buildLinksCreatedTrend(links, period, customRange), [links, period, customRange]);
+  const { ticks, ceiling } = getTrendScale(trend.points.map(point => point.value));
+  const chartRef = useRef(null);
+  const [chartWidth, setChartWidth] = useState(720);
+  useEffect(() => {
+    const node = chartRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(entries => setChartWidth(Math.max(220, entries[0].contentRect.width)));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const plot = { left: 24, top: 12, width: chartWidth - 48, height: 180 };
+  const slot = plot.width / Math.max(1, trend.points.length);
+  const barWidth = Math.min(56, slot * 0.64);
+  const labelStep = Math.max(1, Math.ceil(trend.points.length / Math.max(2, Math.floor(plot.width / 85))));
+  const rangeLabel = trend.granularity === 'hour' ? 'Today, by hour'
+    : trend.granularity === 'day' ? 'Daily'
+      : trend.granularity === 'week' ? 'Weekly'
+        : trend.granularity === 'year' ? 'Yearly' : 'Monthly';
+  const chartSummary = `${trend.totalDatedLinks} saved links with valid saved timestamps in the selected period, grouped ${trend.granularity === 'hour' ? 'by hour' : trend.granularity === 'day' ? 'by day' : trend.granularity === 'week' ? 'by week' : trend.granularity === 'year' ? 'by year' : 'by month'}.`;
+
+  return (
+    <section ref={chartRef} className="af-panel af-activity-trend" aria-labelledby="af-trend-heading">
+      <div className="af-activity-section-heading">
+        <div><h2 id="af-trend-heading">Product Link Activity</h2><p>Your affiliate links over time · {rangeLabel} · {trend.rangeLabel}</p></div>
+      </div>
+      {loading ? <div className="af-trend-skeleton" role="status" aria-label="Loading saved link trend"><Skeleton /></div>
+        : error ? <p className="af-activity-inline-state" role="status">Trend unavailable until saved links load.</p>
+          : !links.length ? <p className="af-activity-inline-state">No saved links are available for this period.</p>
+          : trend.totalDatedLinks === 0 ? <p className="af-activity-inline-state">Saved links do not have usable saved timestamps for this trend.</p>
+              : <>
+                <p className="af-sr">{chartSummary}</p>
+                <svg className="af-trend-chart" viewBox={`0 0 ${chartWidth} 226`} role="img" aria-label={chartSummary}>
+                  {ticks.map(value => {
+                    const y = plot.top + plot.height * (1 - value / ceiling);
+                    return <g key={value}><text x="18" y={y + 4} textAnchor="end" className="af-chart-label">{value}</text><line x1={plot.left} y1={y} x2={plot.left + plot.width} y2={y} className="af-trend-gridline" /></g>;
+                  })}
+                  {trend.points.map((point, index) => {
+                    const height = point.value / ceiling * plot.height;
+                    const center = plot.left + (index + 0.5) * slot;
+                    return <g key={point.startMs}>
+                      <rect x={center - barWidth / 2} y={plot.top + plot.height - height} width={barWidth} height={height} rx="3" className="af-trend-bar"><title>{point.label}: {point.value} saved links</title></rect>
+                      {index % labelStep === 0 && <text x={center} y="216" textAnchor="middle" className="af-chart-label">{point.label}</text>}
+                    </g>;
+                  })}
+                </svg>
+                <p className="af-activity-inline-state">{chartSummary}{trend.invalidDateCount ? ` ${trend.invalidDateCount} link${trend.invalidDateCount === 1 ? ' has' : 's have'} no valid saved timestamp and ${trend.invalidDateCount === 1 ? 'is' : 'are'} omitted.` : ''}</p>
+                <details className="af-trend-data">
+                  <summary><ChevronDown size={14} aria-hidden="true" />View breakdown</summary>
+                  <ul>{trend.points.map((point, index) => <li key={`${point.label}-${index}`}><span>{point.label}</span><strong>{point.value}</strong></li>)}</ul>
+                </details>
+              </>}
+    </section>
+  );
+}
+
+export function SavedLinkActions({ link, userId }) {
+  const safeHref = getSafeExternalUrl(link.affiliate_url);
+  return <div className="af-row-actions">
+    <CopyLinkButton
+      key={`${link.id}:${link.affiliate_url}`}
+      linkState={{ status: safeHref ? 'ready' : 'unavailable', url: safeHref ? link.affiliate_url : '', linkId: link.id, isDemo: false }}
+      userId={userId}
+      productId={`${link.product_id}:${link.id}`}
+      productName={link.productLabel}
+      className="af-activity-copy"
+      showReason={false}
+      showManualFallback={false}
+      iconSize={16}
+    />
+    {safeHref ? <a href={safeHref} target="_blank" rel="noopener noreferrer" className="af-action-btn af-open-action" aria-label={`Open affiliate link for ${link.productLabel} in new tab`}><ExternalLink size={16} aria-hidden="true" /><span>Open Link</span></a>
+      : <span className="af-action-btn is-disabled" aria-disabled="true">Unavailable</span>}
+  </div>;
 }
 
 export default function MyActivityPage({
-  period,
+  period: propPeriod = 'all',
   setPeriod,
-  history = [],
+  catalog: propCatalog = [],
   demoMode = false,
 }) {
+  const sessionVer = useSyncExternalStore(subscribeAuthSession, authVersion, () => '');
+  const { token, email } = readStoredAuthSession();
+  const isAuthenticated = Boolean(token && email?.trim());
+  const isPreview = Boolean(demoMode) && !isAuthenticated;
+
+  return (
+    <ActivityContent
+      key={`${sessionVer}:${email || ''}:${isPreview}`}
+      token={token}
+      email={email}
+      isAuthenticated={isAuthenticated}
+      isPreview={isPreview}
+      propPeriod={propPeriod}
+      setPeriod={setPeriod}
+      propCatalog={propCatalog}
+    />
+  );
+}
+
+function ActivityContent({
+  token,
+  email,
+  isAuthenticated,
+  isPreview,
+  propPeriod,
+  setPeriod,
+  propCatalog,
+}) {
+  const [linksState, setLinksState] = useState(() => savedAffiliateLinksStore.getState({ token, email }));
+  const [storeCatalog, setStoreCatalog] = useState(() => getCatalogSnapshot().catalog);
+  const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [localPeriod, setLocalPeriod] = useState(() => (VALID_PERIODS.has(propPeriod) ? propPeriod : 'all'));
+  const [customRange, setCustomRange] = useState({ from: '', to: '' });
   const [query, setQuery] = useState('');
-  const [viewMode, setViewMode] = useState(() => (demoMode ? 'sample' : 'sample'));
-  const [hoveredDay, setHoveredDay] = useState(null);
+  const [detailLink, setDetailLink] = useState(null);
+  const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const searchInputRef = useRef(null);
+
+  const activePeriod = typeof setPeriod === 'function'
+    ? (VALID_PERIODS.has(propPeriod) ? propPeriod : 'all')
+    : localPeriod;
+
+  const handlePeriodChange = useCallback((nextPeriod) => {
+    const normalized = VALID_PERIODS.has(nextPeriod) ? nextPeriod : 'all';
+    if (typeof setPeriod === 'function') setPeriod(normalized);
+    else setLocalPeriod(normalized);
+    setPage(1);
+  }, [setPeriod]);
+
+  useEffect(() => {
+    const unsubLinks = savedAffiliateLinksStore.subscribe(() => {
+      setLinksState(savedAffiliateLinksStore.getState({ token, email }));
+    });
+    const unsubCatalog = subscribeCatalog(items => {
+      setStoreCatalog(Array.isArray(items) ? items : []);
+    });
+    const handleOnline = () => {
+      setOnline(true);
+      if (isAuthenticated && !isPreview) {
+        void savedAffiliateLinksStore.loadLinks({ token, email, force: true }).catch(() => {});
+      }
+    };
+    const handleOffline = () => setOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      unsubLinks();
+      unsubCatalog();
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [token, email, isAuthenticated, isPreview]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isPreview || !online) return;
+    void savedAffiliateLinksStore.loadLinks({ token, email }).catch(() => {});
+  }, [isAuthenticated, isPreview, online, token, email]);
+
+  const effectiveCatalog = useMemo(() => {
+    if (Array.isArray(propCatalog) && propCatalog.length > 0) return propCatalog;
+    return storeCatalog;
+  }, [propCatalog, storeCatalog]);
+
+  const enrichedLinks = useMemo(
+    () => enrichSavedLinks(linksState.links, effectiveCatalog),
+    [linksState.links, effectiveCatalog],
+  );
 
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable || document.querySelector('dialog[open]')) return;
       e.preventDefault();
-      searchInputRef.current?.focus();
+      searchInputRef.current?.focus({ preventScroll: true });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const isSample = viewMode === 'sample';
-  const records = useMemo(() => (isSample ? sampleEarningsRecords : []), [isSample]);
+  const invalidCustomRange = activePeriod === 'custom' && !isValidCustomDateRange(customRange.from, customRange.to);
 
-  const filteredRecords = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return records.filter((item) => {
-      if (!normalizedQuery) return true;
-      return (
-        item.product.toLowerCase().includes(normalizedQuery) ||
-        buildSampleLink(item.product).toLowerCase().includes(normalizedQuery)
-      );
-    });
-  }, [records, query]);
+  const periodFilteredLinks = useMemo(() => {
+    if (!isAuthenticated || isPreview) return [];
+    if (invalidCustomRange) return [];
+    return filterLinksByDateRange(enrichedLinks, activePeriod, customRange);
+  }, [isAuthenticated, isPreview, invalidCustomRange, enrichedLinks, activePeriod, customRange]);
 
-  const totals = useMemo(() => {
-    const clicks = filteredRecords.reduce((sum, r) => sum + (r.clicks || 0), 0);
-    const orders = filteredRecords.reduce((sum, r) => sum + (r.orders || 0), 0);
-    const cancelledOrders = filteredRecords.reduce((sum, r) => sum + (r.cancelledOrders || 0), 0);
-    const commissions = filteredRecords.reduce(
-      (sum, r) => sum + Number(r.commission ?? r.amount ?? 0),
-      0,
-    );
-    return {
-      linksShared: history.length + (isSample ? records.length : 0),
-      clicks,
-      orders,
-      cancelledOrders,
-      commissions,
-    };
-  }, [filteredRecords, history.length, isSample, records.length]);
+  const matchingLinks = useMemo(() => {
+    const searched = filterLinksByQuery(periodFilteredLinks, query);
+    return sortSavedLinks(searched, sortBy);
+  }, [periodFilteredLinks, query, sortBy]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const pageStartIndex = (currentPage - 1) * pageSize;
-  const paginatedRecords = useMemo(
-    () => filteredRecords.slice(pageStartIndex, pageStartIndex + pageSize),
-    [filteredRecords, pageStartIndex, pageSize],
+  const pagination = useMemo(
+    () => paginateItems(matchingLinks, page, pageSize),
+    [matchingLinks, page, pageSize],
   );
 
-  const weeklyChart = useMemo(() => {
-    const series = WEEKLY_CLICKS.map((d, idx) => {
-      let clicks = 0;
-      if (isSample) {
-        clicks = d.WhatsApp + d.Telegram + d.Instagram;
-      } else if (idx === WEEKLY_CLICKS.length - 1) {
-        clicks = history.length;
-      }
-      return {
-        day: d.day,
-        clicks,
-        orders: isSample ? d.orders : 0,
-      };
-    });
+  // Persist the clamp so later refreshes cannot resurrect an invalid requested page.
+  if (page !== pagination.currentPage) setPage(pagination.currentPage);
+  const [previousPeriod, setPreviousPeriod] = useState(activePeriod);
+  if (previousPeriod !== activePeriod) {
+    setPreviousPeriod(activePeriod);
+    setPage(1);
+  }
 
-    const totalClicks = series.reduce((sum, item) => sum + item.clicks, 0);
-    const avgClicks = Math.round(totalClicks / series.length);
-    const peakPoint = series.reduce((best, cur) => (cur.clicks > best.clicks ? cur : best), series[0]);
-    const rawMax = Math.max(4, ...series.map((s) => s.clicks));
-    const yMax = Math.ceil(rawMax / 4) * 4;
-    const width = 460;
-    const height = 156;
-    const padLeft = 32;
-    const padRight = 14;
-    const padTop = 16;
-    const padBottom = 26;
-    const plotW = width - padLeft - padRight;
-    const plotH = height - padTop - padBottom;
+  const handleRefresh = useCallback(() => {
+    if (!isAuthenticated || isPreview || !online || linksState.refreshing) return;
+    void savedAffiliateLinksStore.loadLinks({ token, email, force: true }).catch(() => {});
+  }, [isAuthenticated, isPreview, online, linksState.refreshing, token, email]);
 
-    const points = series.map((item, idx) => {
-      const x = padLeft + (idx / Math.max(1, series.length - 1)) * plotW;
-      const y = padTop + plotH - (item.clicks / yMax) * plotH;
-      return { ...item, x, y };
-    });
-
-    const linePath = buildSmoothPath(points);
-    const areaPath = points.length
-      ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
-      : '';
-    const yTicks = [yMax, Math.round((yMax * 2) / 3), Math.round(yMax / 3), 0].map((val) => ({
-      val,
-      y: padTop + plotH - (val / yMax) * plotH,
-    }));
-
-    return {
-      width,
-      height,
-      padTop,
-      padBottom,
-      padLeft,
-      padRight,
-      plotH,
-      points,
-      linePath,
-      areaPath,
-      yTicks,
-      totalClicks,
-      avgClicks,
-      peakPoint,
-    };
-  }, [isSample, history.length]);
+  const canExportCsv = isAuthenticated
+    && !isPreview
+    && linksState.hasLoaded
+    && !invalidCustomRange
+    && matchingLinks.length > 0;
 
   const exportCsv = () => {
-    const headers = ['Date', 'Product', 'Link', 'Clicks', 'Orders', 'Cancelled Orders', 'Commission (INR)'];
-    const rows = filteredRecords.map((r) => {
-      const link = r.link || `https://${buildSampleLink(r.product)}`;
-      const commission = Number(r.commission ?? r.amount ?? 0);
-      const cancelled = r.cancelledOrders || 0;
-      return [
-        r.date,
-        `"${r.product.replaceAll('"', '""')}"`,
-        link,
-        r.clicks,
-        r.orders,
-        cancelled,
-        commission,
-      ].join(',');
-    });
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    if (!canExportCsv) return;
+    const csvContent = buildActivityCsv(matchingLinks);
+    const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `zaylope-activity-${isSample ? 'sample' : 'live'}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = getCsvExportFilename();
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+
+  const resetFilters = () => {
+    setQuery('');
+    handlePeriodChange('all');
+    setCustomRange({ from: '', to: '' });
+    setPage(1);
+  };
+
+  const initialLoading = isAuthenticated && !isPreview && linksState.loading && !linksState.hasLoaded && online;
+  const initialError = isAuthenticated && !isPreview && !linksState.hasLoaded ? linksState.error : '';
+  const refreshError = isAuthenticated && !isPreview && linksState.hasLoaded ? linksState.error : '';
+
+  const linksCreatedValue = !isAuthenticated || isPreview || !linksState.hasLoaded
+    ? '—'
+    : periodFilteredLinks.length.toLocaleString('en-IN');
+
+  const maxDateValue = getLocalTodayInputValue();
+  const hasFiltersApplied = Boolean(query.trim()) || activePeriod !== 'all';
 
   return (
     <div className="af-activity-page">
-      <div className="af-activity-top">
+      {detailLink && <AffiliateDialog title="Link Details" className="af-activity-detail-dialog" closeIcon={<X size={20} aria-hidden="true" />} onClose={() => setDetailLink(null)}>
+        <dl id="af-link-details-content">
+          <div><dt>Product</dt><dd>{detailLink.productLabel}</dd></div>
+          <div><dt>Product ID</dt><dd>{detailLink.product_id || 'Unavailable'}</dd></div>
+          {detailLink.variant_id && <div><dt>Variant ID</dt><dd>{detailLink.variant_id}</dd></div>}
+          <div><dt>Category</dt><dd>{detailLink.productCategory || 'Unavailable'}</dd></div>
+          <div><dt>Date added</dt><dd>{formatActivityDateTime(detailLink.created_at)}</dd></div>
+          <div><dt>Affiliate URL</dt><dd>{detailLink.affiliate_url}</dd></div>
+        </dl>
+        <SavedLinkActions link={detailLink} userId={email} />
+      </AffiliateDialog>}
+
+      <header className="af-activity-top">
         <div className="af-page-heading">
           <h1>My Activity</h1>
-          <p>
-            {isSample
-              ? 'Sample preview · Illustrative clicks, conversions, and channel trends alongside your live session.'
-              : 'Live view · Track your session link previews and connected order attribution.'}
-          </p>
+          <p>Manage your product links and track your performance.</p>
         </div>
+      </header>
+      <ActivityGuidance firstTime={isAuthenticated && linksState.hasLoaded && enrichedLinks.length === 0} />
+      <div className="af-activity-toolbar">
         <div className="af-activity-controls">
-          <div className="af-mode-toggle" role="group" aria-label="Activity data mode">
-            <button
-              type="button"
-              className={isSample ? 'active' : ''}
-              onClick={() => {
-                setViewMode('sample');
-                setPage(1);
-              }}
-            >
-              <Sparkles size={14} aria-hidden="true" />
-              Sample preview
-            </button>
-            <button
-              type="button"
-              className={!isSample ? 'active' : ''}
-              onClick={() => {
-                setViewMode('live');
-                setPage(1);
-              }}
-            >
-              Live
-            </button>
+          <div className="af-period-control">
+            <CalendarDays size={16} aria-hidden="true" />
+            <SelectField
+              id="af-activity-period"
+              compact
+              aria-label="Reporting period"
+              value={activePeriod}
+              options={ACTIVITY_PERIODS}
+              onChange={(e) => handlePeriodChange(e.target.value)}
+            />
           </div>
           <button
             type="button"
-            className="af-export-btn"
-            onClick={exportCsv}
-            disabled={filteredRecords.length === 0}
+            className="af-activity-btn"
+            onClick={handleRefresh}
+            disabled={!isAuthenticated || isPreview || !online || linksState.refreshing}
+            aria-label="Refresh saved affiliate links"
+            aria-busy={Boolean(linksState.refreshing && online)}
           >
-            <Download size={15} aria-hidden="true" />
-            <span>Export CSV</span>
+            <RefreshCw size={16} className={linksState.refreshing && online ? 'af-spinning' : undefined} aria-hidden="true" />
+            <span>Refresh</span>
           </button>
+          <details className="af-export-menu">
+            <summary className="af-activity-btn" aria-label="Download product link report">
+              <Download size={16} aria-hidden="true" />
+              <span>Download report</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </summary>
+            <div className="af-export-options" role="group" aria-label="Export formats">
+              <button type="button" onClick={event => { exportCsv(); event.currentTarget.closest('details').open = false; }} disabled={!canExportCsv}>Download CSV (.csv)</button>
+            </div>
+          </details>
         </div>
       </div>
 
-      <section className="af-activity-stats" aria-label="Activity summary">
-        <article className="af-activity-kpi">
-          <span className="af-kpi-icon" aria-hidden="true">
-            <Share2 size={18} />
-          </span>
-          <div className="af-kpi-body">
-            <small>Links Shared</small>
-            <strong>{totals.linksShared}</strong>
-            <span className="af-kpi-tag">{history.length} this visit</span>
-          </div>
-        </article>
-        <article className="af-activity-kpi af-kpi-accent">
-          <span className="af-kpi-icon" aria-hidden="true">
-            <MousePointerClick size={18} />
-          </span>
-          <div className="af-kpi-body">
-            <small>Total Clicks</small>
-            <strong>{totals.clicks}</strong>
-            <span className="af-kpi-tag">{isSample ? '3 channels' : 'Awaiting feed'}</span>
-          </div>
-        </article>
-        <article className="af-activity-kpi">
-          <span className="af-kpi-icon" aria-hidden="true">
-            <ShoppingBag size={18} />
-          </span>
-          <div className="af-kpi-body">
-            <small>Qualifying Orders</small>
-            <strong>{totals.orders}</strong>
-            <span className="af-kpi-tag">
-              {isSample ? `${totals.cancelledOrders} cancelled` : 'No live orders'}
-            </span>
-          </div>
-        </article>
-        <article className="af-activity-kpi">
-          <span className="af-kpi-icon" aria-hidden="true">
-            <IndianRupee size={18} />
-          </span>
-          <div className="af-kpi-body">
-            <small>Commissions</small>
-            <strong>₹{totals.commissions.toLocaleString('en-IN')}</strong>
-            <span className="af-kpi-tag">{isSample ? 'Estimated payout' : 'No live payout'}</span>
-          </div>
-        </article>
-      </section>
-
-      <div className="af-activity-split">
-        <section className="af-panel af-activity-card">
-          <div className="af-activity-card-head">
-            <h2>7-Day Clicks Trend</h2>
-            <small>
-              {weeklyChart.totalClicks} total · Avg {weeklyChart.avgClicks}/day
-              {weeklyChart.peakPoint?.clicks > 0 ? ` · Peak ${weeklyChart.peakPoint.day}` : ''}
-            </small>
-          </div>
-          <div className="af-weekly-trend">
-            <div className="af-chart-wrap" onMouseLeave={() => setHoveredDay(null)}>
-              {hoveredDay !== null && weeklyChart.points[hoveredDay] && (
-                <div
-                  className="af-chart-tooltip"
-                  style={{
-                    left: `${(weeklyChart.points[hoveredDay].x / weeklyChart.width) * 100}%`,
-                  }}
-                >
-                  <strong>{weeklyChart.points[hoveredDay].day}</strong>
-                  <span>
-                    {weeklyChart.points[hoveredDay].clicks} clicks ·{' '}
-                    {weeklyChart.points[hoveredDay].orders} orders
-                  </span>
-                </div>
-              )}
-              <svg
-                viewBox={`0 0 ${weeklyChart.width} ${weeklyChart.height}`}
-                className="af-trend-svg"
-                role="img"
-                aria-label={`7-day clicks trend showing ${weeklyChart.totalClicks} total clicks`}
-              >
-                <defs>
-                  <linearGradient id="afClicksAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#007c59" stopOpacity="0.24" />
-                    <stop offset="100%" stopColor="#007c59" stopOpacity="0.01" />
-                  </linearGradient>
-                </defs>
-
-                {weeklyChart.yTicks.map((tick) => (
-                  <g key={tick.val}>
-                    <line
-                      x1={weeklyChart.padLeft}
-                      y1={tick.y}
-                      x2={weeklyChart.width - weeklyChart.padRight}
-                      y2={tick.y}
-                      className="af-chart-grid"
-                    />
-                    <text
-                      x={weeklyChart.padLeft - 8}
-                      y={tick.y + 3.5}
-                      textAnchor="end"
-                      className="af-chart-axis-text"
-                    >
-                      {tick.val}
-                    </text>
-                  </g>
-                ))}
-
-                {weeklyChart.areaPath && (
-                  <path d={weeklyChart.areaPath} fill="url(#afClicksAreaGrad)" />
-                )}
-                {weeklyChart.linePath && (
-                  <path
-                    d={weeklyChart.linePath}
-                    fill="none"
-                    stroke="#007c59"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                )}
-
-                {weeklyChart.points.map((pt, idx) => {
-                  const isActive = hoveredDay === idx;
-                  return (
-                    <g
-                      key={pt.day}
-                      className="af-chart-point-group"
-                      onMouseEnter={() => setHoveredDay(idx)}
-                      onFocus={() => setHoveredDay(idx)}
-                      tabIndex={0}
-                    >
-                      {isActive && (
-                        <line
-                          x1={pt.x}
-                          y1={weeklyChart.padTop}
-                          x2={pt.x}
-                          y2={weeklyChart.padTop + weeklyChart.plotH}
-                          className="af-chart-guide"
-                        />
-                      )}
-                      <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
-                      <circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={isActive ? 5.5 : 3.75}
-                        className={isActive ? 'af-chart-dot active' : 'af-chart-dot'}
-                      />
-                      <text
-                        x={pt.x}
-                        y={weeklyChart.height - 6}
-                        textAnchor="middle"
-                        className={isActive ? 'af-chart-day active' : 'af-chart-day'}
-                      >
-                        {pt.day}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-          </div>
-        </section>
-
-        <section className="af-panel af-activity-card">
-          <div className="af-activity-card-head">
-            <h2>This Visit’s Link Activity</h2>
-            <small>{history.length} recent</small>
-          </div>
-          {history.length > 0 ? (
-            <ul className="af-recent-list">
-              {history.slice(0, 6).map((entry, idx) => (
-                <li key={`${entry.product.id}-${idx}`} className="af-recent-item">
-                  <img
-                    src={entry.product.image || `/affiliate/products/${entry.product.id}.svg`}
-                    alt=""
-                    width="38"
-                    height="38"
-                  />
-                  <div className="af-recent-info">
-                    <strong>{entry.product.name}</strong>
-                    <small>Previewed at {entry.created}</small>
-                  </div>
-                  <span className="af-pill">+{entry.product.rate}% comm.</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="af-activity-empty-mini">
-              <Activity size={22} aria-hidden="true" />
-              <p>No links previewed in this session yet.</p>
-              <Link to={affiliatePath('converter')} className="af-empty-link-btn">
-                Open Link Converter
-              </Link>
-            </div>
-          )}
-        </section>
-      </div>
-
-      <section className="af-panel">
-        <div className="af-activity-log-head">
-          <div>
-            <h2>Sharing &amp; Conversion Log</h2>
-            <p>
-              {isSample
-                ? 'Illustrative activity records showing how channel attribution renders.'
-                : 'Live order attribution will appear here once connected to the tracking service.'}
-            </p>
-          </div>
-          <div className="af-activity-filters">
-            <div className="af-activity-search">
-              <span className="af-search-icon-badge" aria-hidden="true">
-                <Search size={14} />
-              </span>
-              <input
-                ref={searchInputRef}
-                type="search"
-                placeholder="Search product or link..."
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(1);
-                }}
-                aria-label="Search activity by product or link"
-              />
-              {query ? (
-                <>
-                  <span className="af-search-count">
-                    {filteredRecords.length} {filteredRecords.length === 1 ? 'match' : 'matches'}
-                  </span>
-                  <button
-                    type="button"
-                    className="af-search-clear"
-                    onClick={() => {
-                      setQuery('');
-                      setPage(1);
-                      searchInputRef.current?.focus();
-                    }}
-                    aria-label="Clear search"
-                  >
-                    <X size={13} aria-hidden="true" />
-                  </button>
-                </>
-              ) : (
-                <kbd className="af-search-kbd" title="Press / to focus search">
-                  /
-                </kbd>
-              )}
-            </div>
-            <select
-              value={period || '30d'}
-              onChange={(e) => {
-                setPeriod(e.target.value);
+      {activePeriod === 'custom' && (
+        <div className="af-custom-range-bar" role="region" aria-label="Custom date range">
+          <DateRangeFields
+            id="af-activity-custom-range"
+            from={customRange.from}
+            to={customRange.to}
+            max={maxDateValue}
+            invalid={invalidCustomRange}
+            onChange={(next) => {
+              setCustomRange(next);
+              setPage(1);
+            }}
+          />
+          {(customRange.from || customRange.to) && (
+            <button
+              type="button"
+              className="af-activity-btn af-range-clear-btn"
+              onClick={() => {
+                setCustomRange({ from: '', to: '' });
                 setPage(1);
               }}
-              aria-label="Filter by time period"
             >
-              {PERIODS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+              Clear dates
+            </button>
+          )}
+        </div>
+      )}
+
+      {!online && (
+        <p className="af-activity-notice" role="status">
+          <WifiOff size={18} aria-hidden="true" />
+          <span>You’re offline. Saved affiliate links cannot be refreshed until you reconnect.</span>
+        </p>
+      )}
+
+      {(isPreview || !isAuthenticated) && (
+        <p className="af-activity-notice" role="status">
+          <CircleAlert size={18} aria-hidden="true" />
+          <span>{isPreview ? 'Preview mode. Sign in to view and manage your saved affiliate links.' : 'Sign in to view your saved affiliate links.'}</span>
+        </p>
+      )}
+
+      <section className="af-activity-stats" aria-label="Activity summary">
+        <ActivityKpiCard
+          label="My Product Links"
+          icon={Link2}
+          tone="green"
+          loading={initialLoading}
+          value={linksCreatedValue}
+          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Unique affiliate links'}
+        />
+        <ActivityKpiCard
+          label="Link Clicks"
+          icon={MousePointerClick}
+          tone="blue"
+          value="—"
+          descriptionId="af-reporting-unavailable"
+        />
+        <ActivityKpiCard
+          label="Orders"
+          icon={ShoppingBag}
+          tone="gold"
+          value="—"
+          descriptionId="af-reporting-unavailable"
+        />
+        <ActivityKpiCard
+          label="Commission Earned"
+          icon={IndianRupee}
+          tone="green"
+          value="—"
+          descriptionId="af-reporting-unavailable"
+        />
+      </section>
+
+      <p id="af-reporting-unavailable" className="af-reporting-note">Click, order, commission and traffic-source reporting is currently unavailable.</p>
+
+      {!(isAuthenticated && linksState.hasLoaded && enrichedLinks.length === 0) && <div className="af-activity-analytics-grid">
+        <LinksCreatedTrend links={periodFilteredLinks} period={activePeriod} customRange={customRange} loading={initialLoading} error={initialError} />
+
+      </div>}
+
+      <p className="af-filter-scope">Date range applies to My Product Links, Product Link Activity, the table and export. Search and sorting affect the table and export.</p>
+      <section className="af-panel af-activity-links-panel" aria-labelledby="af-links-heading">
+        <div className="af-activity-log-head">
+          <div>
+            <h2 id="af-links-heading">My Product Links</h2>
+            <p>Find your previous product links and copy them again anytime.</p>
           </div>
+
+          {!isPreview && isAuthenticated && (linksState.hasLoaded || query) && (
+            <div className="af-activity-filters">
+              <div className="af-activity-search">
+                <span className="af-search-icon-badge" aria-hidden="true">
+                  <Search size={14} />
+                </span>
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  placeholder="Search product or link..."
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  aria-label="Search saved affiliate links by product or URL"
+                />
+                {query ? (
+                  <>
+                    <span className="af-search-count">
+                      {matchingLinks.length} {matchingLinks.length === 1 ? 'match' : 'matches'}
+                    </span>
+                    <button
+                      type="button"
+                      className="af-search-clear"
+                      onClick={() => {
+                        setQuery('');
+                        setPage(1);
+                        searchInputRef.current?.focus({ preventScroll: true });
+                      }}
+                      aria-label="Clear search"
+                    >
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  </>
+                ) : (
+                  <kbd className="af-search-kbd" title="Press / to focus search">
+                    /
+                  </kbd>
+                )}
+              </div>
+
+              <div className="af-sort-control">
+                <SelectField
+                  id="af-activity-sort"
+                  compact
+                  aria-label="Sort affiliate links"
+                  value={sortBy}
+                  options={ACTIVITY_SORT_OPTIONS}
+                  onChange={(e) => {
+                    setSortBy(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+
+              {linksState.hasLoaded && (
+                <label className="af-rows-select">
+                  <span>Show:</span>
+                  <SelectField
+                    id="af-activity-page-size"
+                    compact
+                    aria-label="Links per page"
+                    value={String(pageSize)}
+                    options={ACTIVITY_PAGE_SIZES.map(size => ({ value: String(size), label: String(size) }))}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setPage(1);
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          )}
         </div>
 
-        {filteredRecords.length > 0 ? (
+        {refreshError && (
+          <div className="af-activity-error af-refresh-error" role="alert">
+            <CircleAlert size={18} aria-hidden="true" />
+            <span>Unable to refresh affiliate links. Showing cached results. ({refreshError})</span>
+            <button type="button" className="af-activity-btn" onClick={handleRefresh} disabled={!online}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {isPreview || !isAuthenticated ? (
+          <div className="af-activity-empty-table">
+            <Activity size={22} aria-hidden="true" />
+            <p>Sign in with your affiliate account to view and copy your saved product links.</p>
+          </div>
+        ) : initialLoading ? (
+          <div className="af-activity-loading" role="status" aria-label="Loading affiliate links">
+            <Skeleton className="af-table-skeleton" />
+            <Skeleton className="af-table-skeleton" />
+            <Skeleton className="af-table-skeleton" />
+          </div>
+        ) : initialError ? (
+          <div className="af-activity-error" role="alert">
+            <CircleAlert size={20} aria-hidden="true" />
+            <div className="af-error-copy">
+              <strong>Unable to load affiliate links</strong>
+              <span>{initialError}</span>
+            </div>
+            <button type="button" className="af-activity-btn" onClick={handleRefresh} disabled={!online}>
+              Retry
+            </button>
+          </div>
+        ) : !online && !linksState.hasLoaded ? (
+          <div className="af-activity-empty-table">
+            <WifiOff size={22} aria-hidden="true" />
+            <p>Reconnect to the internet to load your saved affiliate links.</p>
+          </div>
+        ) : enrichedLinks.length === 0 ? (
+          <div className="af-activity-empty-table">
+            <Link2 size={22} aria-hidden="true" />
+            <strong>Your first earning link starts here.</strong>
+            <p>Explore products, copy a link and share it with others. Your product links will appear here automatically once added to your account.</p>
+            <Link to={affiliatePath('store')} className="af-empty-link-btn">
+              Explore Zaylo Store
+            </Link>
+          </div>
+        ) : pagination.totalItems === 0 ? (
+          <div className="af-activity-empty-table">
+            <Search size={22} aria-hidden="true" />
+            <strong>No matching links</strong>
+            <p>Try changing your search or date range.</p>
+            {hasFiltersApplied && (
+              <button type="button" className="af-activity-btn" onClick={resetFilters}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        ) : (
           <>
             <div className="af-table-wrap">
               <table className="af-activity-table">
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Product</th>
-                    <th>Link</th>
-                    <th>Clicks</th>
-                    <th>Orders</th>
-                    <th>Cancelled Orders</th>
-                    <th>Commission</th>
+                    <th scope="col">Date added</th>
+                    <th scope="col">Product</th>
+                    <th scope="col">Affiliate link</th>
+                    <th scope="col" className="af-actions-col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedRecords.map((record, index) => {
-                    const cancelled = record.cancelledOrders || 0;
-                    const commission = Number(record.commission ?? record.amount ?? 0);
+                  {pagination.items.map(link => {
+                    const urlPreview = formatCompactUrlPreview(link.affiliate_url);
                     return (
-                      <tr key={`${record.date}-${record.product}-${pageStartIndex + index}`}>
-                        <td data-label="Date">{record.date}</td>
-                        <td data-label="Product">
-                          <strong>{record.product}</strong>
-                        </td>
-                        <td data-label="Link">
-                          <Link to={affiliatePath('converter')} className="af-table-link">
-                            <Link2 size={13} aria-hidden="true" />
-                            <span>{record.link || buildSampleLink(record.product)}</span>
-                          </Link>
-                        </td>
-                        <td data-label="Clicks">{record.clicks}</td>
-                        <td data-label="Orders">{record.orders}</td>
-                        <td data-label="Cancelled Orders">
-                          <span
-                            className={
-                              cancelled > 0
-                                ? 'af-cancel-badge af-cancel-nonzero'
-                                : 'af-cancel-badge'
-                            }
+                      <tr key={String(link.id)}>
+                        <td data-label="Date added" className="af-date-cell">
+                          <time
+                            dateTime={link.created_at || undefined}
+                            title={formatActivityDateTime(link.created_at)}
                           >
-                            {cancelled}
-                          </span>
+                            {formatActivityDate(link.created_at)}
+                          </time>
                         </td>
-                        <td data-label="Commission">
-                          <span className="af-commission-pill">
-                            ₹{commission.toLocaleString('en-IN')}
-                          </span>
+                        <td data-label="Product" className="af-product-cell">
+                          <div className="af-product-display">
+                            <ProductArtwork
+                              product={link.catalogProduct || { id: link.product_id, name: link.productLabel }}
+                              className="af-activity-product-art"
+                              alt={link.hasCatalogMatch ? link.productName : ''}
+                              fallbackMessage="Image unavailable"
+                              fallbackIcon={Package}
+                            />
+                            <div className="af-product-info">
+                              <strong title={link.productLabel} className={link.hasCatalogMatch ? 'af-product-name' : 'af-product-name is-unavailable'}>
+                                {link.productLabel}
+                              </strong>
+                              <span className="af-product-meta">
+                                {link.productCategory}
+                                </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td data-label="Affiliate link" className="af-link-cell">
+                          <div className="af-link-presentation">
+                            <span className="af-url-preview">
+                              <Link2 size={14} aria-hidden="true" />
+                              <span>{urlPreview}</span>
+                            </span>
+                            <button type="button" className="af-details-trigger" aria-haspopup="dialog" aria-expanded={detailLink?.id === link.id} aria-controls={detailLink?.id === link.id ? 'af-link-details-content' : undefined} onClick={() => setDetailLink(link)} aria-label={`View link details for ${link.productLabel}`}><Info size={14} aria-hidden="true" />Link Details</button>
+                          </div>
+                        </td>
+                        <td data-label="Actions" className="af-actions-cell">
+                          <SavedLinkActions link={link} userId={email} />
                         </td>
                       </tr>
                     );
@@ -570,71 +675,26 @@ export default function MyActivityPage({
               </table>
             </div>
 
-            <div className="af-activity-pagination" aria-label="Activity log pagination">
-              <div className="af-pagination-info">
-                <span>
-                  Showing <strong>{pageStartIndex + 1}–{Math.min(pageStartIndex + pageSize, filteredRecords.length)}</strong> of{' '}
-                  <strong>{filteredRecords.length}</strong>
-                </span>
-                <label className="af-rows-select">
-                  <span>Rows:</span>
-                  <select
-                    value={pageSize}
-                    onChange={(e) => {
-                      setPageSize(Number(e.target.value));
-                      setPage(1);
-                    }}
-                    aria-label="Rows per page"
-                  >
-                    <option value={5}>5</option>
-                    <option value={10}>10</option>
-                    <option value={20}>20</option>
-                  </select>
-                </label>
+            {pagination.showPagination && (
+              <div className="af-activity-pagination-wrap">
+                <ProductPagination
+                  currentPage={pagination.currentPage}
+                  totalPages={pagination.totalPages}
+                  totalItems={pagination.totalItems}
+                  pageSize={pagination.pageSize}
+                  onPageChange={setPage}
+                  itemLabel="links"
+                  ariaLabel="Saved affiliate links pagination"
+                  compactSummary
+                />
               </div>
-              <div className="af-pagination-controls">
-                <button
-                  type="button"
-                  className="af-page-btn"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage <= 1}
-                >
-                  <ChevronLeft size={15} aria-hidden="true" />
-                  <span>Prev</span>
-                </button>
-                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
-                  <button
-                    key={pageNum}
-                    type="button"
-                    className={`af-page-num${pageNum === currentPage ? ' active' : ''}`}
-                    onClick={() => setPage(pageNum)}
-                    aria-current={pageNum === currentPage ? 'page' : undefined}
-                  >
-                    {pageNum}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="af-page-btn"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage >= totalPages}
-                >
-                  <span>Next</span>
-                  <ChevronRight size={15} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
+            )}
+            {!pagination.showPagination && pagination.totalItems > 0 && (
+              <p className="af-activity-record-summary" role="status">Showing {pagination.startItem}–{pagination.endItem} of {pagination.totalItems} links</p>
+            )}
           </>
-        ) : (
-          <div className="af-activity-empty-table">
-            <Activity size={22} aria-hidden="true" />
-            <p>
-              {isSample
-                ? 'No activity records match your current filters.'
-                : 'No live order attribution records yet. Create and share links in Link Converter to get started.'}
-            </p>
-          </div>
         )}
+        {linksState.hasLoaded && !pagination.totalItems && <p className="af-activity-record-summary" role="status">Showing 0 of 0 links</p>}
       </section>
     </div>
   );

@@ -11,6 +11,7 @@ import {
   createDjangoAffiliateLinkProvider,
   validateAffiliateResponseUrl,
 } from './djangoAffiliateLinkProvider.js';
+import { savedAffiliateLinksStore } from './savedAffiliateLinksStore.js';
 
 const BACKEND_URL_FIELDS = [
   'affiliateUrl',
@@ -56,6 +57,7 @@ function defaultBasePath() {
 export function createAffiliateLinkService({
   demoProvider = createDemoAffiliateLinkProvider(),
   productionProvider = null,
+  savedLinksResolver = null,
   modeSelector = null,
   membershipResolver = loadAffiliateMembership,
   referralOrigin = getConfiguredReferralOrigin(),
@@ -74,8 +76,8 @@ export function createAffiliateLinkService({
     return typeof userId === 'string' ? userId.trim().toLowerCase() : '';
   }
 
-  function cacheKey(user, productId) {
-    return `${user}::${productId}`;
+  function cacheKey(user, productId, variantId = '') {
+    return `${user}::${productId}::${normalizeOptionalVariantId(variantId) || ''}`;
   }
 
   function emit(key, value) {
@@ -140,7 +142,7 @@ export function createAffiliateLinkService({
   }
 
   async function membershipFor(user) {
-    if (!activeIsAuthenticated || !activeAuthResolved || user !== activeUser) throw new Error('Sign in to generate affiliate links.');
+    if (!activeIsAuthenticated || !activeAuthResolved || user !== activeUser) throw new Error('Sign in to copy affiliate links.');
     const epoch = sessionEpoch;
     if (!membershipPromise) {
       membershipPromise = Promise.resolve().then(() => membershipResolver(user)).then(id => {
@@ -164,16 +166,16 @@ export function createAffiliateLinkService({
     if (!activeIsAuthenticated || !activeAuthResolved || !normalized || normalized !== activeUser || !isProductEligible(product)) {
       return null;
     }
-    const cached = resolvedCache.get(cacheKey(normalized, product.id));
+    const cached = resolvedCache.get(cacheKey(normalized, product.id, product.variantId));
     return cached ? { ...cached, isNew: false, created: false } : null;
   }
 
-  function subscribe({ userId, productId, listener }) {
+  function subscribe({ userId, productId, variantId, listener }) {
     const normalized = normalizeUser(userId);
     if (!normalized || !productId || typeof listener !== 'function') {
       return () => {};
     }
-    const key = cacheKey(normalized, productId);
+    const key = cacheKey(normalized, productId, variantId);
     let set = listeners.get(key);
     if (!set) {
       set = new Set();
@@ -220,7 +222,7 @@ export function createAffiliateLinkService({
       if (epoch !== sessionEpoch || activeUser !== normalizedUser) return null;
       return membershipFailure(error, product, demoMode);
     }
-    const key = cacheKey(normalizedUser, product.id);
+    const key = cacheKey(normalizedUser, product.id, product.variantId);
     const cached = resolvedCache.get(key);
     if (cached) {
       return { ...cached, isNew: false, created: false };
@@ -328,7 +330,7 @@ export function createAffiliateLinkService({
         url: null,
         isNew: false,
         trackingCode: null,
-        reason: 'Sign in to generate affiliate links.',
+        reason: 'Sign in to copy affiliate links.',
       };
     }
 
@@ -348,7 +350,7 @@ export function createAffiliateLinkService({
       };
     }
 
-    const key = cacheKey(normalizedUser, product.id);
+    const key = cacheKey(normalizedUser, product.id, product.variantId);
     const cached = resolvedCache.get(key);
     if (cached) {
       return { ...cached, isNew: false, created: false };
@@ -401,6 +403,21 @@ export function createAffiliateLinkService({
         };
       }
 
+      // Reuse authoritative account records after refresh before considering a mutation.
+      if (typeof savedLinksResolver === 'function') {
+        try {
+          const records = await savedLinksResolver();
+          if (epochAtStart !== sessionEpoch || activeUser !== normalizedUser) return { status: 'unauthenticated', stale: true };
+          const existing = records?.find(link => link.membership_id === membershipId && String(link.product_id) === String(product.id)
+            && (normalizeOptionalVariantId(link.variant_id) || '') === (normalizeOptionalVariantId(product.variantId) || ''));
+          const url = existing && validateAffiliateResponseUrl(existing.affiliate_url, callReferralOrigin, existing.unique_id, membershipId, product.id);
+          if (url) return { status: 'ready', mode: 'production', isDemo: false, productId: product.id, url, shortUrl: url,
+            uniqueId: existing.unique_id, linkId: existing.id, isNew: false, created: false, reason: null };
+        } catch {
+          return { status: 'unavailable', isDemo: false, canRetry: true, errorCode: 'affiliate_request_failed', reason: 'Unable to load your product links. Please try again.' };
+        }
+      }
+
       // 2. If production mode / production provider is active, call it and never silently fall back to demo mode.
       if (useProduction) {
         if (typeof productionProvider !== 'function') {
@@ -449,6 +466,7 @@ export function createAffiliateLinkService({
               created: isNew,
               trackingCode: prodResult.trackingCode || uniqueId,
               trackingToken: prodResult.trackingToken || uniqueId,
+              linkId: prodResult.linkId || prodResult.link?.id || null,
               productId: product.id,
               reason: null,
             };
@@ -506,7 +524,7 @@ export function createAffiliateLinkService({
     inFlight.set(key, task);
 
     try {
-      const result = await task;
+      const result = { ...await task, variantId: normalizeOptionalVariantId(product.variantId) };
       if (epochAtStart !== sessionEpoch || activeUser !== normalizedUser) {
         return {
           status: 'unauthenticated',
@@ -552,7 +570,7 @@ export function createAffiliateLinkService({
 
     const result = await prepareProductLink({
       userId: options.userId ?? activeUser,
-      product,
+      product: product ? { ...product, variantId: optionalVariantId } : product,
       isAuthenticated: options.isAuthenticated ?? activeIsAuthenticated,
       authResolved: options.authResolved ?? activeAuthResolved,
       demoMode: options.demoMode ?? activeDemoMode,
@@ -616,9 +634,11 @@ export function createAffiliateLinkService({
 export const affiliateLinkService = createAffiliateLinkService({
   demoProvider: createDemoAffiliateLinkProvider(),
   productionProvider: createDjangoAffiliateLinkProvider(),
+  savedLinksResolver: () => savedAffiliateLinksStore.loadLinks(),
   modeSelector: ({ demoMode }) => (demoMode ? 'demo' : 'production'),
 });
 
 export function clearAffiliateLinkSessionState() {
   affiliateLinkService.clearActiveUserState();
+  savedAffiliateLinksStore.clearSessionState();
 }

@@ -1,6 +1,7 @@
 import BrandLogo from '../BrandLogo/BrandLogo';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import BackToTop from '../BackToTop';
 import './Footer.css';
 
 const links = [['Home', '/'], ['About Us', '/about'], ['How It Works', '/how-it-works'], ['Membership', '/membership']];
@@ -23,14 +24,13 @@ const icons = {
   x: <path d="M18.9 2H22l-6.8 7.8L23.2 22H17l-4.9-7.4L5.7 22H2.5l7.9-9L.8 2h6.4l4.4 6.7L18.9 2Zm-1.1 18h1.7L6.2 4H4.4Z"/>,
 };
 function Socials() { return <div className="footer-socials" aria-label="Social media">{Object.entries(icons).map(([name, icon]) => <span key={name} role="img" aria-label={`${name} — link not yet available`}><svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg></span>)}</div>; }
-export default function Footer() {
-  const footer = useRef(null); const { pathname } = useLocation(); const [visible, setVisible] = useState(false);
+export default function Footer({ scrollContainerRef = null }) {
+  const footer = useRef(null); const { pathname } = useLocation();
   useEffect(() => { const el = footer.current; if (!el || !('IntersectionObserver' in window)) return; const ob = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { el.dataset.entered = 'true'; ob.disconnect(); } }, { threshold: .05 }); ob.observe(el); return () => ob.disconnect(); }, [pathname]);
-  useEffect(() => { const update = () => setVisible(window.scrollY > Math.max(640, innerHeight)); update(); addEventListener('scroll', update, { passive: true }); return () => removeEventListener('scroll', update); }, []);
   return <footer ref={footer} className="zaylope-footer"><div className="footer-inner"><div className="footer-container">
     <section className="footer-brand" aria-label="ZayloPe"><BrandLogo /><p className="footer-tagline">Shop. Share. Earn.</p><p>Discover products, share recommendations and explore eligible affiliate opportunities with ZayloPe.</p><Socials /></section>
     <nav className="footer-column footer-quick-links" aria-label="Quick Links"><h2>Quick Links</h2>{links.map(([label, to]) => <Link key={to} to={to}><FooterIcon name={label} /><span>{label}</span></Link>)}</nav>
     <nav className="footer-column" aria-label="Help & Support"><h2>Help &amp; Support</h2><Link to="/membership#membership-faq"><FooterIcon name="faq" /><span>Membership FAQs</span></Link><p>Find answers before your next step.</p></nav>
     <section className="footer-column footer-contact"><h2>Get in Touch</h2><a href="mailto:support@zaylope.com"><FooterIcon name="email" /><span>support@zaylope.com</span></a><a href="tel:+918754649852"><FooterIcon name="phone" /><span>+91 87546 49852</span></a><p className="footer-payment"><FooterIcon name="payment" />Payments via Razorpay</p></section>
-  </div><div className="footer-bottom"><span>© {new Date().getFullYear()} ZayloPe. All rights reserved.</span><nav aria-label="Legal"><Link to="/privacy-policy">Privacy Policy</Link></nav><button type="button" className="footer-back-top" style={{ visibility: visible ? 'visible' : 'hidden' }} tabIndex={visible ? 0 : -1} aria-label="Back to top" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}>↑</button></div></div></footer>;
+  </div><div className="footer-bottom"><span>© {new Date().getFullYear()} ZayloPe. All rights reserved.</span><nav aria-label="Legal"><Link to="/privacy-policy">Privacy Policy</Link></nav></div></div><BackToTop scrollContainerRef={scrollContainerRef} footerRef={footer} /></footer>;
 }

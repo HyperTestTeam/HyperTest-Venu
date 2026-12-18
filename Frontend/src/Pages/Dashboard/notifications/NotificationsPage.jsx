@@ -1,275 +1,125 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ArrowUpRight,
-  BellRing,
-  Check,
-  CheckCheck,
-  RefreshCw,
-  RotateCcw,
-  Store,
-  Trash2,
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Bell, Check, CheckCheck, ChevronRight, CircleAlert, Gift, ShieldCheck, ShoppingBag, Wallet, Zap } from 'lucide-react';
 import { affiliatePath } from '../DashboardCompat';
-import { initialNotifications } from './notificationMockData';
-import { formatNotificationDateTime, syncBackendNotifications } from './notificationStore';
+import { notificationState, useNotificationState } from './notificationState';
 import './notifications.css';
 
-const FILTER_TABS = [
-  { value: 'all', label: 'All' },
-  { value: 'unread', label: 'Unread' },
-  { value: 'read', label: 'Read' },
-];
+const icons = { product: ShoppingBag, flash_deal: Zap, affiliate_order: ShoppingBag, commission: Wallet,
+  payout: Wallet, membership: Gift, account_security: ShieldCheck, system: Bell, warning: CircleAlert };
+const fullDate = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+const shortDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const dayKey = value => new Date(value).toDateString();
+function relativeTime(value, now) {
+  const minutes = Math.max(0, Math.round((now - new Date(value).getTime()) / 60000));
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return relative.format(-minutes, 'minute');
+  if (minutes < 1440 && dayKey(value) === dayKey(now)) return relative.format(-Math.round(minutes / 60), 'hour');
+  if (dayKey(value) === dayKey(now - 86400000)) return 'Yesterday';
+  return shortDate.format(new Date(value));
+}
+function groupLabel(value, now) {
+  if (!value) return 'Earlier';
+  if (dayKey(value) === dayKey(now)) return 'Today';
+  if (dayKey(value) === dayKey(now - 86400000)) return 'Yesterday';
+  return 'Earlier';
+}
 
-export default function NotificationsPage({ notifications = [], setNotifications }) {
-  const [filter, setFilter] = useState('all');
-  const [syncing, setSyncing] = useState(false);
-  const [, setTick] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => setTick((t) => t + 1), 30000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const handleSync = async () => {
-    setSyncing(true);
-    try {
-      await syncBackendNotifications();
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const unreadCount = useMemo(
-    () => notifications.filter((item) => !item.read).length,
-    [notifications],
-  );
-  const readCount = notifications.length - unreadCount;
-
-  const visibleNotifications = useMemo(() => {
-    if (filter === 'unread') return notifications.filter((item) => !item.read);
-    if (filter === 'read') return notifications.filter((item) => item.read);
-    return notifications;
-  }, [notifications, filter]);
-
-  const markAsRead = (id) => {
-    setNotifications((items) =>
-      items.map((item) => (item.id === id ? { ...item, read: true } : item)),
-    );
-  };
-
-  const toggleRead = (id) => {
-    setNotifications((items) =>
-      items.map((item) => (item.id === id ? { ...item, read: !item.read } : item)),
-    );
-  };
-
-  const deleteNotification = (id) => {
-    setNotifications((items) => items.filter((item) => item.id !== id));
-  };
-
-  const markAllAsRead = () => {
-    setNotifications((items) => items.map((item) => ({ ...item, read: true })));
-  };
-
-  const clearAll = () => {
-    setNotifications([]);
-  };
-
-  const restoreDefaults = () => {
-    setNotifications(initialNotifications);
-    setFilter('all');
-  };
-
-  return (
-    <div className="af-notifications-page">
-      <div className="af-notif-header">
-        <div className="af-page-heading">
-          <div className="af-notif-title-row">
-            <h1>Your updates</h1>
-            <span className="af-notif-live-pill">
-              <i aria-hidden="true" /> Live
-            </span>
-            {unreadCount > 0 && (
-              <span className="af-notif-unread-pill">{unreadCount} unread</span>
-            )}
-          </div>
-          <p>
-            Real-time Zaylo Store updates, withdrawal alerts, coin credits, and link activity.
-          </p>
-        </div>
-
-        <div className="af-notif-top-actions">
-          <button
-            type="button"
-            className="af-notif-btn"
-            onClick={handleSync}
-            disabled={syncing}
-          >
-            <RefreshCw size={15} className={syncing ? 'zp-spin' : ''} aria-hidden="true" />
-            <span>{syncing ? 'Syncing...' : 'Sync'}</span>
-          </button>
-          <button
-            type="button"
-            className="af-notif-btn"
-            onClick={markAllAsRead}
-            disabled={unreadCount === 0}
-          >
-            <CheckCheck size={16} aria-hidden="true" />
-            <span>Mark all as read</span>
-          </button>
-          <button
-            type="button"
-            className="af-notif-btn af-notif-btn-danger"
-            onClick={clearAll}
-            disabled={notifications.length === 0}
-          >
-            <Trash2 size={15} aria-hidden="true" />
-            <span>Clear all</span>
-          </button>
-        </div>
-      </div>
-
-      <section className="af-notif-welcome-banner">
-        <div className="af-notif-welcome-left">
-          <span className="af-notif-welcome-icon" aria-hidden="true">
-            <Store size={20} />
-          </span>
-          <div>
-            <strong>Welcome to Zaylo Store</strong>
-            <p>
-              Discover eligible products, create demo affiliate links, and manage your updates here.
-            </p>
-          </div>
-        </div>
-        <Link to={affiliatePath('store')} className="af-notif-store-cta">
-          <span>Visit Zaylo Store</span>
-          <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
-      </section>
-
-      <div className="af-panel af-notif-panel">
-        <div className="af-notif-toolbar">
-          <div className="af-notif-tabs" role="tablist" aria-label="Filter notifications">
-            {FILTER_TABS.map((tab) => {
-              const count =
-                tab.value === 'all'
-                  ? notifications.length
-                  : tab.value === 'unread'
-                    ? unreadCount
-                    : readCount;
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === tab.value}
-                  className={`af-notif-tab${filter === tab.value ? ' active' : ''}`}
-                  onClick={() => setFilter(tab.value)}
-                >
-                  <span>{tab.label}</span>
-                  <small>{count}</small>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {visibleNotifications.length > 0 ? (
-          <div className="af-notif-list">
-            {visibleNotifications.map((notification) => (
-              <article
-                key={notification.id}
-                className={`af-notif-item${notification.read ? ' is-read' : ' is-unread'}`}
-              >
-                <div className="af-notif-main">
-                  <div className="af-notif-meta">
-                    <span className={`af-notif-status${notification.read ? ' read' : ' unread'}`}>
-                      {notification.read ? 'Read' : 'Unread'}
-                    </span>
-                    {notification.category && (
-                      <span className="af-notif-category">{notification.category}</span>
-                    )}
-                    {(notification.createdAt || notification.time) && (
-                      <time
-                        className="af-notif-time"
-                        dateTime={
-                          notification.createdAt
-                            ? new Date(Number(notification.createdAt)).toISOString()
-                            : undefined
-                        }
-                      >
-                        {formatNotificationDateTime(notification.createdAt, notification.time)}
-                      </time>
-                    )}
-                  </div>
-                  <h3>{notification.title}</h3>
-                  <p>{notification.text}</p>
-                  {notification.actionRoute && (
-                    <Link
-                      to={affiliatePath(notification.actionRoute)}
-                      className="af-notif-action-link"
-                      onClick={() => markAsRead(notification.id)}
-                    >
-                      <span>{notification.actionLabel || 'Open'}</span>
-                      <ArrowUpRight size={14} aria-hidden="true" />
-                    </Link>
-                  )}
-                </div>
-
-                <div className="af-notif-actions">
-                  <button
-                    type="button"
-                    className={`af-notif-read-btn${notification.read ? ' is-read' : ''}`}
-                    onClick={() => toggleRead(notification.id)}
-                    aria-label={
-                      notification.read
-                        ? `Mark "${notification.title}" as unread`
-                        : `Mark "${notification.title}" as read`
-                    }
-                  >
-                    <Check size={15} aria-hidden="true" />
-                    <span>{notification.read ? 'Read' : 'Mark as read'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="af-notif-delete-btn"
-                    onClick={() => deleteNotification(notification.id)}
-                    aria-label={`Delete "${notification.title}"`}
-                    title="Delete notification"
-                  >
-                    <Trash2 size={15} aria-hidden="true" />
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="af-notif-empty">
-            <BellRing size={34} aria-hidden="true" />
-            <h2>
-              {notifications.length === 0
-                ? 'You’re all caught up'
-                : `No ${filter} notifications`}
-            </h2>
-            <p>
-              {notifications.length === 0
-                ? 'All notifications have been cleared.'
-                : 'Switch tabs or restore welcome store notifications.'}
-            </p>
-            {notifications.length === 0 && (
-              <button
-                type="button"
-                className="af-notif-restore-btn"
-                onClick={restoreDefaults}
-              >
-                <RotateCcw size={14} aria-hidden="true" />
-                <span>Restore welcome updates</span>
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+function NotificationRow({ item, save, saving, now }) {
+  const Icon = icons[item.category] || Bell;
+  const [broken, setBroken] = useState(false);
+  const path = item.destination?.replace(/^\/dashboard\/?/, '');
+  return <li className={`nc-row${item.read ? '' : ' is-unread'} nc-category-${item.category}`}>
+    <span className="nc-icon" aria-hidden="true">
+      {item.imageUrl && !broken
+        ? <img src={item.imageUrl} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        : <Icon size={20} strokeWidth={2} />}
+    </span>
+    <div className="nc-content">
+      <h3>{!item.read && <span className="nc-dot" aria-hidden="true" />}{item.title}</h3>
+      <p>{item.message}</p>
+      {!item.read && (
+        <button
+          type="button"
+          className="nc-mark-one"
+          disabled={saving}
+          onClick={() => void save(item.id)}
+          aria-label={'Mark as read: ' + item.title}
+        >
+          <Check size={14} aria-hidden="true" />
+          <span>Mark as read</span>
+        </button>
+      )}
+      <span className="af-sr">{item.read ? 'Read' : 'Unread'}</span>
     </div>
-  );
+    {item.createdAt && <time className="nc-time" dateTime={item.createdAt} title={fullDate.format(new Date(item.createdAt))} aria-label={fullDate.format(new Date(item.createdAt))}>
+      {relativeTime(item.createdAt, now)}
+    </time>}
+    {item.destination && <Link className="nc-action" to={affiliatePath(path)} aria-label={'Open ' + item.title}
+      onClick={() => { if (!item.read) void save(item.id); }}><ChevronRight size={20} aria-hidden="true" /></Link>}
+  </li>;
+}
+
+export default function NotificationsPage() {
+  const navigate = useNavigate();
+  const [filter, setFilter] = useState('all');
+  const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const { count, countStatus, pages, status, saving } = useNotificationState({ loadCount: true });
+  const page = pages[filter];
+  const phase = status[filter];
+  const loading = !phase || phase === 'loading';
+  const unavailable = phase === 'unavailable';
+  useEffect(() => { if (!phase) void notificationState.loadPage(filter); }, [filter, phase]);
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60000); return () => window.clearInterval(timer); }, []);
+
+  async function save(id) {
+    setFailed(false);
+    try { if (id) await notificationState.markAsRead(id); else await notificationState.markAllAsRead(); }
+    catch { setFailed(true); }
+  }
+  const retry = () => { void notificationState.loadCount(); void notificationState.loadPage(filter, page?.nextCursor); };
+  const groups = [];
+  for (const item of page?.items || []) {
+    const label = groupLabel(item.createdAt, now);
+    if (groups.at(-1)?.label !== label) groups.push({ label, items: [] });
+    groups.at(-1).items.push(item);
+  }
+  return <section className="nc-page" aria-labelledby="nc-title">
+    <div className="nc-heading">
+      <button type="button" aria-label="Back to dashboard" onClick={() => navigate(window.history.state?.idx > 0 ? -1 : affiliatePath())}><ArrowLeft size={20} aria-hidden="true" /></button>
+      <h1 id="nc-title">Notifications</h1>
+    </div>
+    {!unavailable && <div className="nc-toolbar">
+      <div className="nc-filters" role="group" aria-label="Notification filter">
+        <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All</button>
+        <button type="button" aria-pressed={filter === 'unread'} onClick={() => setFilter('unread')}>
+          Unread <span className="nc-count" aria-live="polite">{countStatus === 'ready' || saving ? count : '–'}</span>
+        </button>
+      </div>
+      <button type="button" className="nc-mark-all" disabled={!page || saving || !count} onClick={() => save()}>
+        <CheckCheck size={18} aria-hidden="true" />Mark all as read
+      </button>
+    </div>}
+    {failed && <p role="alert" className="nc-error">Couldn’t save your change. Please try again.</p>}
+    {groups.map((group, index) => <section className="nc-group" key={`${group.label}-${index}`} aria-label={group.label}>
+      <h2>{group.label}</h2>
+      <ul className="nc-list">{group.items.map(item => <NotificationRow key={item.id} item={item} save={save} saving={saving} now={now} />)}</ul>
+    </section>)}
+    {loading && !page?.items.length && <div role="status" aria-label="Loading notifications" className="nc-skeletons">
+      {[0, 1, 2].map(index => <div className="nc-skeleton" key={index}><span /><div><span /><span /></div></div>)}
+    </div>}
+    {unavailable && <div role="status" className="nc-message"><Bell /><h2>Notifications are unavailable</h2><p>Please check back later for updates.</p></div>}
+    {(phase === 'error' || countStatus === 'error') && <div role="alert" className="nc-message">
+      <p>{phase === 'error' ? 'Couldn’t load notifications.' : 'Couldn’t load the unread count.'}</p>
+      <button type="button" onClick={phase === 'error' ? retry : notificationState.loadCount}>Try again</button>
+    </div>}
+    {phase === 'ready' && !page?.items.length && <div className="nc-message" role="status">
+      <Bell /><h2>{filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}</h2>
+    </div>}
+    {phase === 'loading-more' && <p className="nc-message" role="status">Loading more notifications…</p>}
+    {phase === 'ready' && page?.nextCursor && <button type="button" className="nc-more" disabled={saving}
+      onClick={() => notificationState.loadPage(filter, page.nextCursor)}>Load more</button>}
+  </section>;
 }

@@ -47,6 +47,12 @@ export const INDIAN_STATES = [
   'Puducherry',
 ];
 
+export const INDIAN_STATE_OPTIONS = INDIAN_STATES.map((state, index) => ({
+  value: state,
+  label: state,
+  keywords: index < 28 ? 'state' : 'union territory ut',
+}));
+
 const ADDRESS_KEYS = ['house', 'area', 'landmark', 'pinCode', 'locality', 'city', 'state'];
 
 function asText(value) {

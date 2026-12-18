@@ -1,13 +1,17 @@
-import { revokeCredentials, withSessionLock, validateAuthProfile, recheckAuthCapabilities } from '../Services/api.js';
+import { revokeCredentials, withSessionLock, validateAuthProfile, recheckAuthCapabilities, configureAuthProfileLoader } from '../Services/api.js';
 import { readStoredAuthSession, saveAuthSession, clearAuthSessionStorage,
   syncAuthSessionMirror, AUTH_RECORD_KEY, authVersion, subscribeAuthSession } from '../Services/authSession.js';
 import { createAuthLifecycle } from './lifecycle.js';
 import { AUTH_EVENT, CLEAR_EVENT, invalidateRequests } from './contract.js';
 import { accountSessionStore, clearAccountSessionState } from '../Pages/MyAccount/accountSessionStore.js';
 import { clearEarningsSessionState } from '../Pages/Dashboard/services/earningsSessionStore.js';
+import { clearEarningsReadCache } from '../Pages/Dashboard/services/earningsService.js';
 import { clearAffiliateLinkSessionState } from '../Pages/Dashboard/services/affiliateLinkService.js';
-const resetCaches = () => { clearAccountSessionState(); clearEarningsSessionState(); clearAffiliateLinkSessionState(); };
+const resetCaches = () => { clearAccountSessionState(); clearEarningsSessionState(); clearEarningsReadCache(); clearAffiliateLinkSessionState(); };
 let logoutNotice = false;
+configureAuthProfileLoader((credentials, config) => accountSessionStore.loadProfile({
+  token: credentials.token, email: credentials.email, force: true, requestConfig: config,
+}));
 function clearPrivateTabData() {
   const email = readStoredAuthSession().email;
   try {
@@ -24,7 +28,10 @@ const lifecycle = createAuthLifecycle({
   },
   clear: () => { invalidateRequests(); clearPrivateTabData(); clearAuthSessionStorage(); },
   resetCaches,
-  onValidated: (_, profile) => accountSessionStore.updateProfileCache(readStoredAuthSession(), profile),
+  onValidated: (_, profile) => {
+    const credentials = readStoredAuthSession();
+    if (!accountSessionStore.peekProfile(credentials)) accountSessionStore.updateProfileCache(credentials, profile);
+  },
   validate: validateAuthProfile,
 });
 let logoutPromise = null;

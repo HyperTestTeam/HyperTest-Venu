@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { promotions as defaultPromotions } from '../../mocks/promotionMockData';
@@ -26,6 +26,9 @@ export default function PromotionCarousel({ suspended = false, promotions = defa
   const isDesktop = width >= 960;
   const isTablet = width >= 620 && width < 960;
   const gap = 12;
+  // The viewport measurement is the source of truth for slide sizing. Keep the
+  // value in a CSS custom property so layout remains owned by the stylesheet
+  // instead of emitting fixed width/min-width/max-width rules on every slide.
   const cardWidth = isDesktop
     ? (width - 36) / 3.5
     : isTablet
@@ -68,6 +71,10 @@ export default function PromotionCarousel({ suspended = false, promotions = defa
   useEffect(() => {
     advanceRef.current = advance;
   });
+
+  useLayoutEffect(() => {
+    if (viewport.current) setWidth(viewport.current.getBoundingClientRect().width);
+  }, [single]);
 
   useEffect(() => {
     const observer = new ResizeObserver(entries => setWidth(entries[0].contentRect.width));
@@ -157,7 +164,7 @@ export default function PromotionCarousel({ suspended = false, promotions = defa
         {offsets.map(offset => {
           const campaign = promotions[wrap(index + offset, count)];
           const visible = !canMove || offset === 0 || (isTablet && offset === 1) || (isDesktop && (offset === 1 || offset === 2));
-          return <article key={campaign.id} className={`af-campaign af-campaign-${campaign.tone}`} style={{ width: cardWidth, minWidth: cardWidth, maxWidth: cardWidth }} aria-hidden={!visible} aria-roledescription="slide" aria-label={`${wrap(index + offset, count) + 1} of ${count}`}>
+          return <article key={campaign.id} className={`af-campaign af-campaign-${campaign.tone}`} style={{ '--af-card-width': `${Math.max(0, cardWidth)}px` }} aria-hidden={!visible} aria-roledescription="slide" aria-label={`${wrap(index + offset, count) + 1} of ${count}`}>
             <Link tabIndex={visible ? 0 : -1} to={affiliatePath(campaign.to)} className="af-campaign-link" aria-label={`${campaign.title} — ${campaign.cta}`} draggable={false}>
               <img src={`/affiliate/banners/${campaign.id}.webp`} alt={campaign.alt} width="1356" height="750" loading={offset === 0 ? 'eager' : 'lazy'} fetchPriority={offset === 0 ? 'high' : undefined} decoding="async" draggable="false"/>
             </Link>

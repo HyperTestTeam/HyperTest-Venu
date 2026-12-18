@@ -30,6 +30,13 @@ test('earnings summary formatting handles confirmed zero, Indian rupee formattin
   assert.equal(formatInrFromPaise(null), '—');
   assert.equal(formatInrFromPaise(0), '₹0.00');
   assert.equal(formatInrFromPaise(1234567), '₹12,345.67');
+  const partial = mapEarningsApiToSummary({ total_earnings: '10.50' });
+  assert.equal(partial.raw.available_balance, null);
+  assert.equal(partial.raw.pending_withdrawal, null);
+  assert.equal(partial.approvedPaise, null);
+  assert.equal(partial.raw.pending_commission, null);
+  assert.equal(mapEarningsApiToSummary({ total_earnings: '10.50', pending_commission: null }).raw.pending_commission, null);
+  assert.equal(mapEarningsApiToSummary({ total_earnings: '10.50', pending_commission: '0.00' }).raw.pending_commission, '0.00');
 
   const zeroSummary = mapEarningsApiToSummary(
     { total_earnings: 0, available_balance: 0, pending_withdrawal: 0, withdrawn_balance: 0 },

@@ -7,12 +7,15 @@ export default function ProductPagination({
   totalItems = 0,
   pageSize = PRODUCTS_PER_PAGE,
   onPageChange,
+  itemLabel = 'products',
+  ariaLabel = 'Product pagination',
+  compactSummary = false,
 }) {
   if (totalItems <= pageSize || totalPages <= 1) return null;
 
   const startItem = (currentPage - 1) * pageSize + 1;
   const endItem = Math.min(startItem + pageSize - 1, totalItems);
-  const rangeText = `Showing ${startItem}–${endItem} of ${totalItems} ${totalItems === 1 ? 'product' : 'products'}`;
+  const rangeText = `Showing ${startItem}–${endItem} of ${totalItems} ${itemLabel}`;
   const items = getPaginationItems(currentPage, totalPages);
 
   const selectPage = nextPage => {
@@ -21,7 +24,7 @@ export default function ProductPagination({
   };
 
   return (
-    <nav className="zp-pagination-nav" aria-label="Product pagination">
+    <nav className="zp-pagination-nav" aria-label={ariaLabel}>
       <p className="zp-pagination-summary" role="status" aria-live="polite">
         {rangeText}
       </p>
@@ -40,7 +43,7 @@ export default function ProductPagination({
         </li>
         {items.map(item => (
           typeof item === 'number' ? (
-            <li key={item}>
+            <li key={item} className="zp-pagination-number">
               <button
                 type="button"
                 className={`zp-page-btn ${item === currentPage ? 'is-active' : ''}`.trim()}
@@ -57,6 +60,7 @@ export default function ProductPagination({
             </li>
           )
         ))}
+        {(itemLabel === 'transactions' || compactSummary) && <li className={compactSummary ? "af-mobile-page-summary" : "ep-transaction-page-summary"}>Page {currentPage} of {totalPages}</li>}
         <li>
           <button
             type="button"

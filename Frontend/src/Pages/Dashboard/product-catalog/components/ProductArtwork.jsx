@@ -2,6 +2,12 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { getPrimaryProductImage, resolveProductImage } from '../../services/productCatalogService.js';
 
+const failedImages = new Set();
+function rememberFailedImage(key) {
+  if (failedImages.size >= 128) failedImages.delete(failedImages.values().next().value);
+  failedImages.add(key);
+}
+
 export default function ProductArtwork({
   product,
   className = '',
@@ -12,6 +18,7 @@ export default function ProductArtwork({
   loading = 'lazy',
   fetchPriority,
   fallbackMessage = 'Image unavailable',
+  fallbackIcon: FallbackIcon = ImageOff,
   onImageLoad,
   onImageError,
 }) {
@@ -29,7 +36,7 @@ export default function ProductArtwork({
 
   const imageKey = source ? `${source}::${product?.updatedAt || ''}` : '';
   const hasMissingImage = !imageKey || !product?.id;
-  const hasFailedImage = Boolean(imageKey) && failedKey === imageKey;
+  const hasFailedImage = Boolean(imageKey) && (failedKey === imageKey || failedImages.has(imageKey));
   const isLoaded = Boolean(imageKey) && loadedKey === imageKey;
 
   const handleImageLoad = useCallback(node => {
@@ -45,6 +52,7 @@ export default function ProductArtwork({
       if (node.naturalWidth > 0) {
         handleImageLoad(node);
       } else {
+        rememberFailedImage(imageKey);
         setFailedKey(imageKey);
         callbacksRef.current.onImageError?.(source);
       }
@@ -54,14 +62,14 @@ export default function ProductArtwork({
   const resolvedAlt = alt || product?.name || 'Product image';
 
   return (
-    <div className={`zp-product-art ${className}`.trim()} style={{ backgroundColor: product?.color || '#f4f7f5' }}>
+    <div className={`zp-product-art ${className}`.trim()}>
       {hasMissingImage || hasFailedImage ? (
         <span
           className="zp-image-fallback"
           role="img"
           aria-label={`Image unavailable for ${product?.name || 'product'}`}
         >
-          <ImageOff aria-hidden="true" size={28} />
+          <FallbackIcon aria-hidden="true" size={28} />
           <span>{fallbackMessage}</span>
         </span>
       ) : (
@@ -81,6 +89,7 @@ export default function ProductArtwork({
             draggable={false}
             onLoad={event => handleImageLoad(event.currentTarget)}
             onError={() => {
+              rememberFailedImage(imageKey);
               setFailedKey(imageKey);
               callbacksRef.current.onImageError?.(source);
             }}

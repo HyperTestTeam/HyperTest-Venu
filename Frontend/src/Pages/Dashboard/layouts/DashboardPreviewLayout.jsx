@@ -1,14 +1,18 @@
+import useCopyLinkNotice from '../affiliate-links/useCopyLinkNotice';
+import CopyLinkNotice, { CopyLinkActivityAction } from '../affiliate-links/CopyLinkNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
-import { initialNotifications } from '../notifications/notificationMockData';
+import { useNotificationState } from '../notifications/notificationState';
 import AffiliateFooter from '../navigation/AffiliateFooter';
 import AffiliateHeader from '../navigation/AffiliateHeader';
 import AffiliateSidebar from '../navigation/AffiliateSidebar';
+import useSidebarPreference from '../navigation/useSidebarPreference';
 import { navigation } from '../routes/affiliateNavigation';
 import '../styles/affiliate-dashboard.css';
 import '../styles/affiliate-dashboard-refinements.css';
+import '../navigation/sidebar.css';
 import { affiliateLinkService } from '../services/affiliateLinkService';
 
 export default function DashboardPreviewLayout() {
@@ -18,8 +22,8 @@ export default function DashboardPreviewLayout() {
   const [menuState, setMenuState] = useState({ open: false, routeKey: '' });
   const [panelState, setPanelState] = useState({ name: '', routeKey: '' });
   const [search, setSearch] = useState('');
-  const [notifications, setNotifications] = useState(initialNotifications);
   const [toast, setToast] = useState('');
+  useCopyLinkNotice(setToast);
   const [onboard, setOnboard] = useState(null);
   const menu = menuState.open && menuState.routeKey === routeKey && onboard === null;
   const panel = panelState.routeKey === routeKey ? panelState.name : '';
@@ -33,8 +37,10 @@ export default function DashboardPreviewLayout() {
     const next = typeof updater === 'function' ? updater(current) : (updater || '');
     return { name: next, routeKey: next ? routeKey : '' };
   }), [routeKey]);
+  const sidebarState = useSidebarPreference(setMenu);
   const header = useRef(null);
   const main = useRef(null);
+  const dashboardScroll = useRef(null);
   const panelButton = useRef(null);
 
   useEffect(() => {
@@ -66,7 +72,7 @@ export default function DashboardPreviewLayout() {
     setMenu(false);
     setPanel('');
     setSearch('');
-    requestAnimationFrame(() => main.current?.focus());
+    requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
   };
   const togglePanel = (name, event) => {
     panelButton.current = event.currentTarget;
@@ -91,8 +97,9 @@ export default function DashboardPreviewLayout() {
       demoMode: true,
     });
   }, [email]);
-  const unread = notifications.filter(notification => !notification.read).length;
-  const sidebar = <AffiliateSidebar name={name} onNavigate={go} />;
+  const notificationSnapshot = useNotificationState({ loadCount: true });
+  const unread = notificationSnapshot.countStatus === 'ready' || notificationSnapshot.saving ? notificationSnapshot.count : null;
+  const sidebar = <AffiliateSidebar name={name} onNavigate={go} compact={sidebarState.compact} />;
   const outletContext = {
     name,
     email,
@@ -100,8 +107,6 @@ export default function DashboardPreviewLayout() {
     isAuthenticated: true,
     authResolved: true,
     membership: null,
-    notifications,
-    setNotifications,
     copyText,
     notify: setToast,
     logout,
@@ -115,7 +120,7 @@ export default function DashboardPreviewLayout() {
   };
 
   return (
-    <div className="af-app">
+    <div className="af-app af-sidebar-shell">
       <a className="af-skip" href="#affiliate-main">Skip to content</a>
       <AffiliateHeader
         headerRef={header}
@@ -133,19 +138,17 @@ export default function DashboardPreviewLayout() {
           go,
           togglePanel,
           unread,
-          notifications,
-          setNotifications,
           logout,
           demoMode: true,
         }}
       />
-      <div className="af-dashboard-scroll">
+      <div className="af-dashboard-scroll" ref={dashboardScroll}>
         <div className="af-dashboard-body">
           <aside className="af-sidebar">{sidebar}</aside>
           {menu && (
-            <AffiliateDialog title="Explore ZayloPe" className="af-navigation-dialog" hideTitle onClose={() => setMenu(false)}>
+            <AffiliateDialog title="Navigation" className="af-navigation-dialog" hideTitle onClose={() => setMenu(false)}>
               {titleId => (
-                <div className="af-drawer">
+                <div className="af-drawer" id="af-navigation-drawer">
                   <AffiliateSidebar name={name} onNavigate={go} showBrand isDrawer titleId={titleId} />
                 </div>
               )}
@@ -161,10 +164,10 @@ export default function DashboardPreviewLayout() {
             </div>
           </main>
         </div>
-        <div className="af-shared-footer"><AffiliateFooter /></div>
+        <div className="af-shared-footer"><AffiliateFooter scrollContainerRef={dashboardScroll} /></div>
       </div>
       <nav className="af-bottom" aria-label="Quick navigation">
-        {['dashboard', 'store', 'converter', 'activity', 'account']
+        {['dashboard', 'store', 'activity', 'account']
           .map(path => navigation.find(([route]) => route === path))
           .filter(Boolean)
           .map(([path, label, Icon]) => (
@@ -180,7 +183,7 @@ export default function DashboardPreviewLayout() {
             </NavLink>
           ))}
       </nav>
-      {toast && <div role="status" className="af-toast">{toast}</div>}
+      {toast && <div role="status" className={`af-toast${typeof toast === 'object' ? ' af-copy-notice' : ''}`}>{typeof toast === 'string' ? toast : <><CopyLinkNotice />{toast.confirmed && <CopyLinkActivityAction />}</>}</div>}
       {onboard !== null && <WelcomeModal onClose={() => setOnboard(null)} />}
     </div>
   );

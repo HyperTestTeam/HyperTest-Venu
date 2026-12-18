@@ -5,9 +5,11 @@ import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 import { normalizeApiProduct } from '../src/Pages/Dashboard/services/productCatalogService.js';
-let server, Store, Artwork, Gallery, ProductDetailsDialog, ComingSoon, SectionHeader, ProductCard, ProductPagination;
+let Guidance, ActivityActions, server, Store, Artwork, Gallery, ProductDetailsDialog, ComingSoon, SectionHeader, ProductCard, ProductPagination;
 before(async () => {
   server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  Guidance = (await server.ssrLoadModule('/src/Pages/Dashboard/activity/ActivityGuidance.jsx')).default;
+  ActivityActions = (await server.ssrLoadModule('/src/Pages/Dashboard/activity/MyActivityPage.jsx')).SavedLinkActions;
   Store = (await server.ssrLoadModule('/src/Pages/Dashboard/product-catalog/ProductCatalogPage.jsx')).default;
   Artwork = (await server.ssrLoadModule('/src/Pages/Dashboard/product-catalog/components/ProductArtwork.jsx')).default;
   Gallery = (await server.ssrLoadModule('/src/Pages/Dashboard/product-catalog/components/ProductImageGallery.jsx')).default;
@@ -378,7 +380,7 @@ test('ProductDetailsDialog renders two-column layout, jewellery specs, affiliate
   }));
   assert.ok(html30Guest.includes('>WhatsApp<'));
   assert.ok(html30Guest.includes('Sign in to share'));
-  assert.ok(html30Guest.includes('Sign in to generate affiliate links.'));
+  assert.ok(html30Guest.includes('Sign in to copy affiliate links.'));
 
   const fixedLongProd = product(25, {
     product_id: 'ZAYLO-FIXED-25',
@@ -518,6 +520,11 @@ test('ProductCatalogPage renders subcategories below selected parent, chevron br
   });
   assert.ok(womenHtml.includes('Gold Plated Traditional Jhumka Earrings'));
   assert.ok(!womenHtml.includes('zs-chips'));
+  assert.ok(womenHtml.includes('aria-label="Category: Fashion / Women"'));
+  assert.ok(!womenHtml.includes('zs-category-option-main is-selected'));
+  assert.ok(womenHtml.includes('zs-category-option zs-category-suboption is-selected'));
+  assert.ok(!womenHtml.includes('lucide-check'));
+  assert.ok(!womenHtml.includes('zs-category-indicator'));
 
   // Additional price filter adds Price chip & Clear All without repeating Category chip
   const pricedHtml = renderStore({
@@ -527,10 +534,11 @@ test('ProductCatalogPage renders subcategories below selected parent, chevron br
   });
   assert.ok(pricedHtml.includes('zs-chips'));
   assert.ok(pricedHtml.includes('Min price'));
-  assert.ok(!pricedHtml.includes('Category: Fashion'));
+  const priceChips = pricedHtml.match(/<div class="zs-chips"[^>]*>(.*?)<\/div>/s)?.[1] || '';
+  assert.ok(!priceChips.includes('Category: Fashion'));
   assert.ok(pricedHtml.includes('Clear All'));
 
-  // Flash Deals uses All deals and scoped category counts (excludes Footwear which isn't a flash deal)
+  // Flash Deals uses All deals and scoped categories (excludes Footwear which isn't a flash deal)
   const flashHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(Store, {
     page: 'flash-deals',
     catalog,
@@ -554,4 +562,65 @@ test('ProductCatalogPage renders subcategories below selected parent, chevron br
   }));
   const largeHtml = renderStore({ catalog: manyCatsCatalog });
   assert.ok(largeHtml.includes('View all (15)'));
+});
+
+
+test('related catalog pages reuse compact count-free and check-free category navigation', () => {
+  const catalog = [product(901, {
+    category: 'Electronics', subcategory: 'Phones', stock_quantity: 10,
+    is_flash_deal: true, is_today_top_deal: true, share_count: 12,
+  })];
+  for (const page of ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate']) {
+    for (const query of ['', 'category=electronics&subcategory=electronics::phones']) {
+      const html = renderToString(React.createElement(MemoryRouter, null, React.createElement(Store, {
+        page, catalog, filtered:catalog, catalogState:{hasLoaded:true}, params:new URLSearchParams(query),
+        setSort(){}, updateFilter(){}, setParams(){}, card:p=>React.createElement('article',{key:p.id},p.name),
+      })));
+      assert.ok(html.includes('zs-catalog--compact-categories'), page);
+      assert.ok(!html.includes('zs-heading-count'), page);
+      assert.ok(!html.includes('zs-menu-count'), page);
+      assert.ok(!html.includes('zs-sub-count'), page);
+      assert.ok(!html.includes('zs-category-indicator'), page);
+      assert.ok(!html.includes('lucide-check'), page);
+      assert.ok(html.includes('lucide-smartphone'), page);
+      if (query) {
+        assert.ok(html.includes('Category: Electronics / Phones'), page);
+        assert.ok(html.includes('zs-category-option zs-category-suboption is-selected'), page);
+        assert.ok(!html.includes('zs-category-option-main is-selected'), page);
+      } else {
+        assert.ok(html.includes(page === 'store' || page === 'smart-affiliate' ? 'All products' : 'All deals'), page);
+      }
+    }
+  }
+});
+
+test('product previews remain idle until an explicit sharing action and retain Copy Link', () => {
+  const html = renderToString(React.createElement(ProductDetailsDialog, {
+    product: product(47), authContext: { userId: 'member@example.test', isAuthenticated: true, authResolved: true, demoMode: true }, onClose() {}, onShare() {},
+  }));
+  assert.ok(html.includes('Use Copy Link to access your link'));
+  assert.ok(html.includes('data-copy-state="idle"'));
+  assert.ok(!html.includes('data-copy-state="preparing"'));
+});
+
+test('table and Link Details share validated complete URL actions with stable labels', () => {
+  const link = { id: 9, product_id: 'P1', productLabel: 'Complete product name', affiliate_url: 'https://example.test/r/original?product=P1&ref=unaltered' };
+  const html = renderToString(React.createElement(ActivityActions, { link, userId: 'member@example.test' }));
+  assert.ok(html.includes('Copy Link'));
+  assert.ok(html.includes('Open Link'));
+  assert.ok(html.includes('ref=unaltered'));
+  assert.ok(html.includes('rel="noopener noreferrer"'));
+  const unsafe = renderToString(React.createElement(ActivityActions, { link: { ...link, affiliate_url: 'javascript:alert(1)' }, userId: 'member@example.test' }));
+  assert.ok(!unsafe.includes('href="javascript:'));
+  assert.ok(unsafe.includes('aria-disabled="true"'));
+});
+
+test('beginner guidance has three eligible-purchase steps and stays compact for returning users', () => {
+  const first = renderToString(React.createElement(Guidance, { firstTime: true }));
+  const returning = renderToString(React.createElement(Guidance));
+  assert.ok(first.includes('open=""'));
+  assert.ok(!returning.includes('open=""'));
+  assert.equal((first.match(/<li>/g) || []).length, 3);
+  assert.ok(first.includes('How does it work?'));
+  assert.ok(first.includes('eligible purchases'));
 });

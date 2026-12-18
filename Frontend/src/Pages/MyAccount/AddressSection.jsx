@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { Building2, Compass, Hash, Home, Map, MapPin, Navigation, Pencil } from 'lucide-react';
+import { FormField, ResponsiveSelect } from '../../Components/Form';
 import {
   AccountEmptyState,
   AccountFormActions,
   AccountInfoGrid,
   AccountSectionHeader,
 } from './AccountPrimitives';
-import { hasSavedAddress, INDIAN_STATES, validateAddressDraft } from './addressHelpers';
+import { hasSavedAddress, INDIAN_STATE_OPTIONS, validateAddressDraft } from './addressHelpers';
 
 const ADDRESS_FIELD_ORDER = ['house', 'area', 'pinCode', 'locality', 'city', 'state'];
 
@@ -280,35 +281,30 @@ export default function AddressSection({
               )}
             </div>
 
-            <div className="account-form-field">
-              <div className="account-field-label-row">
-                <label htmlFor="address-state">State *</label>
-              </div>
-              <select
+            <FormField
+              id="address-state"
+              label="State"
+              required
+              error={touched.state ? errors.state : ''}
+            >
+              <ResponsiveSelect
                 ref={node => { fieldRefs.current.state = node; }}
                 id="address-state"
                 name="state"
-                autoComplete="address-level1"
+                label="State"
+                sheetTitle="Select State or Union Territory"
+                placeholder="Select state or union territory"
+                searchPlaceholder="Search state or union territory…"
+                emptyMessage="No matching state or union territory found."
+                options={INDIAN_STATE_OPTIONS}
                 value={address.state}
+                required
+                disabled={saving}
+                error={touched.state ? errors.state : ''}
                 onChange={onChange}
                 onBlur={() => setTouched(current => ({ ...current, state: true }))}
-                required
-                aria-invalid={Boolean(touched.state && errors.state)}
-                aria-describedby={touched.state && errors.state ? 'address-state-error' : undefined}
-              >
-                <option value="">Select state or union territory</option>
-                {INDIAN_STATES.map(state => (
-                  <option key={state} value={state}>
-                    {state}
-                  </option>
-                ))}
-              </select>
-              {touched.state && errors.state && (
-                <small id="address-state-error" className="account-field-error" role="alert">
-                  {errors.state}
-                </small>
-              )}
-            </div>
+              />
+            </FormField>
 
             <AccountFormActions
               onCancel={handleCancel}

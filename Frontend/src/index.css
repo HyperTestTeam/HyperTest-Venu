@@ -29,7 +29,7 @@ body {
     }
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle),
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:where(.ep-page button, .ep-withdraw-dialog button)),
 .hero-btn {
     position: relative;
     isolation: isolate;
@@ -41,7 +41,7 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.a
         filter 0.22s ease;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled)::before,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):not(:where(.ep-page button, .ep-withdraw-dialog button))::before,
 .hero-btn::before {
     content: "";
     position: absolute;
@@ -69,15 +69,15 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.a
     z-index: 2;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):hover::before,
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):focus-visible::before,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):not(:where(.ep-page button, .ep-withdraw-dialog button)):hover::before,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):not(:where(.ep-page button, .ep-withdraw-dialog button)):focus-visible::before,
 .hero-btn:hover::before,
 .hero-btn:focus-visible::before {
     opacity: 1;
     animation: fuseRimBurn 1.4s linear infinite;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):active,
+button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):not(:where(.ep-page button, .ep-withdraw-dialog button)):active,
 .hero-btn:active {
     transform: translateY(0) scale(0.975);
 }
@@ -148,11 +148,24 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.a
     }
 }
 
+@keyframes saasDashboardEnter {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
 .saas-page-enter {
     animation: saasPageEnter 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+}
+
+.saas-page-enter:has(.af-sidebar-shell) {
+    animation-name: saasDashboardEnter;
 }
 
 .saas-page-enter > .zaylope-footer {

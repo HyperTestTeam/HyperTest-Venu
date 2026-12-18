@@ -386,6 +386,16 @@
   .af-app .zp-sale-calendar .zp-cal-table td {
     display: block;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* The legacy dashboard calendar sets .af-calendar table { min-width: 530px }
+     for its desktop table. This responsive calendar must opt out so rows size
+     to the actual mobile content column instead of being clipped by the card. */
+  .af-app .zp-sale-calendar .zp-cal-table {
+    min-width: 0;
+    table-layout: auto;
   }
 
   .af-app .zp-sale-calendar .zp-cal-table thead {

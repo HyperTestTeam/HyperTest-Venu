@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" fill="none">
+<title>ZayloPe golden reward coins</title>
+<defs>
+<linearGradient id="face" x1="38" y1="15" x2="94" y2="82" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF1A8"/><stop offset=".45" stop-color="#F5CB55"/><stop offset="1" stop-color="#D99A20"/></linearGradient>
+<linearGradient id="edge" x1="8" y1="0" x2="76" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#B77B16"/><stop offset=".35" stop-color="#E9B43D"/><stop offset=".7" stop-color="#F4CC65"/><stop offset="1" stop-color="#AD7312"/></linearGradient>
+<linearGradient id="top" x1="15" y1="40" x2="70" y2="90" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF0A2"/><stop offset="1" stop-color="#E7AE35"/></linearGradient>
+</defs>
+<g stroke="#BC851D" stroke-width="1.2">
+<path d="M8 80v10c0 7 15 13 34 13s34-6 34-13V80" fill="url(#edge)"/><ellipse cx="42" cy="80" rx="34" ry="13" fill="url(#top)"/>
+<path d="M8 65v10c0 7 15 13 34 13s34-6 34-13V65" fill="url(#edge)"/><ellipse cx="42" cy="65" rx="34" ry="13" fill="url(#top)"/>
+<path d="M8 50v10c0 7 15 13 34 13s34-6 34-13V50" fill="url(#edge)"/><ellipse cx="42" cy="50" rx="34" ry="13" fill="url(#top)"/><ellipse cx="42" cy="50" rx="27" ry="9" stroke="#FDE391"/>
+</g>
+<g stroke="#A76F12" stroke-width="1.3" opacity=".65"><path d="M17 79v5m8-2v5m9-3v5m9-4v5M17 94v-5m8 8v-5m9 7v-5m9 6v-5"/></g>
+<circle cx="76" cy="43" r="33" fill="#B77B16" stroke="#A76F12"/>
+<circle cx="71" cy="40" r="33" fill="url(#face)" stroke="#C68B20" stroke-width="1.5"/>
+<circle cx="71" cy="40" r="27" stroke="#FFF0A2" stroke-width="2"/>
+<circle cx="71" cy="40" r="24" stroke="#C28A21" stroke-width="1"/>
+<path d="M60 28h23L60 53h23" stroke="#FFF0A2" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 1.5)"/>
+<path d="M60 28h23L60 53h23" stroke="#A76F12" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M19 14v12m-6-6h12M102 9v10m-5-5h10" stroke="#D6A12C" stroke-width="2" stroke-linecap="round"/>
+</svg>

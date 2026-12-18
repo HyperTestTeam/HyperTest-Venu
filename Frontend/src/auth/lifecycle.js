@@ -1,7 +1,9 @@
 // Framework-independent lifecycle so StrictMode shares initialization and stale work cannot commit.
-export const AUTH_RESTORE_TIMEOUT_MS = 20_000;
+const configuredTimeout = Number(import.meta.env?.VITE_AUTH_VERIFICATION_TIMEOUT_MS);
+export const AUTH_RESTORE_TIMEOUT_MS = Number.isFinite(configuredTimeout) && configuredTimeout >= 8000 && configuredTimeout <= 30000 ? configuredTimeout : 10_000;
 export function createAuthLifecycle({ read, write, clear, validate, resetCaches = () => {}, onValidated = () => {}, changed = () => {}, validationTimeoutMs = AUTH_RESTORE_TIMEOUT_MS }) {
-  let state = { status: 'INITIALIZING', profile: null };
+  const initial = read();
+  let state = { status: initial.token || initial.refreshToken ? 'INITIALIZING' : 'UNAUTHENTICATED', profile: null };
   let generation = 0;
   let pending = null;
   let controller = null;

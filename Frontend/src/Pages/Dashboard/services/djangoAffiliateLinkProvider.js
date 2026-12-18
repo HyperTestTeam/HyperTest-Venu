@@ -1,10 +1,12 @@
 
 import { isValidMembershipId } from './affiliateMembership.js';
+import { readStoredAuthSession } from '../../../Services/authSession.js';
 import API from '../../../Services/api.js';
 import {
   isValidProductId,
   normalizeOptionalVariantId,
 } from './demoAffiliateLinkProvider.js';
+import { savedAffiliateLinksStore } from './savedAffiliateLinksStore.js';
 
 export const AFFILIATE_LINKS_ENDPOINT = 'registrations/affiliate/links/';
 
@@ -204,6 +206,7 @@ export function createDjangoAffiliateLinkProvider({
       payload.variantId = normalizedVariant;
     }
 
+    const sessionAtStart = readStoredAuthSession();
     const response = await apiClient.post(
       AFFILIATE_LINKS_ENDPOINT,
       payload
@@ -219,6 +222,10 @@ export function createDjangoAffiliateLinkProvider({
 
     if (String(savedLink.product_id) !== String(productId)) {
       throw new Error('Backend affiliate link response product mismatch.');
+    }
+
+    if ((normalizeOptionalVariantId(savedLink.variant_id) || '') !== (normalizedVariant || '')) {
+      throw new Error('Backend affiliate link response variant mismatch.');
     }
 
     if (savedLink.membership_id !== membershipId) {
@@ -241,6 +248,25 @@ export function createDjangoAffiliateLinkProvider({
       throw new Error('Backend returned an invalid affiliate referral URL.');
     }
 
+    const currentSession = readStoredAuthSession();
+    if (currentSession.token !== sessionAtStart.token || currentSession.email !== sessionAtStart.email) {
+      throw new Error('Active account changed while saving the affiliate link.');
+    }
+    if (sessionAtStart.token && sessionAtStart.email) {
+      const hadCollection = savedAffiliateLinksStore.getState(sessionAtStart).hasLoaded;
+      savedAffiliateLinksStore.upsertSavedLink(savedLink);
+      // Reused records retain their authoritative date; reconcile only missing timestamps.
+      if (hadCollection && !savedAffiliateLinksStore.getState(sessionAtStart).links.find(item => String(item.id) === String(savedLink.id))?.created_at) {
+        void savedAffiliateLinksStore.loadLinks({ ...sessionAtStart, force: true }).then(links => {
+          // An older in-flight GET may have joined the save; fetch its missing timestamp once.
+          if (links?.some(item => String(item.id) === String(savedLink.id) && !item.created_at)) {
+            return savedAffiliateLinksStore.loadLinks({ ...sessionAtStart, force: true });
+          }
+          return null;
+        }).catch(() => {});
+      }
+    }
+
     return {
       linkId: savedLink.id,
       productId,
@@ -251,6 +277,7 @@ export function createDjangoAffiliateLinkProvider({
       trackingCode: uniqueId,
       trackingToken: uniqueId,
       isNew: Boolean(data.created),
+      link: savedLink,
     };
   };
 }

@@ -28,14 +28,14 @@ test('missing session endpoint validates legacy credentials using authenticated 
     return { config, status: 200, data: profile };
   };
   assert.deepEqual(await validateAuthProfile(), profile); assert.deepEqual(await validateAuthProfile(), profile);
-  assert.deepEqual(calls, ['applicants/auth/session/', 'applicants/my-account/', 'applicants/my-account/']);
+  assert.deepEqual(calls, ['applicants/my-account/', 'applicants/my-account/']);
   assert.equal(readStoredAuthSession().refreshToken, ''); assert.equal(readStoredAuthSession().expiresAt, '');
 }));
-test('modern status and profile are both validated', () => fixture(async () => {
+test('modern sessions use one authoritative authenticated profile request', () => fixture(async () => {
   const calls = [];
   API.defaults.adapter = async config => { calls.push(config.url); return { config, status: 200,
     data: config.url.endsWith('/session/') ? { authenticated: true } : profile }; };
-  assert.deepEqual(await validateAuthProfile(), profile); assert.equal(calls.length, 2);
+  assert.deepEqual(await validateAuthProfile(), profile); assert.equal(calls.length, 1);
 }));
 test('404 capability cache expires and recognizes upgrade without a new frontend deployment', async () => {
   recheckAuthCapabilities(); let calls = 0;
@@ -102,7 +102,7 @@ test('concurrent feature 401s share one authoritative validation cycle', () => f
   let validations = 0;
   API.defaults.adapter = async config => {
     if (config.url.startsWith('registrations/')) throw failure(401, config);
-    if (config.url.endsWith('/session/')) { validations++; await new Promise(resolve => setTimeout(resolve, 10)); }
+    if (config.url.endsWith('/my-account/')) { validations++; await new Promise(resolve => setTimeout(resolve, 10)); }
     return { config, status: 200, data: config.url.endsWith('/session/') ? { authenticated: true } : profile };
   };
   const results = await Promise.allSettled([API.get('registrations/earnings/'), API.get('registrations/coupon-coins/')]);

@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
+  ChevronLeft,
+  ChevronRight,
   Download,
+  IndianRupee,
   Link2,
   MousePointerClick,
   Search,
@@ -61,6 +64,8 @@ export default function MyActivityPage({
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState(() => (demoMode ? 'sample' : 'sample'));
   const [hoveredDay, setHoveredDay] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
   const searchInputRef = useRef(null);
 
   useEffect(() => {
@@ -92,12 +97,27 @@ export default function MyActivityPage({
   const totals = useMemo(() => {
     const clicks = filteredRecords.reduce((sum, r) => sum + (r.clicks || 0), 0);
     const orders = filteredRecords.reduce((sum, r) => sum + (r.orders || 0), 0);
+    const cancelledOrders = filteredRecords.reduce((sum, r) => sum + (r.cancelledOrders || 0), 0);
+    const commissions = filteredRecords.reduce(
+      (sum, r) => sum + Number(r.commission ?? r.amount ?? 0),
+      0,
+    );
     return {
       linksShared: history.length + (isSample ? records.length : 0),
       clicks,
       orders,
+      cancelledOrders,
+      commissions,
     };
   }, [filteredRecords, history.length, isSample, records.length]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageStartIndex = (currentPage - 1) * pageSize;
+  const paginatedRecords = useMemo(
+    () => filteredRecords.slice(pageStartIndex, pageStartIndex + pageSize),
+    [filteredRecords, pageStartIndex, pageSize],
+  );
 
   const weeklyChart = useMemo(() => {
     const series = WEEKLY_CLICKS.map((d, idx) => {
@@ -162,10 +182,20 @@ export default function MyActivityPage({
   }, [isSample, history.length]);
 
   const exportCsv = () => {
-    const headers = ['Date', 'Product', 'Link', 'Clicks', 'Orders'];
+    const headers = ['Date', 'Product', 'Link', 'Clicks', 'Orders', 'Cancelled Orders', 'Commission (INR)'];
     const rows = filteredRecords.map((r) => {
       const link = r.link || `https://${buildSampleLink(r.product)}`;
-      return [r.date, `"${r.product.replaceAll('"', '""')}"`, link, r.clicks, r.orders].join(',');
+      const commission = Number(r.commission ?? r.amount ?? 0);
+      const cancelled = r.cancelledOrders || 0;
+      return [
+        r.date,
+        `"${r.product.replaceAll('"', '""')}"`,
+        link,
+        r.clicks,
+        r.orders,
+        cancelled,
+        commission,
+      ].join(',');
     });
     const csv = [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -193,7 +223,10 @@ export default function MyActivityPage({
             <button
               type="button"
               className={isSample ? 'active' : ''}
-              onClick={() => setViewMode('sample')}
+              onClick={() => {
+                setViewMode('sample');
+                setPage(1);
+              }}
             >
               <Sparkles size={14} aria-hidden="true" />
               Sample preview
@@ -201,7 +234,10 @@ export default function MyActivityPage({
             <button
               type="button"
               className={!isSample ? 'active' : ''}
-              onClick={() => setViewMode('live')}
+              onClick={() => {
+                setViewMode('live');
+                setPage(1);
+              }}
             >
               Live
             </button>
@@ -246,7 +282,19 @@ export default function MyActivityPage({
           <div className="af-kpi-body">
             <small>Qualifying Orders</small>
             <strong>{totals.orders}</strong>
-            <span className="af-kpi-tag">{isSample ? 'Sample orders' : 'No live orders'}</span>
+            <span className="af-kpi-tag">
+              {isSample ? `${totals.cancelledOrders} cancelled` : 'No live orders'}
+            </span>
+          </div>
+        </article>
+        <article className="af-activity-kpi">
+          <span className="af-kpi-icon" aria-hidden="true">
+            <IndianRupee size={18} />
+          </span>
+          <div className="af-kpi-body">
+            <small>Commissions</small>
+            <strong>₹{totals.commissions.toLocaleString('en-IN')}</strong>
+            <span className="af-kpi-tag">{isSample ? 'Estimated payout' : 'No live payout'}</span>
           </div>
         </article>
       </section>
@@ -419,7 +467,10 @@ export default function MyActivityPage({
                 type="search"
                 placeholder="Search product or link..."
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
                 aria-label="Search activity by product or link"
               />
               {query ? (
@@ -432,6 +483,7 @@ export default function MyActivityPage({
                     className="af-search-clear"
                     onClick={() => {
                       setQuery('');
+                      setPage(1);
                       searchInputRef.current?.focus();
                     }}
                     aria-label="Clear search"
@@ -447,7 +499,10 @@ export default function MyActivityPage({
             </div>
             <select
               value={period || '30d'}
-              onChange={(e) => setPeriod(e.target.value)}
+              onChange={(e) => {
+                setPeriod(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by time period"
             >
               {PERIODS.map((p) => (
@@ -460,39 +515,116 @@ export default function MyActivityPage({
         </div>
 
         {filteredRecords.length > 0 ? (
-          <div className="af-table-wrap">
-            <table className="af-activity-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Product</th>
-                  <th>Link</th>
-                  <th>Clicks</th>
-                  <th>Orders</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRecords.map((record, index) => {
-                  return (
-                    <tr key={`${record.date}-${record.product}-${index}`}>
-                      <td>{record.date}</td>
-                      <td>
-                        <strong>{record.product}</strong>
-                      </td>
-                      <td>
-                        <Link to={affiliatePath('converter')} className="af-table-link">
-                          <Link2 size={13} aria-hidden="true" />
-                          <span>{record.link || buildSampleLink(record.product)}</span>
-                        </Link>
-                      </td>
-                      <td>{record.clicks}</td>
-                      <td>{record.orders}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="af-table-wrap">
+              <table className="af-activity-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Product</th>
+                    <th>Link</th>
+                    <th>Clicks</th>
+                    <th>Orders</th>
+                    <th>Cancelled Orders</th>
+                    <th>Commission</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedRecords.map((record, index) => {
+                    const cancelled = record.cancelledOrders || 0;
+                    const commission = Number(record.commission ?? record.amount ?? 0);
+                    return (
+                      <tr key={`${record.date}-${record.product}-${pageStartIndex + index}`}>
+                        <td data-label="Date">{record.date}</td>
+                        <td data-label="Product">
+                          <strong>{record.product}</strong>
+                        </td>
+                        <td data-label="Link">
+                          <Link to={affiliatePath('converter')} className="af-table-link">
+                            <Link2 size={13} aria-hidden="true" />
+                            <span>{record.link || buildSampleLink(record.product)}</span>
+                          </Link>
+                        </td>
+                        <td data-label="Clicks">{record.clicks}</td>
+                        <td data-label="Orders">{record.orders}</td>
+                        <td data-label="Cancelled Orders">
+                          <span
+                            className={
+                              cancelled > 0
+                                ? 'af-cancel-badge af-cancel-nonzero'
+                                : 'af-cancel-badge'
+                            }
+                          >
+                            {cancelled}
+                          </span>
+                        </td>
+                        <td data-label="Commission">
+                          <span className="af-commission-pill">
+                            ₹{commission.toLocaleString('en-IN')}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="af-activity-pagination" aria-label="Activity log pagination">
+              <div className="af-pagination-info">
+                <span>
+                  Showing <strong>{pageStartIndex + 1}–{Math.min(pageStartIndex + pageSize, filteredRecords.length)}</strong> of{' '}
+                  <strong>{filteredRecords.length}</strong>
+                </span>
+                <label className="af-rows-select">
+                  <span>Rows:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setPage(1);
+                    }}
+                    aria-label="Rows per page"
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                  </select>
+                </label>
+              </div>
+              <div className="af-pagination-controls">
+                <button
+                  type="button"
+                  className="af-page-btn"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                >
+                  <ChevronLeft size={15} aria-hidden="true" />
+                  <span>Prev</span>
+                </button>
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    className={`af-page-num${pageNum === currentPage ? ' active' : ''}`}
+                    onClick={() => setPage(pageNum)}
+                    aria-current={pageNum === currentPage ? 'page' : undefined}
+                  >
+                    {pageNum}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="af-page-btn"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                >
+                  <span>Next</span>
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </>
         ) : (
           <div className="af-activity-empty-table">
             <Activity size={22} aria-hidden="true" />

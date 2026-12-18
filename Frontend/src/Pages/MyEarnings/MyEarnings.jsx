@@ -1,5 +1,12 @@
-
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+    ArrowUpRight,
+    CheckCircle2,
+    Clock,
+    RefreshCw,
+    ShieldCheck,
+    Wallet,
+} from "lucide-react";
 import API from "../../Services/api";
 import { earningsSessionStore } from "../Dashboard/services/earningsSessionStore";
 import { getCouponCoins, getWithdrawals } from "../Dashboard/services/earningsService";
@@ -369,83 +376,95 @@ function MyEarnings({ demoMode = false }) {
     }, [demoMode, token, email]);
 
     // Fetch Coupon Coins, affiliate earnings (via shared store) and withdrawals independently
-    
-const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false, only = '' } = {}) {
-    if (flight.current && !only) {
-        if (!force) return flight.current;
-        // A completed mutation must get fresh balances even if initial history is still pending.
-        if (!queuedRefresh.current) {
-            const requestedVersion = authVersion();
-            queuedRefresh.current = flight.current.then(() => {
-                queuedRefresh.current = null;
-                if (mounted.current && requestedVersion === authVersion()) return loadData(0, { force: true });
-            });
+    const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false, only = "" } = {}) {
+        if (flight.current && !only) {
+            if (!force) return flight.current;
+            // A completed mutation must get fresh balances even if initial history is still pending.
+            if (!queuedRefresh.current) {
+                const requestedVersion = authVersion();
+                queuedRefresh.current = flight.current.then(() => {
+                    queuedRefresh.current = null;
+                    if (mounted.current && requestedVersion === authVersion()) {
+                        return loadData(0, { force: true });
+                    }
+                    return undefined;
+                });
+            }
+            return queuedRefresh.current;
         }
-        return queuedRefresh.current;
-    }
-    const version = authVersion();
-    const current = () => mounted.current && version === authVersion();
-    const cache = readWalletCache(email);
-    const errors = {};
-    const loaders = {
-        wallet: {
-            loading: setWalletLoading,
-            request: () => getCouponCoins({ force }),
-            save: response => {
-                const data = response.data || {};
-                const updated = { balance: data.balance ?? 0, transactions: data.transactions ?? [] };
-                setWallet(updated); writeWalletCache(email, { wallet: updated });
+        const version = authVersion();
+        const current = () => mounted.current && version === authVersion();
+        const cache = readWalletCache(email);
+        const errors = {};
+        const loaders = {
+            wallet: {
+                loading: setWalletLoading,
+                request: () => getCouponCoins({ force }),
+                save: (response) => {
+                    const data = response.data || {};
+                    const updated = { balance: data.balance ?? 0, transactions: data.transactions ?? [] };
+                    setWallet(updated);
+                    writeWalletCache(email, { wallet: updated });
+                },
             },
-        },
-        earnings: {
-            loading: setEarningsLoading,
-            request: () => earningsSessionStore.loadEarnings({ token, email, force }),
-            save: summary => {
-                if (!summary?.raw) throw new Error('Earnings unavailable');
-                setEarnings(summary.raw); writeWalletCache(email, { earnings: summary.raw });
+            earnings: {
+                loading: setEarningsLoading,
+                request: () => earningsSessionStore.loadEarnings({ token, email, force }),
+                save: (summary) => {
+                    if (!summary?.raw) throw new Error("Earnings unavailable");
+                    setEarnings(summary.raw);
+                    writeWalletCache(email, { earnings: summary.raw });
+                },
             },
-        },
-        withdrawals: {
-            loading: setWithdrawalsLoading,
-            request: () => getWithdrawals({ sync: force }),
-            save: response => {
-                const updated = response.data?.withdrawals ?? [];
-                setWithdrawals(updated); writeWalletCache(email, { withdrawals: updated });
+            withdrawals: {
+                loading: setWithdrawalsLoading,
+                request: () => getWithdrawals({ sync: force }),
+                save: (response) => {
+                    const updated = response.data?.withdrawals ?? [];
+                    setWithdrawals(updated);
+                    writeWalletCache(email, { withdrawals: updated });
+                },
             },
-        },
-        coupons: {
-            loading: setCouponsLoading,
-            request: () => API.get('registrations/coupons/', { timeout: 25000 }),
-            save: response => setCoupons(response.data?.coupons ?? []),
-        },
-    };
-    setRefreshing(true); setError('');
-    const work = Object.entries(loaders).filter(([key]) => !only || only === key).map(([key, resource]) => {
-        if (sectionFlights.current.has(key)) return sectionFlights.current.get(key);
-        const job = (async () => {
-        if (!cache?.[key]) resource.loading(true);
-        setSectionErrors(previous => ({ ...previous, [key]: '' }));
-        try {
-            const result = await resource.request();
-            if (current()) resource.save(result);
-        } catch (requestError) {
-            if (!current() || requestError.code === 'ERR_CANCELED') return;
-            errors[key] = `Unable to load ${key === 'wallet' ? 'Coupon Coin details' : key}. Please try again.`;
-            setSectionErrors(previous => ({ ...previous, [key]: errors[key] }));
-            if (key === 'wallet') setError(errors[key]);
-        } finally { if (current()) resource.loading(false); }
-        })();
-        sectionFlights.current.set(key, job);
-        void job.finally(() => { if (sectionFlights.current.get(key) === job) sectionFlights.current.delete(key); });
-        return job;
-    });
-    const promise = Promise.allSettled(work).finally(() => {
-        if (flight.current === promise) flight.current = null;
-        if (current()) setRefreshing(sectionFlights.current.size > 0);
-    });
-    if (!only) flight.current = promise;
-    return promise;
-}, [token, email]);
+            coupons: {
+                loading: setCouponsLoading,
+                request: () => API.get("registrations/coupons/", { timeout: 25000 }),
+                save: (response) => setCoupons(response.data?.coupons ?? []),
+            },
+        };
+        setRefreshing(true);
+        setError("");
+        const work = Object.entries(loaders)
+            .filter(([key]) => !only || only === key)
+            .map(([key, resource]) => {
+                if (sectionFlights.current.has(key)) return sectionFlights.current.get(key);
+                const job = (async () => {
+                    if (!cache?.[key]) resource.loading(true);
+                    setSectionErrors((previous) => ({ ...previous, [key]: "" }));
+                    try {
+                        const result = await resource.request();
+                        if (current()) resource.save(result);
+                    } catch (requestError) {
+                        if (!current() || requestError.code === "ERR_CANCELED") return;
+                        errors[key] = `Unable to load ${key === "wallet" ? "Coupon Coin details" : key}. Please try again.`;
+                        setSectionErrors((previous) => ({ ...previous, [key]: errors[key] }));
+                        if (key === "wallet") setError(errors[key]);
+                    } finally {
+                        if (current()) resource.loading(false);
+                    }
+                })();
+                sectionFlights.current.set(key, job);
+                void job.finally(() => {
+                    if (sectionFlights.current.get(key) === job) sectionFlights.current.delete(key);
+                });
+                return job;
+            });
+        const promise = Promise.allSettled(work).finally(() => {
+            if (flight.current === promise) flight.current = null;
+            if (current()) setRefreshing(sectionFlights.current.size > 0);
+        });
+        if (!only) flight.current = promise;
+        return promise;
+    }, [token, email]);
 
     useEffect(() => {
         if (demoMode || !token) return undefined;
@@ -712,7 +731,20 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
             {/* Heading */}
             <div className="z-earnings-heading">
                 <div>
-                    <h2>My Earnings</h2>
+                    <div className="z-earnings-title-row">
+                        <h2>My Earnings</h2>
+                        <span
+                            className={`z-earnings-status-pill${!earningsLoading && !sectionErrors.earnings && Number(earnings.available_balance) > 0 ? " is-ready" : ""}`}
+                        >
+                            {earningsLoading
+                                ? "Syncing..."
+                                : sectionErrors.earnings
+                                    ? "Sync Unavailable"
+                                    : Number(earnings.available_balance) > 0
+                                        ? "Payout Ready"
+                                        : "Wallet Synced"}
+                        </span>
+                    </div>
                     <p>
                         Track your affiliate earnings and Coupon Coins here.
                     </p>
@@ -723,7 +755,12 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
                     onClick={() => fetchAllData(0, { force: true })}
                     disabled={refreshing || submitting || couponGenerating}
                 >
-                    {refreshing ? "Refreshing..." : "Refresh"}
+                    <RefreshCw
+                        size={15}
+                        aria-hidden="true"
+                        className={refreshing ? "z-spin" : ""}
+                    />
+                    <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
                 </button>
             </div>
 
@@ -731,23 +768,32 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
             <div className="z-earnings-cards">
 
                 {/* Affiliate Earnings */}
-                <div className="z-earnings-card">
+                <div className="z-earnings-card z-cash-card">
                     <div className="z-earnings-card-icon">
                         ₹
                     </div>
 
-                    <div>
+                    <div className="z-cash-card-body">
                         <p>Affiliate Earnings</p>
 
                         <h3>
                             {earningsLoading
                                 ? <Skeleton className="zp-loading-title" />
-                                : sectionErrors.earnings ? "Unavailable" : `₹${formatAmount(
-                                    earnings.total_earnings
-                                )}`}
+                                : sectionErrors.earnings
+                                    ? "Unavailable"
+                                    : `₹${formatAmount(earnings.total_earnings)}`}
                         </h3>
 
-                        <span>Cash earnings</span>
+                        <div className="z-cash-card-meta">
+                            <span>Cash earnings</span>
+                            {!earningsLoading && (
+                                <span className="z-cash-avail-chip">
+                                    {sectionErrors.earnings
+                                        ? "Available: Unavailable"
+                                        : `Available: ₹${formatAmount(earnings.available_balance)}`}
+                                </span>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -763,7 +809,9 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
                         <h3>
                             {walletLoading
                                 ? <Skeleton className="zp-loading-title" />
-                                : sectionErrors.wallet ? "Unavailable" : formatCoins(wallet.balance)}
+                                : sectionErrors.wallet
+                                    ? "Unavailable"
+                                    : formatCoins(wallet.balance)}
                         </h3>
 
                         <button
@@ -819,55 +867,128 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
 
             </div>
 
-            {sectionErrors.earnings && <SectionError message={sectionErrors.earnings} onRetry={() => fetchAllData(0, { force: true, only: 'earnings' })} />}
-            {couponsLoading && <span className="zp-loading-sr" role="status">Loading generated coupons</span>}
-            {sectionErrors.coupons && <SectionError message={sectionErrors.coupons} onRetry={() => fetchAllData(0, { only: 'coupons' })} />}
-            {!couponsLoading && !sectionErrors.coupons && !coupons.length && <p className="z-earnings-message">No generated coupons yet.</p>}
+            {sectionErrors.earnings && (
+                <SectionError
+                    message={sectionErrors.earnings}
+                    onRetry={() => fetchAllData(0, { force: true, only: "earnings" })}
+                />
+            )}
+            {couponsLoading && (
+                <span className="zp-loading-sr" role="status">
+                    Loading generated coupons
+                </span>
+            )}
+            {sectionErrors.coupons && (
+                <SectionError
+                    message={sectionErrors.coupons}
+                    onRetry={() => fetchAllData(0, { only: "coupons" })}
+                />
+            )}
+            {!couponsLoading && !sectionErrors.coupons && !coupons.length && (
+                <p className="z-earnings-message">No generated coupons yet.</p>
+            )}
+
             {/* Earnings Overview */}
             <section className="z-earnings-section">
-                <h3>Earnings Overview</h3>
-
-                {earningsLoading ? <SectionSkeleton kind="metrics" label="Loading earnings summary" count={4} /> : sectionErrors.earnings ? <p role="status">Earnings summary is temporarily unavailable.</p> : <div className="z-earnings-overview">
-
-                    <div>
-                        <span>Total Earnings</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.total_earnings
-                            )}
-                        </strong>
-                    </div>
-
-                    <div>
-                        <span>Available Balance</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.available_balance
-                            )}
-                        </strong>
-                    </div>
-
-                    <div>
-                        <span>Pending Withdrawal</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.pending_withdrawal
-                            )}
-                        </strong>
-                    </div>
-
-                    <div>
-                        <span>Withdrawn</span>
-                        <strong>
-                            ₹{formatAmount(
-                                earnings.withdrawn_balance
-                            )}
-                        </strong>
-                    </div>
-
+                <div className="z-overview-head">
+                    <h3>Earnings Overview</h3>
+                    <span className="z-overview-pill">
+                        {earningsLoading
+                            ? "Syncing"
+                            : sectionErrors.earnings
+                                ? "Unavailable"
+                                : "Live Summary"}
+                    </span>
                 </div>
 
-                }
+                {earningsLoading ? (
+                    <SectionSkeleton kind="metrics" label="Loading earnings summary" count={4} />
+                ) : sectionErrors.earnings ? (
+                    <p role="status">Earnings summary is temporarily unavailable.</p>
+                ) : (
+                    <>
+                        <div className="z-earnings-overview">
+                            <div className="z-overview-card z-overview-tile is-total">
+                                <span className="z-overview-icon" aria-hidden="true">
+                                    <Wallet size={20} />
+                                </span>
+                                <div className="z-overview-meta">
+                                    <span>Total Earnings</span>
+                                    <strong>
+                                        ₹{formatAmount(earnings.total_earnings)}
+                                    </strong>
+                                </div>
+                            </div>
+
+                            <div className="z-overview-card z-overview-tile is-available">
+                                <span className="z-overview-icon" aria-hidden="true">
+                                    <CheckCircle2 size={20} />
+                                </span>
+                                <div className="z-overview-meta">
+                                    <span>Available Balance</span>
+                                    <strong>
+                                        ₹{formatAmount(earnings.available_balance)}
+                                    </strong>
+                                </div>
+                            </div>
+
+                            <div className="z-overview-card z-overview-tile is-pending">
+                                <span className="z-overview-icon" aria-hidden="true">
+                                    <Clock size={20} />
+                                </span>
+                                <div className="z-overview-meta">
+                                    <span>Pending Withdrawal</span>
+                                    <strong>
+                                        ₹{formatAmount(earnings.pending_withdrawal)}
+                                    </strong>
+                                </div>
+                            </div>
+
+                            <div className="z-overview-card z-overview-tile is-withdrawn">
+                                <span className="z-overview-icon" aria-hidden="true">
+                                    <ArrowUpRight size={20} />
+                                </span>
+                                <div className="z-overview-meta">
+                                    <span>Withdrawn</span>
+                                    <strong>
+                                        ₹{formatAmount(earnings.withdrawn_balance)}
+                                    </strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        {(() => {
+                            const avail = Math.max(0, Number(earnings.available_balance) || 0);
+                            const pend = Math.max(0, Number(earnings.pending_withdrawal) || 0);
+                            const paid = Math.max(0, Number(earnings.withdrawn_balance) || 0);
+                            const sum = avail + pend + paid;
+                            const availPct = sum > 0 ? (avail / sum) * 100 : 0;
+                            const pendPct = sum > 0 ? (pend / sum) * 100 : 0;
+                            const paidPct = sum > 0 ? (paid / sum) * 100 : 0;
+                            return (
+                                <div className="z-earnings-distribution">
+                                    <div className="z-distribution-bar" aria-hidden="true">
+                                        {availPct > 0 && (
+                                            <span className="is-available" style={{ width: `${availPct}%` }} />
+                                        )}
+                                        {pendPct > 0 && (
+                                            <span className="is-pending" style={{ width: `${pendPct}%` }} />
+                                        )}
+                                        {paidPct > 0 && (
+                                            <span className="is-withdrawn" style={{ width: `${paidPct}%` }} />
+                                        )}
+                                    </div>
+                                    <div className="z-distribution-legend">
+                                        <span><i className="is-available" />Available</span>
+                                        <span><i className="is-pending" />Pending</span>
+                                        <span><i className="is-withdrawn" />Withdrawn</span>
+                                    </div>
+                                </div>
+                            );
+                        })()}
+                    </>
+                )}
+
                 <p className="z-earnings-note">
                     Your available balance can be used to withdraw earnings.
                 </p>
@@ -877,15 +998,25 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
             <section className="z-earnings-section z-withdraw-section">
                 <div className="z-withdraw-header">
                     <div>
-                        <h3>Withdraw Earnings</h3>
+                        <div className="z-withdraw-title-row">
+                            <h3>Withdraw Earnings</h3>
+                            <span className="z-withdraw-trust-pill">
+                                <ShieldCheck size={13} aria-hidden="true" />
+                                UPI &amp; Bank
+                            </span>
+                        </div>
                         <p className="z-withdraw-sub">
                             Available balance:{" "}
                             <strong>
-                                ₹{formatAmount(earnings.available_balance)}
+                                {earningsLoading
+                                    ? "Loading..."
+                                    : sectionErrors.earnings
+                                        ? "Unavailable"
+                                        : `₹${formatAmount(earnings.available_balance)}`}
                             </strong>
                         </p>
                     </div>
-                    {Number(earnings.available_balance) > 0 && (
+                    {!earningsLoading && !sectionErrors.earnings && Number(earnings.available_balance) > 0 && (
                         <div className="z-quick-amounts" role="group" aria-label="Quick withdrawal amounts">
                             {[0.25, 0.5, 1].map((ratio) => {
                                 const val = (Number(earnings.available_balance) * ratio).toFixed(2);
@@ -992,6 +1123,7 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
                         disabled={
                             submitting ||
                             earningsLoading ||
+                            Boolean(sectionErrors.earnings) ||
                             Number(earnings.available_balance) <= 0
                         }
                     >
@@ -1025,7 +1157,7 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
                 {walletLoading ? (
                     <SectionSkeleton kind="notifications" label="Loading Coupon Coin transactions" count={3} />
                 ) : error ? (
-                    <SectionError message={error} onRetry={() => fetchAllData(0, { only: 'wallet' })} />
+                    <SectionError message={error} onRetry={() => fetchAllData(0, { only: "wallet" })} />
                 ) : wallet.transactions.length === 0 ? (
                     <div className="z-earnings-message">
                         No Coupon Coin transactions found.
@@ -1155,7 +1287,12 @@ const fetchAllData = useCallback(function loadData(_attempt = 0, { force = false
 
                 {withdrawalsLoading ? (
                     <SectionSkeleton kind="notifications" label="Loading withdrawal history" count={3} />
-                ) : sectionErrors.withdrawals ? <SectionError message={sectionErrors.withdrawals} onRetry={() => fetchAllData(0, { force: true, only: 'withdrawals' })} /> : withdrawals.length === 0 ? (
+                ) : sectionErrors.withdrawals ? (
+                    <SectionError
+                        message={sectionErrors.withdrawals}
+                        onRetry={() => fetchAllData(0, { force: true, only: "withdrawals" })}
+                    />
+                ) : withdrawals.length === 0 ? (
                     <div className="z-earnings-message">
                         No withdrawal requests found.
                     </div>

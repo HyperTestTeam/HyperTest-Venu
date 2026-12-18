@@ -1063,3 +1063,502 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* =====================================
+   ENHANCED POLISH, OVERVIEW & MOTION
+===================================== */
+
+@keyframes zEarnFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes zEarnSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.z-earnings-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.z-earnings-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+.z-earnings-status-pill.is-ready {
+    background: #ecfdf5;
+    color: #047857;
+    border-color: #a7f3d0;
+}
+
+.z-earnings-refresh {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+}
+
+.z-spin {
+    animation: zEarnSpin 0.9s linear infinite;
+}
+
+.z-earnings-card {
+    position: relative;
+    overflow: hidden;
+    animation: zEarnFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.z-earnings-card:nth-child(2) {
+    animation-delay: 55ms;
+}
+
+.z-earnings-card:not(.z-coupon-card)::after {
+    content: "";
+    position: absolute;
+    right: -40px;
+    top: -40px;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 70%);
+    pointer-events: none;
+}
+
+.z-earnings-card h3,
+.z-overview-tile strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.z-earnings-section {
+    animation: zEarnFadeUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: 80ms;
+}
+
+.z-overview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.z-overview-head h3 {
+    margin: 0;
+}
+
+.z-overview-pill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.z-overview-tile {
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid #e2ece7;
+    border-top-width: 3px;
+    background: #fafdfb;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.z-overview-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(4, 78, 55, 0.07);
+}
+
+.z-overview-tile.is-total {
+    border-top-color: #083d31;
+}
+
+.z-overview-tile.is-available {
+    border-top-color: #008f63;
+    background: #f5fbf8;
+}
+
+.z-overview-tile.is-pending {
+    border-top-color: #d97706;
+}
+
+.z-overview-tile.is-withdrawn {
+    border-top-color: #475569;
+}
+
+.z-earnings-distribution {
+    margin: 16px 0 12px;
+}
+
+.z-distribution-bar {
+    display: flex;
+    height: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #e6eee9;
+    gap: 2px;
+}
+
+.z-distribution-bar span {
+    display: block;
+    height: 100%;
+    transition: width 0.35s ease;
+}
+
+.z-distribution-bar .is-available { background: #008f63; }
+.z-distribution-bar .is-pending { background: #f59e0b; }
+.z-distribution-bar .is-withdrawn { background: #64748b; }
+
+.z-distribution-legend {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #475569;
+}
+
+.z-distribution-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.z-distribution-legend i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.z-distribution-legend i.is-available { background: #008f63; }
+.z-distribution-legend i.is-pending { background: #f59e0b; }
+.z-distribution-legend i.is-withdrawn { background: #64748b; }
+
+@media (max-width: 640px) {
+    .z-my-earnings {
+        padding: 16px 12px;
+    }
+
+    .z-earnings-heading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .z-earnings-refresh {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .z-earnings-card,
+    .z-earnings-section,
+    .z-spin {
+        animation: none !important;
+    }
+
+    .z-overview-tile,
+    .z-distribution-bar span {
+        transition: none !important;
+    }
+}
+
+.z-cash-card {
+    background: linear-gradient(145deg, #ffffff 0%, #f1fbf6 100%);
+    border-color: #cde7d9;
+}
+
+.z-cash-card-body {
+    min-width: 0;
+    flex: 1;
+}
+
+.z-cash-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.z-cash-avail-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #e6f6ee;
+    border: 1px solid #bfe4cf;
+    color: #006644 !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+}
+
+.z-withdraw-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.z-withdraw-trust-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #047857;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+@keyframes zReadyPulse {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+    }
+    50% {
+        box-shadow: 0 0 0 5px rgba(16, 185, 129, 0);
+    }
+}
+
+@keyframes zCouponShimmer {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+@keyframes zBarGrow {
+    from {
+        transform: scaleX(0);
+        transform-origin: left center;
+    }
+    to {
+        transform: scaleX(1);
+        transform-origin: left center;
+    }
+}
+
+.z-earnings-status-pill.is-ready::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    margin-right: 6px;
+    animation: zReadyPulse 2s ease-in-out infinite;
+}
+
+.z-coupon-card {
+    background-size: 160% 160%;
+    animation: zEarnFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both, zCouponShimmer 10s ease infinite;
+}
+
+.z-overview-card {
+    animation: zEarnFadeUp 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.z-overview-card:nth-child(1) { animation-delay: 40ms; }
+.z-overview-card:nth-child(2) { animation-delay: 85ms; }
+.z-overview-card:nth-child(3) { animation-delay: 130ms; }
+.z-overview-card:nth-child(4) { animation-delay: 175ms; }
+
+.z-overview-icon {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.z-overview-card:hover .z-overview-icon {
+    transform: scale(1.08);
+}
+
+.z-distribution-bar span {
+    animation: zBarGrow 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.z-my-earnings tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.z-my-earnings tbody tr:hover {
+    background: #f5fbf7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .z-earnings-status-pill.is-ready::before,
+    .z-coupon-card,
+    .z-overview-card,
+    .z-distribution-bar span {
+        animation: none !important;
+    }
+
+    .z-overview-icon,
+    .z-my-earnings tbody tr {
+        transition: none !important;
+    }
+}
+
+/* Clean spacing for Coupon Coin Balance & Generated Coupon */
+.z-coupon-card {
+    align-items: flex-start;
+}
+
+.z-coupon-card-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.z-coupon-card-content > p {
+    margin: 0;
+}
+
+.z-coupon-card-content > h3 {
+    margin: 0;
+    line-height: 1.1;
+}
+
+.z-generate-coupon-btn {
+    align-self: flex-start;
+    margin-top: 2px;
+    padding: 9px 18px;
+    min-height: 40px;
+    border-radius: 10px;
+    font-weight: 700;
+}
+
+.z-coupon-card .z-coupon-success {
+    margin: 0;
+    padding: 7px 12px;
+    border-radius: 9px;
+    background: rgba(110, 231, 183, 0.16);
+    border: 1px solid rgba(110, 231, 183, 0.35);
+    color: #ecfdf5;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    align-self: flex-start;
+}
+
+.z-coupon-card .z-coupon-error {
+    margin: 0;
+    padding: 7px 12px;
+    border-radius: 9px;
+    background: rgba(254, 226, 226, 0.18);
+    border: 1px solid rgba(252, 165, 165, 0.45);
+    color: #fee2e2;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.z-generated-coupon {
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(167, 243, 208, 0.28);
+}
+
+.z-generated-coupon > p {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #a7f3d0;
+}
+
+.z-generated-coupon-code {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.z-generated-coupon-code strong {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 14.5px;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+    overflow-wrap: anywhere;
+}
+
+.z-copy-coupon-btn {
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+/* Color-coded overview cards matching the payout distribution legend */
+.z-earnings-overview .z-overview-tile.is-total {
+    background: #f4f8f6;
+    border-color: #cfe0d7;
+}
+.z-earnings-overview .z-overview-tile.is-total .z-overview-icon {
+    background: #e2efe8;
+    border-color: #b7d4c5;
+    color: #083d31;
+}
+
+.z-earnings-overview .z-overview-tile.is-available {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+.z-earnings-overview .z-overview-tile.is-available .z-overview-icon {
+    background: #d1fae5;
+    border-color: #6ee7b7;
+    color: #047857;
+}
+
+.z-earnings-overview .z-overview-tile.is-pending {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+.z-earnings-overview .z-overview-tile.is-pending .z-overview-icon {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #b45309;
+}
+
+.z-earnings-overview .z-overview-tile.is-withdrawn {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+.z-earnings-overview .z-overview-tile.is-withdrawn .z-overview-icon {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #334155;
+}

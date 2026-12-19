@@ -1,0 +1,146 @@
+@keyframes slideCommitSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes slideCommitShimmer {
+    0% {
+        background-position: -150% 0;
+    }
+    100% {
+        background-position: 150% 0;
+    }
+}
+
+.slide-commit {
+    position: relative;
+    width: 100%;
+    height: 56px;
+    border-radius: 999px;
+    background: #064e3b;
+    border: 1.5px solid #047857;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    box-sizing: border-box;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+    box-shadow: 0 8px 22px rgba(4, 78, 55, 0.22);
+    transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.slide-commit:focus-visible {
+    outline: 2px solid #10b981;
+    outline-offset: 3px;
+}
+
+.slide-commit-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: linear-gradient(90deg, #008a5c 0%, #10b981 100%);
+    border-radius: 999px;
+    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 0;
+}
+
+.slide-commit-dragging .slide-commit-fill {
+    transition: none;
+}
+
+.slide-commit-label {
+    position: relative;
+    z-index: 1;
+    font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: #ecfdf5;
+    padding-left: 36px;
+    padding-right: 16px;
+    pointer-events: none;
+    background: linear-gradient(
+        110deg,
+        #d1fae5 20%,
+        #ffffff 45%,
+        #d1fae5 70%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: slideCommitShimmer 2.6s linear infinite;
+}
+
+.slide-commit-loading .slide-commit-label,
+.slide-commit-done .slide-commit-label {
+    padding-left: 44px;
+    animation: none;
+    -webkit-text-fill-color: #ffffff;
+}
+
+.slide-commit-handle {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 48px;
+    height: 46px;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #044e37;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    z-index: 2;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+.slide-commit-dragging .slide-commit-handle {
+    cursor: grabbing;
+    transition: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+}
+
+.slide-commit-arrow {
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.slide-commit-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2.5px solid #d1fae5;
+    border-top-color: #044e37;
+    border-radius: 50%;
+    animation: slideCommitSpin 0.75s linear infinite;
+}
+
+.slide-commit-check {
+    font-size: 20px;
+    font-weight: 800;
+    color: #008a5c;
+}
+
+.slide-commit-done {
+    background: #008a5c;
+    border-color: #10b981;
+}
+
+.slide-commit-disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slide-commit-label,
+    .slide-commit-spinner {
+        animation: none;
+    }
+}

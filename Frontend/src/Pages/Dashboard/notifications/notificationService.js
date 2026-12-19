@@ -1,7 +1,7 @@
 import { createMock } from './notificationMockData';
 import API from '../../../Services/api';
 
-export const NOTIFICATIONS_ENABLED = import.meta.env.VITE_NOTIFICATIONS_API_ENABLED === 'true';
+export const NOTIFICATIONS_ENABLED = import.meta.env.VITE_NOTIFICATIONS_API_ENABLED !== 'false';
 export const MOCK_NOTIFICATIONS_ENABLED = __DEV_SERVER__ && import.meta.env.DEV && import.meta.env.VITE_NOTIFICATIONS_MOCK === 'true';
 export const notificationUnavailable = new Error('Notifications are unavailable until the ZayloPe notification service is connected.');
 

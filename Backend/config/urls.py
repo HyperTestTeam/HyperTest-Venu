@@ -20,6 +20,12 @@ urlpatterns = [
         include('applicants.urls')
     ),
 
+    # Notifications & Ecommerce Announcements API
+    path(
+        'api/v1/notifications/',
+        include('applicants.notification_urls')
+    ),
+
     # Document Upload API
     path(
         'api/v1/documents/',

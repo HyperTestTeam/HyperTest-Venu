@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import Applicant, UserSession
+from .models import Applicant, NotificationBroadcast, UserNotification, UserSession
+from .notification_service import deliver_broadcast_notifications
 
 
 @admin.register(Applicant)
@@ -51,3 +52,41 @@ class UserSessionAdmin(admin.ModelAdmin):
         'refresh_token_hash',
         'created_at',
     )
+
+
+@admin.register(NotificationBroadcast)
+class NotificationBroadcastAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'title',
+        'category',
+        'target_audience',
+        'external_source',
+        'created_by',
+        'created_at',
+    )
+    list_filter = ('category', 'target_audience', 'external_source', 'created_at')
+    search_fields = ('title', 'message')
+    readonly_fields = ('created_by', 'created_at')
+
+    def save_model(self, request, obj, form, change):
+        if not change and obj.created_by_id is None:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+        if not change:
+            deliver_broadcast_notifications(obj, sender=request.user)
+
+
+@admin.register(UserNotification)
+class UserNotificationAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'recipient',
+        'title',
+        'category',
+        'is_read',
+        'created_at',
+    )
+    list_filter = ('is_read', 'category', 'created_at')
+    search_fields = ('recipient__email', 'recipient__username', 'title', 'message')
+    readonly_fields = ('created_at',)

@@ -20,7 +20,13 @@ export default function PublicAffiliateProductPage() {
   const queryProductId = pathProductId || searchParams.get('product') || '';
   const queryRef = searchParams.get('ref') || '';
   const isProductionPath = Boolean(pathProductId);
-  const invalidMemberQuery = membershipId !== undefined && !isProductionPath && (searchParams.getAll('product').length !== 1 || searchParams.getAll('demo').length !== 1 || searchParams.get('demo') !== '1' || Boolean(queryRef));
+  const isDemoLink = searchParams.get('demo') === '1';
+  const hasDemoParam = searchParams.has('demo');
+  const invalidMemberQuery = membershipId !== undefined && !isProductionPath && (
+    isDemoLink
+      ? (searchParams.getAll('product').length !== 1 || searchParams.getAll('demo').length !== 1 || Boolean(queryRef))
+      : (hasDemoParam || searchParams.getAll('product').length > 1)
+  );
 
   const resolutionKey = `${membershipId ?? ''}:${queryProductId}:${uniqueId}:${queryRef}`;
   const [lookup, setLookup] = useState(null);
@@ -35,27 +41,39 @@ export default function PublicAffiliateProductPage() {
     if (invalidMemberQuery) return undefined;
 
     const timeout = setTimeout(() => controller.abort(), 45_000);
-    const isDemoLink = searchParams.get('demo') === '1';
+    const resolveDemoOrCatalog = () => loadCatalog({ signal: controller.signal })
+      .catch(() => [])
+      .then(apiCatalog => {
+        const mergedMap = new Map();
+        for (const item of [...(Array.isArray(apiCatalog) ? apiCatalog : []), ...demoCatalog]) {
+          if (item?.id && !mergedMap.has(item.id)) mergedMap.set(item.id, item);
+        }
+        return resolvePublicProductDestination({
+          uniqueId,
+          membershipId,
+          queryProductId,
+          queryRef,
+          demo: isDemoLink,
+          catalog: [...mergedMap.values()],
+        });
+      });
 
-    const resolveBackendReferral = async (catalog) => {
+    const resolveLink = async () => {
       if (membershipId && uniqueId && !isDemoLink) {
         try {
           const { data } = await API.get(
             `registrations/affiliate/resolve/${encodeURIComponent(membershipId)}/${encodeURIComponent(uniqueId)}/`,
             {
-              params: { product: queryProductId },
+              params: queryProductId ? { product: queryProductId } : undefined,
               signal: controller.signal,
               skipAuth: true,
             },
           );
-          if (data?.success) {
-            const matchedProduct =
-              catalog.find(item => String(item?.id) === String(data.product_id))
-              || { id: String(data.product_id), name: 'ZAYLO Product', price: 0 };
+          if (data?.success && data.product_id) {
             return {
               status: 'resolved',
-              product: matchedProduct,
-              canonicalProductId: matchedProduct.id,
+              product: { id: String(data.product_id), name: 'ZAYLO Product', price: 0 },
+              canonicalProductId: String(data.product_id),
               trackingRef: data.unique_id || uniqueId,
               membershipId: data.membership_id || membershipId,
               source: 'backend_referral',
@@ -74,25 +92,10 @@ export default function PublicAffiliateProductPage() {
           }
         }
       }
-      return resolvePublicProductDestination({
-        uniqueId,
-        membershipId,
-        queryProductId,
-        queryRef,
-        demo: isDemoLink,
-        catalog,
-      });
+      return resolveDemoOrCatalog();
     };
 
-    loadCatalog({ signal: controller.signal })
-      .catch(() => [])
-      .then(apiCatalog => {
-        const mergedMap = new Map();
-        for (const item of [...(Array.isArray(apiCatalog) ? apiCatalog : []), ...demoCatalog]) {
-          if (item?.id && !mergedMap.has(item.id)) mergedMap.set(item.id, item);
-        }
-        return resolveBackendReferral([...mergedMap.values()]);
-      })
+    resolveLink()
       .then(result => {
         if (active) setLookup({ key: resolutionKey, value: result });
       })
@@ -118,8 +121,22 @@ export default function PublicAffiliateProductPage() {
     };
   }, [uniqueId, membershipId, queryProductId, queryRef, invalidMemberQuery, resolutionKey, retryNonce]);
 
-  const configuredStoreOrigin = resolveApprovedStoreUrl(import.meta.env.VITE_ZAYLO_STORE_URL || '');
-  const approvedStoreOrigin = configuredStoreOrigin || (!import.meta.env.VITE_ZAYLO_STORE_URL ? 'https://ecommerce-final-pearl-nu.vercel.app' : '');
+  const rawConfiguredStoreUrl = (import.meta.env.VITE_ZAYLO_STORE_URL || '').trim();
+  const configuredDomains = (import.meta.env.VITE_ZAYLO_STORE_DOMAINS || '')
+    .split(',')
+    .map(host => host.trim().toLowerCase())
+    .filter(Boolean);
+  let fallbackDomainFromUrl = '';
+  try {
+    if (rawConfiguredStoreUrl) fallbackDomainFromUrl = new URL(rawConfiguredStoreUrl).hostname.toLowerCase();
+  } catch {
+    fallbackDomainFromUrl = '';
+  }
+  const configuredStoreOrigin = resolveApprovedStoreUrl(
+    rawConfiguredStoreUrl,
+    configuredDomains.length > 0 ? configuredDomains : (fallbackDomainFromUrl ? [fallbackDomainFromUrl] : []),
+  );
+  const approvedStoreOrigin = configuredStoreOrigin || 'https://ecommerce-final-pearl-nu.vercel.app';
   const product = resolution?.status === 'resolved' ? resolution.product : null;
   const trackingRef = resolution?.trackingRef || '';
   const resolvedMembershipId = resolution?.membershipId || membershipId || '';

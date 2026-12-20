@@ -10,6 +10,8 @@ from .views import (
     PublicAffiliateReferralView,
     AffiliateCommissionCreditView,
     GeneratedCouponView,
+    CouponValidateView,
+    CouponRedeemView,
 )
 
 urlpatterns = [
@@ -78,5 +80,17 @@ urlpatterns = [
         "coupons/generate/",
         GeneratedCouponView.as_view(),
         name="generate-coupon"
+    ),
+
+    path(
+        "coupons/validate/",
+        CouponValidateView.as_view(),
+        name="validate-coupon"
+    ),
+
+    path(
+        "coupons/redeem/",
+        CouponRedeemView.as_view(),
+        name="redeem-coupon"
     ),
 ]

@@ -383,6 +383,11 @@ class Withdrawal(models.Model):
 
 class GeneratedCoupon(models.Model):
 
+    COUPON_STATUS = [
+        ('ACTIVE', 'Active'),
+        ('EXPIRED', 'Expired'),
+    ]
+
     applicant = models.ForeignKey(
         Applicant,
         on_delete=models.CASCADE,
@@ -394,6 +399,31 @@ class GeneratedCoupon(models.Model):
         unique=True,
         db_index=True
     )
+
+    status = models.CharField(
+        max_length=20,
+        choices=COUPON_STATUS,
+        default='ACTIVE',
+        db_index=True,
+    )
+
+    is_used = models.BooleanField(
+        default=False,
+        db_index=True,
+    )
+
+    used_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    used_order_number = models.CharField(
+        max_length=80,
+        blank=True,
+        default='',
+    )
+
+    coins_deducted = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -434,6 +464,7 @@ class AffiliateLink(models.Model):
     )
 
     affiliate_url = models.TextField()
+    click_count = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -457,6 +488,7 @@ class AffiliateLinkAction(models.Model):
         ('WHATSAPP', 'WhatsApp Share'),
         ('SHARE', 'More Sharing Options'),
         ('COPY', 'Copy Link'),
+        ('CLICK', 'Link Click'),
     ]
 
     affiliate_link = models.ForeignKey(

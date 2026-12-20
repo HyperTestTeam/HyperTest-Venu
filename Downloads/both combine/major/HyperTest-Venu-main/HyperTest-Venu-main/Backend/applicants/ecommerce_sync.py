@@ -60,13 +60,13 @@ def _login_ecommerce_admin(base_url, email, password):
     return access
 
 
-def _fetch_sent_announcements(base_url, api_key, email, password):
+def _fetch_sent_announcements(base_url, api_key, email, password, timeout=5):
     url = f"{base_url}/api/users/notifications/sent/"
     if api_key:
         response = requests.get(
             url,
             headers={"X-ZayloPe-Affiliate-Key": api_key},
-            timeout=10,
+            timeout=timeout,
         )
         if response.status_code not in (401, 403):
             response.raise_for_status()
@@ -83,14 +83,14 @@ def _fetch_sent_announcements(base_url, api_key, email, password):
     response = requests.get(
         url,
         headers={"Authorization": f"Bearer {token}"},
-        timeout=10,
+        timeout=timeout,
     )
     if response.status_code == 401:
         token = _login_ecommerce_admin(base_url, email, password)
         response = requests.get(
             url,
             headers={"Authorization": f"Bearer {token}"},
-            timeout=10,
+            timeout=timeout,
         )
     response.raise_for_status()
     data = response.json() or {}
@@ -260,32 +260,34 @@ def sync_ecommerce_announcements(force=False):
             return {"configured": True, "synced": 0, "throttled": True}
         _LAST_SYNC_AT = now
 
+        request_timeout = 10 if force else 5
         try:
             items = _fetch_sent_announcements(
                 cfg["base_url"],
                 cfg["api_key"],
                 cfg["email"],
                 cfg["password"],
+                timeout=request_timeout,
             )
+
+            batches = _group_announcements(items)
+            if not batches:
+                return {"configured": True, "synced": 0}
+
+            existing_keys = set(
+                NotificationBroadcast.objects.filter(
+                    external_source="ecommerce",
+                    external_key__in=[batch["key"] for batch in batches],
+                ).values_list("external_key", flat=True)
+            )
+
+            synced_count = 0
+            for batch in batches:
+                if batch["key"] in existing_keys:
+                    continue
+                synced_count += _deliver_batch(batch, only_affiliates=cfg["only_affiliates"])
+
+            return {"configured": True, "synced": synced_count}
         except Exception as exc:
             logger.warning("Unable to sync Ecommerce announcements: %s", exc)
             return {"configured": True, "synced": 0, "error": str(exc)}
-
-        batches = _group_announcements(items)
-        if not batches:
-            return {"configured": True, "synced": 0}
-
-        existing_keys = set(
-            NotificationBroadcast.objects.filter(
-                external_source="ecommerce",
-                external_key__in=[batch["key"] for batch in batches],
-            ).values_list("external_key", flat=True)
-        )
-
-        synced_count = 0
-        for batch in batches:
-            if batch["key"] in existing_keys:
-                continue
-            synced_count += _deliver_batch(batch, only_affiliates=cfg["only_affiliates"])
-
-        return {"configured": True, "synced": synced_count}

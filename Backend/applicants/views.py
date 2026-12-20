@@ -27,6 +27,7 @@ from .session_service import (
     revoke_session_by_refresh_token,
     rotate_session_tokens,
 )
+from .notification_service import reconcile_user_notifications
 
 from .models import (
     Applicant,
@@ -595,6 +596,8 @@ def _issue_applicant_auth_response(applicant, request=None):
         applicant=applicant,
         request=request,
     )
+
+    reconcile_user_notifications(user, applicant=applicant)
 
     return Response(
         build_auth_payload(

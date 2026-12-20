@@ -774,3 +774,52 @@ class NotificationAndEcommerceSyncTests(APITestCase):
         self.assertEqual(UserNotification.objects.filter(recipient=self.affiliate_user).count(), 1)
         self.assertEqual(UserNotification.objects.filter(recipient=self.second_affiliate_user).count(), 0)
         self.assertEqual(UserNotification.objects.filter(recipient=self.other_user).count(), 0)
+
+    def test_reconcile_compares_email_and_role_when_user_logs_in(self):
+        from django.contrib.auth import get_user_model
+        from .models import NotificationBroadcast
+        from .notification_service import reconcile_user_notifications
+
+        User = get_user_model()
+        # Simulate broadcast synced before this user logged into ZayloPe.
+        NotificationBroadcast.objects.create(
+            title="For Late Affiliate Only",
+            message="Email and role must match.",
+            external_source="ecommerce",
+            external_key="late-aff-only",
+            target_audience="AFFILIATES",
+            target_emails="late_aff@zaylope.test",
+        )
+        NotificationBroadcast.objects.create(
+            title="For Other Affiliate",
+            message="Should not appear for late_aff.",
+            external_source="ecommerce",
+            external_key="other-aff-only",
+            target_audience="AFFILIATES",
+            target_emails="aff@zaylope.test",
+        )
+
+        # Applicant initially has no ZP-Affiliate role -> should NOT receive affiliate notice on login.
+        pending_applicant = Applicant.objects.create(
+            full_name="Pending User",
+            mobile_number="9876543299",
+            email="late_aff@zaylope.test",
+            role="",
+            email_verified=True,
+        )
+        late_user = User.objects.create_user(
+            username="late_aff@zaylope.test",
+            email="late_aff@zaylope.test",
+            password="StrongPassword123!",
+        )
+
+        reconcile_user_notifications(late_user, applicant=pending_applicant)
+        self.client.force_authenticate(user=late_user)
+        self.assertEqual(self.client.get(self.list_url).data["items"], [])
+
+        # Once role becomes ZP-Affiliate, comparing email + role shows only their announcement.
+        pending_applicant.role = "ZP-Affiliate"
+        pending_applicant.save(update_fields=["role"])
+        reconcile_user_notifications(late_user, applicant=pending_applicant)
+        items = self.client.get(self.list_url).data["items"]
+        self.assertEqual([item["title"] for item in items], ["For Late Affiliate Only"])

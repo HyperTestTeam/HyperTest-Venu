@@ -483,3 +483,34 @@ class AffiliateLinkAction(models.Model):
 
     def __str__(self):
         return f"{self.affiliate_link_id} - {self.action_type}"
+
+
+class AffiliateCommissionTransaction(models.Model):
+    """Idempotent ledger entry for affiliate commission credited after Ecommerce order dispatch."""
+
+    wallet = models.ForeignKey(
+        AffiliateEarningsWallet,
+        on_delete=models.CASCADE,
+        related_name='commission_transactions',
+    )
+    applicant = models.ForeignKey(
+        Applicant,
+        on_delete=models.CASCADE,
+        related_name='commission_transactions',
+    )
+    affiliate_link = models.ForeignKey(
+        AffiliateLink,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='commission_transactions',
+    )
+    order_number = models.CharField(max_length=80, unique=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.order_number} -> {self.applicant.email} (₹{self.amount})"

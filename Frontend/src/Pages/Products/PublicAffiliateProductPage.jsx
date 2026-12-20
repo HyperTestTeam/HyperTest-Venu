@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import API from '../../Services/api';
 import Navbar from '../../Components/Navbar/Navbar';
 import Footer from '../../Components/Footer/Footer';
 import { products as demoCatalog } from '../Dashboard/mocks/productCatalogMockData';
@@ -19,7 +20,13 @@ export default function PublicAffiliateProductPage() {
   const queryProductId = pathProductId || searchParams.get('product') || '';
   const queryRef = searchParams.get('ref') || '';
   const isProductionPath = Boolean(pathProductId);
-  const invalidMemberQuery = membershipId !== undefined && !isProductionPath && (searchParams.getAll('product').length !== 1 || searchParams.getAll('demo').length !== 1 || searchParams.get('demo') !== '1' || Boolean(queryRef));
+  const isDemoLink = searchParams.get('demo') === '1';
+  const hasDemoParam = searchParams.has('demo');
+  const invalidMemberQuery = membershipId !== undefined && !isProductionPath && (
+    isDemoLink
+      ? (searchParams.getAll('product').length !== 1 || searchParams.getAll('demo').length !== 1 || Boolean(queryRef))
+      : (hasDemoParam || searchParams.getAll('product').length > 1)
+  );
 
   const resolutionKey = `${membershipId ?? ''}:${queryProductId}:${uniqueId}:${queryRef}`;
   const [lookup, setLookup] = useState(null);
@@ -34,7 +41,8 @@ export default function PublicAffiliateProductPage() {
     if (invalidMemberQuery) return undefined;
 
     const timeout = setTimeout(() => controller.abort(), 45_000);
-    loadCatalog({ signal: controller.signal })
+    const resolveDemoOrCatalog = () => loadCatalog({ signal: controller.signal })
+      .catch(() => [])
       .then(apiCatalog => {
         const mergedMap = new Map();
         for (const item of [...(Array.isArray(apiCatalog) ? apiCatalog : []), ...demoCatalog]) {
@@ -45,10 +53,49 @@ export default function PublicAffiliateProductPage() {
           membershipId,
           queryProductId,
           queryRef,
-          demo: searchParams.get('demo') === '1',
+          demo: isDemoLink,
           catalog: [...mergedMap.values()],
         });
-      })
+      });
+
+    const resolveLink = async () => {
+      if (membershipId && uniqueId && !isDemoLink) {
+        try {
+          const { data } = await API.get(
+            `registrations/affiliate/resolve/${encodeURIComponent(membershipId)}/${encodeURIComponent(uniqueId)}/`,
+            {
+              params: queryProductId ? { product: queryProductId } : undefined,
+              signal: controller.signal,
+              skipAuth: true,
+            },
+          );
+          if (data?.success && data.product_id) {
+            return {
+              status: 'resolved',
+              product: { id: String(data.product_id), name: 'ZAYLO Product', price: 0 },
+              canonicalProductId: String(data.product_id),
+              trackingRef: data.unique_id || uniqueId,
+              membershipId: data.membership_id || membershipId,
+              source: 'backend_referral',
+              error: null,
+            };
+          }
+        } catch (err) {
+          if (err?.response?.status && err.response.status < 500) {
+            return {
+              status: 'not_found',
+              product: null,
+              canonicalProductId: null,
+              trackingRef: uniqueId,
+              error: err.response?.data?.message || 'Invalid affiliate referral link.',
+            };
+          }
+        }
+      }
+      return resolveDemoOrCatalog();
+    };
+
+    resolveLink()
       .then(result => {
         if (active) setLookup({ key: resolutionKey, value: result });
       })
@@ -74,9 +121,25 @@ export default function PublicAffiliateProductPage() {
     };
   }, [uniqueId, membershipId, queryProductId, queryRef, invalidMemberQuery, resolutionKey, retryNonce]);
 
-  const approvedStoreOrigin = resolveApprovedStoreUrl(import.meta.env.VITE_ZAYLO_STORE_URL || '');
+  const rawConfiguredStoreUrl = (import.meta.env.VITE_ZAYLO_STORE_URL || '').trim();
+  const configuredDomains = (import.meta.env.VITE_ZAYLO_STORE_DOMAINS || '')
+    .split(',')
+    .map(host => host.trim().toLowerCase())
+    .filter(Boolean);
+  let fallbackDomainFromUrl = '';
+  try {
+    if (rawConfiguredStoreUrl) fallbackDomainFromUrl = new URL(rawConfiguredStoreUrl).hostname.toLowerCase();
+  } catch {
+    fallbackDomainFromUrl = '';
+  }
+  const configuredStoreOrigin = resolveApprovedStoreUrl(
+    rawConfiguredStoreUrl,
+    configuredDomains.length > 0 ? configuredDomains : (fallbackDomainFromUrl ? [fallbackDomainFromUrl] : []),
+  );
+  const approvedStoreOrigin = configuredStoreOrigin || 'https://ecommerce-final-pearl-nu.vercel.app';
   const product = resolution?.status === 'resolved' ? resolution.product : null;
   const trackingRef = resolution?.trackingRef || '';
+  const resolvedMembershipId = resolution?.membershipId || membershipId || '';
   const info = productPresentation(product);
   let approvedProductUrl = '';
   if (product?.productUrl) {
@@ -87,15 +150,36 @@ export default function PublicAffiliateProductPage() {
     }
   }
 
+  const buildStoreRedirectUrl = () => {
+    if ((!approvedStoreOrigin && !approvedProductUrl) || resolution?.status !== 'resolved' || !product?.id) return '';
+    const baseDestination = approvedProductUrl || `${approvedStoreOrigin}/product/${encodeURIComponent(product.id)}`;
+    try {
+      const target = new URL(baseDestination);
+      if (target.pathname.startsWith('/products/')) {
+        target.pathname = target.pathname.replace(/^\/products\//, '/product/');
+      }
+      if (trackingRef) {
+        target.searchParams.set('aff_token', trackingRef);
+        target.searchParams.set('ref', trackingRef);
+      }
+      if (resolvedMembershipId) {
+        target.searchParams.set('aff_member', resolvedMembershipId);
+      }
+      if (info.isDemo && !resolvedMembershipId) {
+        target.searchParams.set('demo', '1');
+      }
+      return target.href;
+    } catch {
+      return '';
+    }
+  };
+
+  const storeRedirectUrl = buildStoreRedirectUrl();
+
   useEffect(() => {
-    if ((!approvedStoreOrigin && !approvedProductUrl) || resolution?.status !== 'resolved' || !product?.id) return;
-    const destination = approvedProductUrl || `${approvedStoreOrigin}/products/${encodeURIComponent(product.id)}`;
-    const separator = destination.includes('?') ? '&' : '?';
-    const refQuery = trackingRef ? `${separator}ref=${encodeURIComponent(trackingRef)}&demo=1` : `${separator}demo=1`;
-    window.location.replace(
-      destination + refQuery,
-    );
-  }, [approvedStoreOrigin, approvedProductUrl, resolution?.status, product?.id, trackingRef]);
+    if (!storeRedirectUrl) return;
+    window.location.replace(storeRedirectUrl);
+  }, [storeRedirectUrl]);
 
   return (
     <>

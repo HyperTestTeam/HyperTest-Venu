@@ -13,9 +13,16 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from applicants.encryption import encrypt_account_number
-from applicants.models import Applicant, ApplicantBankDetails
+from applicants.models import Applicant, ApplicantBankDetails, UserNotification
+from payments.models import Payment
 
-from .models import AffiliateEarningsWallet, Withdrawal
+from .models import (
+    AffiliateCommissionTransaction,
+    AffiliateEarningsWallet,
+    AffiliateLink,
+    Membership,
+    Withdrawal,
+)
 
 
 TEST_FERNET_KEY = Fernet.generate_key().decode()
@@ -312,3 +319,110 @@ class RazorpayXWithdrawalTests(APITestCase):
         self.assertEqual(withdrawal.failure_reason, "Beneficiary bank reversed payout")
         self.assertEqual(self.wallet.withdrawn_balance, Decimal("0.00"))
         self.assertEqual(self.wallet.available_balance, Decimal("1000.00"))
+
+
+@override_settings(AFFILIATE_SYNC_API_KEY="commission-sync-secret")
+class AffiliateCommissionCreditTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="aff.earner@example.com",
+            email="aff.earner@example.com",
+            password="StrongPassword123!",
+        )
+        self.applicant = Applicant.objects.create(
+            full_name="Affiliate Earner",
+            mobile_number="9876543211",
+            email="aff.earner@example.com",
+            role="ZP-Affiliate",
+            email_verified=True,
+        )
+        self.payment = Payment.objects.create(
+            applicant=self.applicant,
+            amount=Decimal("599.00"),
+            currency="INR",
+            status="SUCCESSFUL",
+        )
+        self.membership = Membership.objects.create(
+            applicant=self.applicant,
+            payment=self.payment,
+            status="ACTIVE",
+        )
+        self.affiliate_link = AffiliateLink.objects.create(
+            membership=self.membership,
+            product_id="PROD-101",
+            variant_id="",
+            unique_id="tok12345",
+            affiliate_url=f"https://zaylope.test/r/{self.membership.membership_id}/tok12345?product=PROD-101",
+        )
+        self.url = reverse("affiliate-commission-credit")
+
+    def test_requires_valid_sync_key(self):
+        res = self.client.post(
+            self.url,
+            {
+                "order_number": "ZYL-20261220-001",
+                "membership_id": self.membership.membership_id,
+                "commission_amount": "150.00",
+            },
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="wrong-key",
+        )
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_credits_wallet_idempotently_and_creates_notification(self):
+        res = self.client.post(
+            self.url,
+            {
+                "order_number": "ZYL-20261220-002",
+                "membership_id": self.membership.membership_id,
+                "unique_id": "tok12345",
+                "commission_amount": "149.50",
+            },
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="commission-sync-secret",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(res.data["credited"])
+        self.assertEqual(res.data["amount"], "149.50")
+        self.assertEqual(res.data["available_balance"], "149.50")
+        self.assertEqual(res.data["total_earnings"], "149.50")
+
+        wallet = AffiliateEarningsWallet.objects.get(applicant=self.applicant)
+        self.assertEqual(wallet.available_balance, Decimal("149.50"))
+        self.assertEqual(wallet.total_earnings, Decimal("149.50"))
+        self.assertEqual(AffiliateCommissionTransaction.objects.count(), 1)
+        self.assertEqual(UserNotification.objects.filter(recipient=self.user).count(), 1)
+
+        # Second call with same order_number must be idempotent
+        dup_res = self.client.post(
+            self.url,
+            {
+                "order_number": "ZYL-20261220-002",
+                "membership_id": self.membership.membership_id,
+                "commission_amount": "149.50",
+            },
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="commission-sync-secret",
+        )
+        self.assertEqual(dup_res.status_code, status.HTTP_200_OK)
+        self.assertFalse(dup_res.data["credited"])
+        self.assertTrue(dup_res.data["duplicate"])
+        wallet.refresh_from_db()
+        self.assertEqual(wallet.available_balance, Decimal("149.50"))
+        self.assertEqual(AffiliateCommissionTransaction.objects.count(), 1)
+
+    def test_resolves_membership_via_unique_id_when_membership_omitted(self):
+        res = self.client.post(
+            self.url,
+            {
+                "order_number": "ZYL-20261220-003",
+                "unique_id": "tok12345",
+                "commission_amount": "75.00",
+            },
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="commission-sync-secret",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["membership_id"], self.membership.membership_id)
+        wallet = AffiliateEarningsWallet.objects.get(applicant=self.applicant)
+        self.assertEqual(wallet.total_earnings, Decimal("75.00"))

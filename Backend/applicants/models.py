@@ -237,6 +237,7 @@ class NotificationBroadcast(models.Model):
     external_source = models.CharField(max_length=50, blank=True, default="", db_index=True)
     external_key = models.CharField(max_length=80, blank=True, default="", db_index=True)
     target_audience = models.CharField(max_length=20, choices=AUDIENCE_CHOICES, default="ALL")
+    target_emails = models.TextField(blank=True, default="")
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

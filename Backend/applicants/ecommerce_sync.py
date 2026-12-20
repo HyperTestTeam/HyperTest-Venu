@@ -180,14 +180,16 @@ def _deliver_batch(batch, only_affiliates=False):
         else "ALL"
     )
 
+    target_emails_str = (
+        ",".join(sorted(batch["emails"]))
+        if target_audience == "AFFILIATES" and batch["emails"]
+        else ""
+    )
+
     recipients = resolve_broadcast_recipients(
         target_audience=target_audience,
-        recipient_emails=sorted(batch["emails"])
-        if target_audience == "AFFILIATES" and batch["emails"]
-        else None,
+        recipient_emails=target_emails_str or None,
     )
-    if not recipients:
-        return 0
 
     with transaction.atomic():
         existing = NotificationBroadcast.objects.filter(
@@ -195,8 +197,9 @@ def _deliver_batch(batch, only_affiliates=False):
             external_key=batch["key"],
         ).first()
         if existing is not None:
-            if existing.deliveries.exists():
-                return 0
+            if target_emails_str and existing.target_emails != target_emails_str:
+                existing.target_emails = target_emails_str
+                existing.save(update_fields=["target_emails"])
             broadcast = existing
         else:
             broadcast = NotificationBroadcast.objects.create(
@@ -209,12 +212,15 @@ def _deliver_batch(batch, only_affiliates=False):
                 external_source="ecommerce",
                 external_key=batch["key"],
                 target_audience=target_audience,
+                target_emails=target_emails_str,
             )
-        deliver_broadcast_notifications(
+        if not recipients:
+            return 0
+        created = deliver_broadcast_notifications(
             broadcast=broadcast,
             recipients=recipients,
         )
-        return 1
+        return 1 if created or existing is None else 0
 
 
 def ingest_ecommerce_announcement(payload):
@@ -296,17 +302,9 @@ def sync_ecommerce_announcements(force=False):
                     external_key__in=non_affiliate_keys,
                 ).delete()
 
-            delivered_keys = set(
-                NotificationBroadcast.objects.filter(
-                    external_source="ecommerce",
-                    external_key__in=[batch["key"] for batch in batches],
-                    deliveries__isnull=False,
-                ).values_list("external_key", flat=True)
-            )
-
             synced_count = 0
             for batch in batches:
-                if batch["key"] in delivered_keys or not _batch_targets_affiliate(batch):
+                if not _batch_targets_affiliate(batch):
                     continue
                 synced_count += _deliver_batch(batch, only_affiliates=cfg["only_affiliates"])
 

@@ -12,6 +12,7 @@ from .ecommerce_sync import ingest_ecommerce_announcement, sync_ecommerce_announ
 from .models import NotificationBroadcast, UserNotification
 from .notification_service import (
     deliver_broadcast_notifications,
+    reconcile_user_notifications,
     resolve_broadcast_recipients,
 )
 
@@ -56,6 +57,10 @@ class NotificationListView(APIView):
 
     def get(self, request):
         sync_ecommerce_announcements()
+        reconcile_user_notifications(
+            request.user,
+            applicant=getattr(request.auth, "applicant", None),
+        )
 
         queryset = UserNotification.objects.filter(recipient=request.user)
         unread_param = str(request.query_params.get("unread", "")).strip().lower()
@@ -88,6 +93,10 @@ class NotificationUnreadCountView(APIView):
 
     def get(self, request):
         sync_ecommerce_announcements()
+        reconcile_user_notifications(
+            request.user,
+            applicant=getattr(request.auth, "applicant", None),
+        )
         unread_count = UserNotification.objects.filter(
             recipient=request.user,
             is_read=False,

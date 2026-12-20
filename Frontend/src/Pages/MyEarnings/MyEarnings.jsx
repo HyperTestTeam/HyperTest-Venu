@@ -366,10 +366,10 @@ function EarningsPage({ token, email, demoMode }) {
       {token && !demoMode && <div className={`ep-coupon-result${latestCoupon?.coupon_code && online ? '' : ' ep-coupon-result-empty'}`}>
         {latestCoupon?.coupon_code && online ? <div className="ep-coupon-code">
           <img className="ep-golden-coupon" src={goldenCoupon} width={80} height={52} alt="" />
-          <div><span>Latest generated coupon</span><code>{latestCoupon.coupon_code}</code></div>
+          <div><span>Latest generated coupon{latestCoupon.is_used || latestCoupon.status === 'EXPIRED' ? ' (Expired)' : ''}</span><code>{latestCoupon.coupon_code}</code></div>
         </div> : coupon.data && online ? <p className="ep-coupon-empty">No coupons generated yet.</p> : <span />}
         <div className="ep-coupon-buttons">
-          {latestCoupon?.coupon_code && online && <CouponCopy key={latestCoupon.id} code={latestCoupon.coupon_code} />}
+          {latestCoupon?.coupon_code && online && !(latestCoupon.is_used || latestCoupon.status === 'EXPIRED') && <CouponCopy key={latestCoupon.id} code={latestCoupon.coupon_code} />}
           <button className="ep-button" type="button" onClick={() => {
             setCouponDialog('history');
             void load('coupons', true);

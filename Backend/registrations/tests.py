@@ -21,6 +21,9 @@ from .models import (
     AffiliateEarningsWallet,
     AffiliateLink,
     AffiliateLinkAction,
+    CouponCoinTransaction,
+    CouponCoinWallet,
+    GeneratedCoupon,
     Membership,
     Withdrawal,
 )
@@ -489,3 +492,106 @@ class AffiliateLinkClickTrackingTests(APITestCase):
         self.assertEqual(links_res.status_code, status.HTTP_200_OK)
         self.assertEqual(links_res.data["summary"]["total_clicks"], 2)
         self.assertEqual(links_res.data["links"][0]["click_count"], 2)
+
+
+@override_settings(AFFILIATE_SYNC_API_KEY="coupon-sync-secret")
+class ZayloPeCouponLifecycleTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="coupon.owner@example.com",
+            email="coupon.owner@example.com",
+            password="StrongPassword123!",
+        )
+        self.applicant = Applicant.objects.create(
+            full_name="Coupon Owner",
+            mobile_number="9876543213",
+            email="coupon.owner@example.com",
+            role="ZP-Affiliate",
+            email_verified=True,
+        )
+        self.wallet = CouponCoinWallet.objects.create(
+            applicant=self.applicant,
+            balance=2000,
+        )
+        CouponCoinTransaction.objects.create(
+            wallet=self.wallet,
+            transaction_type="CREDIT",
+            amount=2000,
+            balance_after=2000,
+            description="Initial coupon coins",
+        )
+        self.coupon = GeneratedCoupon.objects.create(
+            applicant=self.applicant,
+            coupon_code="ZP-TEST123456",
+        )
+        self.validate_url = reverse("validate-coupon")
+        self.redeem_url = reverse("redeem-coupon")
+
+    def test_validate_redeem_expires_coupon_and_deducts_coins(self):
+        val_res = self.client.post(
+            self.validate_url,
+            {"coupon_code": "zp-test123456"},
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="coupon-sync-secret",
+        )
+        self.assertEqual(val_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(val_res.data["valid"])
+        self.assertEqual(val_res.data["discount_percent"], 15)
+        self.assertEqual(val_res.data["available_coins"], 2000)
+
+        redeem_res = self.client.post(
+            self.redeem_url,
+            {
+                "coupon_code": "ZP-TEST123456",
+                "order_number": "ZYL-20261220-CPN1",
+                "subtotal": "1000.00",
+                "discount_amount": "150.00",
+            },
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="coupon-sync-secret",
+        )
+        self.assertEqual(redeem_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(redeem_res.data["redeemed"])
+        self.assertEqual(redeem_res.data["status"], "EXPIRED")
+        self.assertTrue(redeem_res.data["is_used"])
+        self.assertEqual(redeem_res.data["coins_deducted"], 150)
+        self.assertEqual(redeem_res.data["remaining_coins"], 1850)
+
+        self.wallet.refresh_from_db()
+        self.coupon.refresh_from_db()
+        self.assertEqual(self.wallet.balance, 1850)
+        self.assertEqual(self.coupon.status, "EXPIRED")
+        self.assertTrue(self.coupon.is_used)
+        self.assertEqual(self.coupon.used_order_number, "ZYL-20261220-CPN1")
+        self.assertEqual(self.coupon.coins_deducted, 150)
+
+        debit = CouponCoinTransaction.objects.filter(
+            wallet=self.wallet, transaction_type="DEBIT"
+        ).first()
+        self.assertIsNotNone(debit)
+        self.assertEqual(debit.amount, 150)
+        self.assertEqual(debit.balance_after, 1850)
+        self.assertEqual(UserNotification.objects.filter(recipient=self.user).count(), 1)
+
+        # Validation after redemption must fail because coupon is expired
+        reval_res = self.client.post(
+            self.validate_url,
+            {"coupon_code": "ZP-TEST123456"},
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="coupon-sync-secret",
+        )
+        self.assertEqual(reval_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(reval_res.data["expired"])
+
+        # Re-redeem with a different order must fail
+        dup_other = self.client.post(
+            self.redeem_url,
+            {
+                "coupon_code": "ZP-TEST123456",
+                "order_number": "ZYL-20261220-CPN2",
+                "discount_amount": "150.00",
+            },
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="coupon-sync-secret",
+        )
+        self.assertEqual(dup_other.status_code, status.HTTP_400_BAD_REQUEST)

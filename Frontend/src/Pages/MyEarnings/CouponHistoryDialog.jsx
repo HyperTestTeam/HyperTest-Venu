@@ -81,17 +81,24 @@ export default function CouponHistoryDialog({ resource, coupons, revision, onlin
           <h3>No coupons generated yet</h3>
           <p>Coupons you generate will appear here.</p>
         </div> : <ul className="ep-coupon-history-list">
-          {items.map(coupon => <li key={coupon.id} className="ep-coupon-history-row">
-            <img className="ep-golden-coupon" src={goldenCoupon} width={80} height={52} alt="" />
-            <div className="ep-coupon-history-info">
-              <div className="ep-history-code-line">
-                <code>{coupon.coupon_code}</code>
-                {coupon.id === latestId && <span className="ep-history-latest">Latest</span>}
+          {items.map(coupon => {
+            const expired = Boolean(coupon.is_used || coupon.status === 'EXPIRED');
+            return <li key={coupon.id} className="ep-coupon-history-row">
+              <img className="ep-golden-coupon" src={goldenCoupon} width={80} height={52} alt="" />
+              <div className="ep-coupon-history-info">
+                <div className="ep-history-code-line">
+                  <code>{coupon.coupon_code}</code>
+                  {expired
+                    ? <span className="ep-history-expired">Expired</span>
+                    : coupon.id === latestId && <span className="ep-history-latest">Latest</span>}
+                </div>
+                <time dateTime={coupon.created_at}>{formatDate(coupon.created_at)}</time>
               </div>
-              <time dateTime={coupon.created_at}>{formatDate(coupon.created_at)}</time>
-            </div>
-            <CouponCopy code={coupon.coupon_code} label={`Copy coupon ${coupon.coupon_code}`} />
-          </li>)}
+              {expired
+                ? <span className="ep-history-expired">Used</span>
+                : <CouponCopy code={coupon.coupon_code} label={`Copy coupon ${coupon.coupon_code}`} />}
+            </li>;
+          })}
         </ul>}
       </div>
       <footer className={initialLoading ? 'ep-coupon-history-footer ep-history-footer-loading' : 'ep-coupon-history-footer'}>

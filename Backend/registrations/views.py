@@ -1,4 +1,5 @@
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import hmac
 import json
 import logging
 import re
@@ -7,6 +8,7 @@ import string
 from urllib.parse import parse_qs, urlparse
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -15,9 +17,10 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from applicants.models import Applicant, ApplicantBankDetails
+from applicants.models import Applicant, ApplicantBankDetails, UserNotification
 
 from .models import (
+    AffiliateCommissionTransaction,
     AffiliateEarningsWallet,
     AffiliateLink,
     AffiliateLinkAction,
@@ -1001,3 +1004,234 @@ class RazorpayXWebhookView(APIView):
 
         apply_payout_status_to_withdrawal(withdrawal.id, payout_entity)
         return Response({"success": True, "matched": True}, status=status.HTTP_200_OK)
+
+
+# ==========================================
+# AFFILIATE COMMISSION CREDIT API (ECOMMERCE DISPATCH WEBHOOK)
+# ==========================================
+
+def _has_valid_affiliate_sync_key(request):
+    expected_key = (getattr(settings, "AFFILIATE_SYNC_API_KEY", "") or "").strip()
+    supplied_key = (request.headers.get("X-ZayloPe-Affiliate-Key", "") or "").strip()
+    return bool(
+        expected_key
+        and supplied_key
+        and hmac.compare_digest(supplied_key, expected_key)
+    )
+
+
+class AffiliateCommissionCreditView(APIView):
+    """
+    POST /api/v1/registrations/affiliate/commissions/credit/
+    Idempotently credits an affiliate's ZayloPe earnings wallet when an
+    affiliate-referred Ecommerce order is dispatched.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        expected_key = (getattr(settings, "AFFILIATE_SYNC_API_KEY", "") or "").strip()
+        if not expected_key:
+            return Response(
+                {
+                    "success": False,
+                    "message": "AFFILIATE_SYNC_API_KEY is not configured.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if not _has_valid_affiliate_sync_key(request):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Unauthorized affiliate commission request.",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        data = request.data if isinstance(request.data, dict) else {}
+        order_number = str(data.get("order_number") or "").strip()[:80]
+        if not order_number:
+            return Response(
+                {"success": False, "message": "order_number is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_amount = data.get("commission_amount")
+        if raw_amount in (None, ""):
+            raw_amount = data.get("amount")
+
+        try:
+            amount = Decimal(str(raw_amount)).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            return Response(
+                {"success": False, "message": "Invalid commission_amount."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if amount <= Decimal("0.00"):
+            return Response(
+                {
+                    "success": False,
+                    "message": "commission_amount must be greater than 0.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        membership_id = str(data.get("membership_id") or "").strip()
+        unique_id = str(data.get("unique_id") or data.get("ref") or "").strip()
+
+        affiliate_link = None
+        if unique_id:
+            link_qs = AffiliateLink.objects.select_related(
+                "membership", "membership__applicant"
+            ).filter(unique_id__iexact=unique_id)
+            if membership_id:
+                link_qs = link_qs.filter(membership__membership_id__iexact=membership_id)
+            affiliate_link = link_qs.first()
+            if affiliate_link is None and membership_id:
+                affiliate_link = (
+                    AffiliateLink.objects.select_related(
+                        "membership", "membership__applicant"
+                    )
+                    .filter(unique_id__iexact=unique_id)
+                    .first()
+                )
+
+        membership = None
+        if membership_id:
+            membership = (
+                Membership.objects.select_related("applicant")
+                .filter(membership_id__iexact=membership_id)
+                .first()
+            )
+        if membership is None and affiliate_link is not None:
+            membership = affiliate_link.membership
+
+        if membership is None or membership.applicant_id is None:
+            return Response(
+                {"success": False, "message": "Affiliate membership not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            with transaction.atomic():
+                existing = (
+                    AffiliateCommissionTransaction.objects.select_for_update()
+                    .filter(order_number=order_number)
+                    .first()
+                )
+                if existing is not None:
+                    wallet = AffiliateEarningsWallet.objects.filter(
+                        applicant=existing.applicant
+                    ).first()
+                    return Response(
+                        {
+                            "success": True,
+                            "credited": False,
+                            "duplicate": True,
+                            "order_number": order_number,
+                            "membership_id": membership.membership_id,
+                            "amount": f"{existing.amount:.2f}",
+                            "available_balance": (
+                                f"{wallet.available_balance:.2f}" if wallet else "0.00"
+                            ),
+                            "total_earnings": (
+                                f"{wallet.total_earnings:.2f}" if wallet else "0.00"
+                            ),
+                        },
+                        status=status.HTTP_200_OK,
+                    )
+
+                wallet, _ = AffiliateEarningsWallet.objects.get_or_create(
+                    applicant=membership.applicant
+                )
+                locked_wallet = AffiliateEarningsWallet.objects.select_for_update().get(
+                    pk=wallet.pk
+                )
+
+                AffiliateCommissionTransaction.objects.create(
+                    wallet=locked_wallet,
+                    applicant=membership.applicant,
+                    affiliate_link=affiliate_link,
+                    order_number=order_number,
+                    amount=amount,
+                )
+
+                locked_wallet.total_earnings = (
+                    locked_wallet.total_earnings or Decimal("0.00")
+                ) + amount
+                locked_wallet.available_balance = (
+                    locked_wallet.available_balance or Decimal("0.00")
+                ) + amount
+                locked_wallet.save(
+                    update_fields=[
+                        "total_earnings",
+                        "available_balance",
+                        "updated_at",
+                    ]
+                )
+        except IntegrityError:
+            existing = AffiliateCommissionTransaction.objects.filter(
+                order_number=order_number
+            ).first()
+            wallet = (
+                AffiliateEarningsWallet.objects.filter(
+                    applicant=existing.applicant
+                ).first()
+                if existing
+                else None
+            )
+            return Response(
+                {
+                    "success": True,
+                    "credited": False,
+                    "duplicate": True,
+                    "order_number": order_number,
+                    "membership_id": membership.membership_id,
+                    "amount": f"{existing.amount:.2f}" if existing else f"{amount:.2f}",
+                    "available_balance": (
+                        f"{wallet.available_balance:.2f}" if wallet else "0.00"
+                    ),
+                    "total_earnings": (
+                        f"{wallet.total_earnings:.2f}" if wallet else "0.00"
+                    ),
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        user_model = get_user_model()
+        recipient_user = (
+            user_model.objects.filter(email__iexact=membership.applicant.email)
+            .order_by("id")
+            .first()
+        )
+        if recipient_user is not None:
+            UserNotification.objects.create(
+                recipient=recipient_user,
+                title="Affiliate Commission Credited",
+                message=(
+                    f"₹{amount:.2f} commission has been credited to your earnings wallet "
+                    f"for dispatched order #{order_number}."
+                ),
+                category="commission",
+                action_label="View Wallet",
+                action_route="/dashboard/wallet",
+            )
+
+        return Response(
+            {
+                "success": True,
+                "credited": True,
+                "duplicate": False,
+                "order_number": order_number,
+                "membership_id": membership.membership_id,
+                "amount": f"{amount:.2f}",
+                "available_balance": f"{locked_wallet.available_balance:.2f}",
+                "total_earnings": f"{locked_wallet.total_earnings:.2f}",
+            },
+            status=status.HTTP_201_CREATED,
+        )

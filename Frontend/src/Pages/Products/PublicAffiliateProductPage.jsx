@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import API from '../../Services/api';
 import Navbar from '../../Components/Navbar/Navbar';
 import Footer from '../../Components/Footer/Footer';
 import { products as demoCatalog } from '../Dashboard/mocks/productCatalogMockData';
@@ -34,20 +35,63 @@ export default function PublicAffiliateProductPage() {
     if (invalidMemberQuery) return undefined;
 
     const timeout = setTimeout(() => controller.abort(), 45_000);
+    const isDemoLink = searchParams.get('demo') === '1';
+
+    const resolveBackendReferral = async (catalog) => {
+      if (membershipId && uniqueId && !isDemoLink) {
+        try {
+          const { data } = await API.get(
+            `registrations/affiliate/resolve/${encodeURIComponent(membershipId)}/${encodeURIComponent(uniqueId)}/`,
+            {
+              params: { product: queryProductId },
+              signal: controller.signal,
+              skipAuth: true,
+            },
+          );
+          if (data?.success) {
+            const matchedProduct =
+              catalog.find(item => String(item?.id) === String(data.product_id))
+              || { id: String(data.product_id), name: 'ZAYLO Product', price: 0 };
+            return {
+              status: 'resolved',
+              product: matchedProduct,
+              canonicalProductId: matchedProduct.id,
+              trackingRef: data.unique_id || uniqueId,
+              membershipId: data.membership_id || membershipId,
+              source: 'backend_referral',
+              error: null,
+            };
+          }
+        } catch (err) {
+          if (err?.response?.status && err.response.status < 500) {
+            return {
+              status: 'not_found',
+              product: null,
+              canonicalProductId: null,
+              trackingRef: uniqueId,
+              error: err.response?.data?.message || 'Invalid affiliate referral link.',
+            };
+          }
+        }
+      }
+      return resolvePublicProductDestination({
+        uniqueId,
+        membershipId,
+        queryProductId,
+        queryRef,
+        demo: isDemoLink,
+        catalog,
+      });
+    };
+
     loadCatalog({ signal: controller.signal })
+      .catch(() => [])
       .then(apiCatalog => {
         const mergedMap = new Map();
         for (const item of [...(Array.isArray(apiCatalog) ? apiCatalog : []), ...demoCatalog]) {
           if (item?.id && !mergedMap.has(item.id)) mergedMap.set(item.id, item);
         }
-        return resolvePublicProductDestination({
-          uniqueId,
-          membershipId,
-          queryProductId,
-          queryRef,
-          demo: searchParams.get('demo') === '1',
-          catalog: [...mergedMap.values()],
-        });
+        return resolveBackendReferral([...mergedMap.values()]);
       })
       .then(result => {
         if (active) setLookup({ key: resolutionKey, value: result });
@@ -74,9 +118,11 @@ export default function PublicAffiliateProductPage() {
     };
   }, [uniqueId, membershipId, queryProductId, queryRef, invalidMemberQuery, resolutionKey, retryNonce]);
 
-  const approvedStoreOrigin = resolveApprovedStoreUrl(import.meta.env.VITE_ZAYLO_STORE_URL || '');
+  const configuredStoreOrigin = resolveApprovedStoreUrl(import.meta.env.VITE_ZAYLO_STORE_URL || '');
+  const approvedStoreOrigin = configuredStoreOrigin || (!import.meta.env.VITE_ZAYLO_STORE_URL ? 'https://ecommerce-final-pearl-nu.vercel.app' : '');
   const product = resolution?.status === 'resolved' ? resolution.product : null;
   const trackingRef = resolution?.trackingRef || '';
+  const resolvedMembershipId = resolution?.membershipId || membershipId || '';
   const info = productPresentation(product);
   let approvedProductUrl = '';
   if (product?.productUrl) {
@@ -87,15 +133,36 @@ export default function PublicAffiliateProductPage() {
     }
   }
 
+  const buildStoreRedirectUrl = () => {
+    if ((!approvedStoreOrigin && !approvedProductUrl) || resolution?.status !== 'resolved' || !product?.id) return '';
+    const baseDestination = approvedProductUrl || `${approvedStoreOrigin}/product/${encodeURIComponent(product.id)}`;
+    try {
+      const target = new URL(baseDestination);
+      if (target.pathname.startsWith('/products/')) {
+        target.pathname = target.pathname.replace(/^\/products\//, '/product/');
+      }
+      if (trackingRef) {
+        target.searchParams.set('aff_token', trackingRef);
+        target.searchParams.set('ref', trackingRef);
+      }
+      if (resolvedMembershipId) {
+        target.searchParams.set('aff_member', resolvedMembershipId);
+      }
+      if (info.isDemo && !resolvedMembershipId) {
+        target.searchParams.set('demo', '1');
+      }
+      return target.href;
+    } catch {
+      return '';
+    }
+  };
+
+  const storeRedirectUrl = buildStoreRedirectUrl();
+
   useEffect(() => {
-    if ((!approvedStoreOrigin && !approvedProductUrl) || resolution?.status !== 'resolved' || !product?.id) return;
-    const destination = approvedProductUrl || `${approvedStoreOrigin}/products/${encodeURIComponent(product.id)}`;
-    const separator = destination.includes('?') ? '&' : '?';
-    const refQuery = trackingRef ? `${separator}ref=${encodeURIComponent(trackingRef)}&demo=1` : `${separator}demo=1`;
-    window.location.replace(
-      destination + refQuery,
-    );
-  }, [approvedStoreOrigin, approvedProductUrl, resolution?.status, product?.id, trackingRef]);
+    if (!storeRedirectUrl) return;
+    window.location.replace(storeRedirectUrl);
+  }, [storeRedirectUrl]);
 
   return (
     <>

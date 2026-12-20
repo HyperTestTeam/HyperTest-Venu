@@ -1,8 +1,9 @@
 
 from django.contrib import admin
 from .models import (
-    Registration,
+    AffiliateCommissionTransaction,
     AffiliateEarningsWallet,
+    Registration,
     Withdrawal,
 )
 
@@ -68,4 +69,26 @@ class WithdrawalAdmin(admin.ModelAdmin):
     readonly_fields = (
         'created_at',
         'updated_at',
+    )
+
+
+@admin.register(AffiliateCommissionTransaction)
+class AffiliateCommissionTransactionAdmin(admin.ModelAdmin):
+
+    list_display = (
+        'order_number',
+        'applicant',
+        'amount',
+        'affiliate_link',
+        'created_at',
+    )
+
+    search_fields = (
+        'order_number',
+        'applicant__full_name',
+        'applicant__email',
+    )
+
+    readonly_fields = (
+        'created_at',
     )

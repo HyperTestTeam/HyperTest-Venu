@@ -8,6 +8,7 @@ from .views import (
     AffiliateLinkView,
     AffiliateLinkActionView,
     PublicAffiliateReferralView,
+    AffiliateCommissionCreditView,
     GeneratedCouponView,
 )
 
@@ -58,6 +59,13 @@ urlpatterns = [
         'affiliate/resolve/<str:membership_id>/<str:unique_id>/',
         PublicAffiliateReferralView.as_view(),
         name='public-affiliate-referral'
+    ),
+
+    # Internal affiliate commission credit after Ecommerce order dispatch
+    path(
+        'affiliate/commissions/credit/',
+        AffiliateCommissionCreditView.as_view(),
+        name='affiliate-commission-credit'
     ),
 
     path(

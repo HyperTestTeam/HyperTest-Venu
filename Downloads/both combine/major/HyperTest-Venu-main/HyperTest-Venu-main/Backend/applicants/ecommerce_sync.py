@@ -155,17 +155,23 @@ def _group_announcements(items):
     return list(batches.values())
 
 
-def _deliver_batch(batch, only_affiliates=False):
+def _batch_targets_affiliate(batch):
     roles = batch["roles"]
     audiences = batch["audiences"]
     affiliate_roles = {"affiliate", "zp-affiliate"}
-    targets_affiliate = bool((roles & affiliate_roles) or ("zp-affiliate" in audiences))
+    return bool((roles & affiliate_roles) or ("zp-affiliate" in audiences))
 
-    # Customer-only announcements from Ecommerce should not be sent to ZayloPe users.
-    if audiences == {"customer"} and not targets_affiliate:
+
+def _deliver_batch(batch, only_affiliates=False):
+    roles = batch["roles"]
+    audiences = batch["audiences"]
+    targets_affiliate = _batch_targets_affiliate(batch)
+
+    # Announcements that never targeted any ZP-Affiliate belong only in Ecommerce.
+    if not targets_affiliate:
         return 0
 
-    if only_affiliates and not targets_affiliate:
+    if only_affiliates and "customer" in roles and "zp-affiliate" not in audiences:
         return 0
 
     target_audience = (
@@ -174,32 +180,39 @@ def _deliver_batch(batch, only_affiliates=False):
         else "ALL"
     )
 
-    explicit_recipients = None
-    if target_audience == "AFFILIATES" and batch["emails"]:
-        explicit_recipients = resolve_broadcast_recipients(
-            recipient_emails=sorted(batch["emails"])
-        )
+    recipients = resolve_broadcast_recipients(
+        target_audience=target_audience,
+        recipient_emails=sorted(batch["emails"])
+        if target_audience == "AFFILIATES" and batch["emails"]
+        else None,
+    )
+    if not recipients:
+        return 0
 
     with transaction.atomic():
-        if NotificationBroadcast.objects.filter(
+        existing = NotificationBroadcast.objects.filter(
             external_source="ecommerce",
             external_key=batch["key"],
-        ).exists():
-            return 0
-        broadcast = NotificationBroadcast.objects.create(
-            title=batch["title"],
-            message=batch["message"],
-            category="system",
-            action_label="Explore Zaylo Store",
-            action_route="/dashboard/store",
-            image_url=batch["image_url"],
-            external_source="ecommerce",
-            external_key=batch["key"],
-            target_audience=target_audience,
-        )
+        ).first()
+        if existing is not None:
+            if existing.deliveries.exists():
+                return 0
+            broadcast = existing
+        else:
+            broadcast = NotificationBroadcast.objects.create(
+                title=batch["title"],
+                message=batch["message"],
+                category="system",
+                action_label="Explore Zaylo Store",
+                action_route="/dashboard/store",
+                image_url=batch["image_url"],
+                external_source="ecommerce",
+                external_key=batch["key"],
+                target_audience=target_audience,
+            )
         deliver_broadcast_notifications(
             broadcast=broadcast,
-            recipients=explicit_recipients,
+            recipients=recipients,
         )
         return 1
 
@@ -274,16 +287,26 @@ def sync_ecommerce_announcements(force=False):
             if not batches:
                 return {"configured": True, "synced": 0}
 
-            existing_keys = set(
+            non_affiliate_keys = [
+                batch["key"] for batch in batches if not _batch_targets_affiliate(batch)
+            ]
+            if non_affiliate_keys:
+                NotificationBroadcast.objects.filter(
+                    external_source="ecommerce",
+                    external_key__in=non_affiliate_keys,
+                ).delete()
+
+            delivered_keys = set(
                 NotificationBroadcast.objects.filter(
                     external_source="ecommerce",
                     external_key__in=[batch["key"] for batch in batches],
+                    deliveries__isnull=False,
                 ).values_list("external_key", flat=True)
             )
 
             synced_count = 0
             for batch in batches:
-                if batch["key"] in existing_keys:
+                if batch["key"] in delivered_keys or not _batch_targets_affiliate(batch):
                     continue
                 synced_count += _deliver_batch(batch, only_affiliates=cfg["only_affiliates"])
 

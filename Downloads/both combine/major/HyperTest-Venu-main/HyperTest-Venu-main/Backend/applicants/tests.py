@@ -621,10 +621,32 @@ class NotificationAndEcommerceSyncTests(APITestCase):
 
     @patch("applicants.ecommerce_sync.requests.get")
     def test_pull_sync_and_frontend_notification_contract(self, mock_get):
+        from .ecommerce_sync import _compute_batch_key
+        from .models import NotificationBroadcast, UserNotification
+
+        # Pre-seed an accidentally synced legacy customer announcement to verify cleanup
+        stale = NotificationBroadcast.objects.create(
+            title="saadddasnd",
+            message="Legacy customer notice with target_audience=all.",
+            external_source="ecommerce",
+            external_key=_compute_batch_key(
+                "saadddasnd",
+                "Legacy customer notice with target_audience=all.",
+                "2026-12-17T09:29:00Z",
+            ),
+            target_audience="ALL",
+        )
+        UserNotification.objects.create(
+            broadcast=stale,
+            recipient=self.affiliate_user,
+            title=stale.title,
+            message=stale.message,
+        )
+
         mock_get.return_value = _mock_response(
             200,
             {
-                "total": 3,
+                "total": 5,
                 "announcements": [
                     {
                         "id": 1,
@@ -638,6 +660,16 @@ class NotificationAndEcommerceSyncTests(APITestCase):
                     },
                     {
                         "id": 2,
+                        "title": "saadddasnd",
+                        "message": "Legacy customer notice with target_audience=all.",
+                        "recipient_email": "shopper@zaylo.test",
+                        "recipient_role": "customer",
+                        "target_audience": "all",
+                        "image": None,
+                        "created_at": "2026-12-17T09:29:00Z",
+                    },
+                    {
+                        "id": 3,
                         "title": "Personal Affiliate Bonus",
                         "message": "Just for Affiliate One.",
                         "recipient_email": "aff@zaylope.test",
@@ -647,11 +679,21 @@ class NotificationAndEcommerceSyncTests(APITestCase):
                         "created_at": "2026-12-20T00:12:00Z",
                     },
                     {
-                        "id": 3,
+                        "id": 4,
                         "title": "Store Holiday Notice",
                         "message": "For all users.",
                         "recipient_email": "shopper@zaylo.test",
                         "recipient_role": "customer",
+                        "target_audience": "all",
+                        "image": None,
+                        "created_at": "2026-12-20T00:15:00Z",
+                    },
+                    {
+                        "id": 5,
+                        "title": "Store Holiday Notice",
+                        "message": "For all users.",
+                        "recipient_email": "aff@zaylope.test",
+                        "recipient_role": "zp-affiliate",
                         "target_audience": "all",
                         "image": None,
                         "created_at": "2026-12-20T00:15:00Z",

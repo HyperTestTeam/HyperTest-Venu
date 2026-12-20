@@ -20,6 +20,7 @@ from .models import (
     AffiliateCommissionTransaction,
     AffiliateEarningsWallet,
     AffiliateLink,
+    AffiliateLinkAction,
     Membership,
     Withdrawal,
 )
@@ -426,3 +427,65 @@ class AffiliateCommissionCreditTests(APITestCase):
         self.assertEqual(res.data["membership_id"], self.membership.membership_id)
         wallet = AffiliateEarningsWallet.objects.get(applicant=self.applicant)
         self.assertEqual(wallet.total_earnings, Decimal("75.00"))
+
+
+class AffiliateLinkClickTrackingTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="click.tester@example.com",
+            email="click.tester@example.com",
+            password="StrongPassword123!",
+        )
+        self.applicant = Applicant.objects.create(
+            full_name="Click Tester",
+            mobile_number="9876543212",
+            email="click.tester@example.com",
+            role="ZP-Affiliate",
+            email_verified=True,
+        )
+        self.payment = Payment.objects.create(
+            applicant=self.applicant,
+            amount=Decimal("599.00"),
+            currency="INR",
+            status="SUCCESSFUL",
+        )
+        self.membership = Membership.objects.create(
+            applicant=self.applicant,
+            payment=self.payment,
+            status="ACTIVE",
+        )
+        self.link = AffiliateLink.objects.create(
+            membership=self.membership,
+            product_id="ZAYLO-CLICK-1",
+            variant_id="",
+            unique_id="clickTok1234",
+            affiliate_url=f"https://hyper-test-venu.vercel.app/r/{self.membership.membership_id}/clickTok1234?product=ZAYLO-CLICK-1",
+        )
+
+    def test_public_resolve_increments_click_count_and_links_api_reports_totals(self):
+        resolve_url = reverse(
+            "public-affiliate-referral",
+            args=[self.membership.membership_id, self.link.unique_id],
+        )
+        res1 = self.client.get(resolve_url, {"product": "ZAYLO-CLICK-1"})
+        self.assertEqual(res1.status_code, status.HTTP_200_OK)
+        self.assertEqual(res1.data["click_count"], 1)
+
+        res2 = self.client.get(resolve_url, {"product": "ZAYLO-CLICK-1"})
+        self.assertEqual(res2.status_code, status.HTTP_200_OK)
+        self.assertEqual(res2.data["click_count"], 2)
+
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.click_count, 2)
+        self.assertEqual(
+            AffiliateLinkAction.objects.filter(
+                affiliate_link=self.link, action_type="CLICK"
+            ).count(),
+            2,
+        )
+
+        self.client.force_authenticate(user=self.user)
+        links_res = self.client.get(reverse("affiliate-links"))
+        self.assertEqual(links_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(links_res.data["summary"]["total_clicks"], 2)
+        self.assertEqual(links_res.data["links"][0]["click_count"], 2)

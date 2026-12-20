@@ -53,6 +53,9 @@ function normalizeSavedLink(raw) {
     variant_id: typeof raw.variant_id === 'string' ? raw.variant_id.trim() : '',
     unique_id: typeof raw.unique_id === 'string' ? raw.unique_id.trim() : '',
     affiliate_url: url,
+    click_count: Number.isFinite(Number(raw.click_count)) && Number(raw.click_count) >= 0 ? Math.trunc(Number(raw.click_count)) : 0,
+    order_count: Number.isFinite(Number(raw.order_count)) && Number(raw.order_count) >= 0 ? Math.trunc(Number(raw.order_count)) : 0,
+    commission_earned: Number.isFinite(Number(raw.commission_earned)) && Number(raw.commission_earned) >= 0 ? Number(raw.commission_earned) : 0,
     created_at: typeof raw.created_at === 'string' && raw.created_at.trim() ? raw.created_at.trim() : null,
     updated_at: typeof raw.updated_at === 'string' && raw.updated_at.trim() ? raw.updated_at.trim() : null,
   };
@@ -170,8 +173,16 @@ export function createSavedAffiliateLinksStore({
           normalized = [merged, ...normalized.filter(item => String(item.id) !== String(update.id))];
         }
         const completedAt = now();
+        const rawSummary = data.summary && typeof data.summary === 'object' ? data.summary : null;
         cachedEntry = {
           links: normalized,
+          summary: rawSummary
+            ? {
+                total_clicks: Math.max(0, Math.trunc(Number(rawSummary.total_clicks) || 0)),
+                total_orders: Math.max(0, Math.trunc(Number(rawSummary.total_orders) || 0)),
+                total_commission: Math.max(0, Number(rawSummary.total_commission) || 0),
+              }
+            : null,
           savedAt: completedAt,
         };
         lastError = '';
@@ -222,8 +233,14 @@ export function createSavedAffiliateLinksStore({
     }
     const previous = cachedEntry.links.find(item => String(item.id) === String(normalized.id));
     normalized.created_at ||= previous?.created_at || null;
+    if (previous) {
+      if (!normalized.click_count && previous.click_count) normalized.click_count = previous.click_count;
+      if (!normalized.order_count && previous.order_count) normalized.order_count = previous.order_count;
+      if (!normalized.commission_earned && previous.commission_earned) normalized.commission_earned = previous.commission_earned;
+    }
     const existing = cachedEntry.links.filter(item => String(item.id) !== String(normalized.id));
     cachedEntry = {
+      ...cachedEntry,
       links: [normalized, ...existing],
       savedAt: cachedEntry.savedAt,
     };
@@ -253,6 +270,7 @@ export function createSavedAffiliateLinksStore({
     if (!creds.token || !creds.email?.trim() || (activeIdentity && creds.identity !== activeIdentity)) {
       return {
         links: [],
+        summary: null,
         loading: false,
         refreshing: false,
         error: '',
@@ -266,6 +284,7 @@ export function createSavedAffiliateLinksStore({
 
     return {
       links: hasLoaded ? cachedEntry.links : [],
+      summary: hasLoaded ? cachedEntry.summary ?? null : null,
       loading: pending && !hasLoaded,
       refreshing: pending,
       error: lastError,

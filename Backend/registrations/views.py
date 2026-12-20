@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models import Count, F, Sum
 from django.utils import timezone
 
 from rest_framework import status
@@ -104,7 +105,12 @@ def _is_valid_production_affiliate_url(affiliate_url, membership_id, unique_id, 
     return query.get("product") == [product_id]
 
 
-def _serialize_affiliate_link(link, membership_id):
+def _serialize_affiliate_link(
+    link,
+    membership_id,
+    order_count=0,
+    commission_earned=Decimal("0.00"),
+):
     return {
         "id": link.id,
         "membership_id": membership_id,
@@ -112,6 +118,9 @@ def _serialize_affiliate_link(link, membership_id):
         "variant_id": link.variant_id,
         "unique_id": link.unique_id,
         "affiliate_url": link.affiliate_url,
+        "click_count": int(getattr(link, "click_count", 0) or 0),
+        "order_count": int(order_count or 0),
+        "commission_earned": f"{Decimal(str(commission_earned or 0)):.2f}",
         "created_at": link.created_at,
         "updated_at": link.updated_at,
     }
@@ -142,14 +151,60 @@ class AffiliateLinkView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        links = AffiliateLink.objects.filter(membership=membership).order_by("-created_at")
+        links = list(
+            AffiliateLink.objects.filter(membership=membership).order_by("-created_at")
+        )
+        per_link_rows = (
+            AffiliateCommissionTransaction.objects.filter(
+                applicant=applicant,
+                affiliate_link__isnull=False,
+            )
+            .values("affiliate_link_id")
+            .annotate(
+                order_count=Count("id"),
+                commission_total=Sum("amount"),
+            )
+        )
+        per_link_stats = {
+            row["affiliate_link_id"]: (
+                int(row["order_count"] or 0),
+                row["commission_total"] or Decimal("0.00"),
+            )
+            for row in per_link_rows
+        }
+        overall_stats = AffiliateCommissionTransaction.objects.filter(
+            applicant=applicant
+        ).aggregate(
+            total_orders=Count("id"),
+            total_commission=Sum("amount"),
+        )
+        total_clicks = sum(int(getattr(item, "click_count", 0) or 0) for item in links)
+        total_orders = int(overall_stats.get("total_orders") or 0)
+        total_commission = overall_stats.get("total_commission") or Decimal("0.00")
+
+        serialized_links = []
+        for item in links:
+            order_count, commission_earned = per_link_stats.get(
+                item.id, (0, Decimal("0.00"))
+            )
+            serialized_links.append(
+                _serialize_affiliate_link(
+                    item,
+                    membership.membership_id,
+                    order_count=order_count,
+                    commission_earned=commission_earned,
+                )
+            )
+
         return Response(
             {
                 "success": True,
-                "links": [
-                    _serialize_affiliate_link(item, membership.membership_id)
-                    for item in links
-                ],
+                "links": serialized_links,
+                "summary": {
+                    "total_clicks": total_clicks,
+                    "total_orders": total_orders,
+                    "total_commission": f"{Decimal(str(total_commission)):.2f}",
+                },
             },
             status=status.HTTP_200_OK,
         )
@@ -408,12 +463,22 @@ class PublicAffiliateReferralView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        AffiliateLink.objects.filter(pk=affiliate_link.pk).update(
+            click_count=F("click_count") + 1
+        )
+        AffiliateLinkAction.objects.create(
+            affiliate_link=affiliate_link,
+            action_type="CLICK",
+        )
+        affiliate_link.refresh_from_db(fields=["click_count"])
+
         return Response(
             {
                 "success": True,
                 "membership_id": membership.membership_id,
                 "product_id": affiliate_link.product_id,
                 "unique_id": affiliate_link.unique_id,
+                "click_count": int(affiliate_link.click_count or 0),
             },
             status=status.HTTP_200_OK,
         )

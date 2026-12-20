@@ -434,6 +434,7 @@ class AffiliateLink(models.Model):
     )
 
     affiliate_url = models.TextField()
+    click_count = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -457,6 +458,7 @@ class AffiliateLinkAction(models.Model):
         ('WHATSAPP', 'WhatsApp Share'),
         ('SHARE', 'More Sharing Options'),
         ('COPY', 'Copy Link'),
+        ('CLICK', 'Link Click'),
     ]
 
     affiliate_link = models.ForeignKey(

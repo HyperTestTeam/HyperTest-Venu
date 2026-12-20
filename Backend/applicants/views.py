@@ -1223,6 +1223,7 @@ class AffiliateMembersExportView(APIView):
                 "full_name",
                 "email",
                 "mobile_number",
+                "role",
                 "gender",
                 "whatsapp_link",
                 "mobile_verified",

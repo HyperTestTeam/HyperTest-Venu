@@ -1,0 +1,109 @@
+.depth-text {
+    --dx: 0.35;
+    --dy: 0.35;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    padding: 6px 10px;
+    user-select: none;
+    cursor: default;
+}
+
+.depth-layer {
+    position: absolute;
+    left: 10px;
+    top: 6px;
+    display: inline-flex;
+    pointer-events: none;
+    transform: translate3d(
+        calc(var(--dx) * var(--depth) * 2.2px),
+        calc(var(--dy) * var(--depth) * 2.2px),
+        0
+    );
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.depth-layer-5 {
+    color: #d1fae5;
+}
+
+.depth-layer-4 {
+    color: #a7f3d0;
+}
+
+.depth-layer-3 {
+    color: #6ee7b7;
+}
+
+.depth-layer-2 {
+    color: #34d399;
+}
+
+.depth-layer-1 {
+    color: #10b981;
+}
+
+.depth-face {
+    position: relative;
+    z-index: 6;
+    display: inline-flex;
+    transform: translate3d(
+        calc(var(--dx) * -1.5px),
+        calc(var(--dy) * -1.5px),
+        0
+    );
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    text-shadow: 0 2px 10px rgba(4, 78, 55, 0.12);
+}
+
+.depth-prefix {
+    color: #111827;
+}
+
+.depth-accent {
+    color: #008a5c;
+}
+
+.depth-text-light {
+    font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
+    font-size: 34px;
+    padding: 4px 0;
+}
+
+.depth-text-light .depth-layer {
+    left: 0;
+    top: 4px;
+}
+
+.depth-text-light .depth-prefix {
+    color: #ffffff;
+}
+
+.depth-text-light .depth-accent {
+    color: #6ee7b7;
+}
+
+.depth-text-light .depth-layer-5 { color: rgba(6, 78, 59, 0.35); }
+.depth-text-light .depth-layer-4 { color: rgba(4, 120, 87, 0.45); }
+.depth-text-light .depth-layer-3 { color: rgba(16, 185, 129, 0.45); }
+.depth-text-light .depth-layer-2 { color: rgba(52, 211, 153, 0.45); }
+.depth-text-light .depth-layer-1 { color: rgba(110, 231, 183, 0.55); }
+
+@media (prefers-reduced-motion: reduce) {
+    .depth-layer,
+    .depth-face {
+        transition: none;
+        transform: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .depth-text {
+        font-size: 32px;
+    }
+}

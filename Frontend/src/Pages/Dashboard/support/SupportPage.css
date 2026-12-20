@@ -1,0 +1,25 @@
+.zp-contact-page { width: 100%; min-width: 0; container-type: inline-size; color: var(--zp-text-primary, #142820); }
+.zp-contact-page *, .zp-contact-page *::before, .zp-contact-page *::after { box-sizing: border-box; }
+.zp-contact-page :is(h1,h2,p) { margin: 0; }
+.zp-contact-page svg { flex-shrink: 0; stroke-width: 1.8; }
+.zp-contact-top { text-align: center; margin-bottom: 16px; }
+.zp-contact-page .zp-contact-top h1 { color: var(--zp-forest, #083d31); text-align: center; font-size: clamp(26px, 3cqi, 32px); line-height: 1.3; letter-spacing: -.6px; min-width: 0; }
+.zp-contact-card { width: 100%; max-width: 760px; margin-inline: auto; min-width: 0; padding: 24px; background: var(--zp-surface, #fff); border: 1px solid var(--zp-border, #dce7df); border-radius: 16px; }
+.zp-contact-page .zp-contact-card h2 { color: var(--zp-forest, #083d31); font-size: clamp(20px, 2.5cqi, 24px); line-height: 1.4; text-align: center; letter-spacing: -.4px; margin-bottom: 22px; }
+.zp-contact-page a:focus-visible { outline: 3px solid var(--zp-emerald, #008f63); outline-offset: 3px; }
+.zp-customer-support { container-type: inline-size; }
+.zp-customer-support .zp-contact-headset { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 14px; background: var(--zp-mint, #dceedd); color: var(--zp-forest, #083d31); }
+.zp-contact-page .zp-customer-support h2 { margin: 0 auto 6px; }
+.zp-customer-support .zp-contact-description { text-align: center; color: var(--zp-muted, #385346); font-size: 14px; line-height: 1.6; }
+.zp-customer-support .zp-contact-methods { margin-block: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+.zp-customer-support .zp-contact-method { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 120px; padding: 16px; border: 1px solid var(--zp-border, #dce7df); border-radius: 12px; background: var(--zp-warm, #f5f8f2); color: var(--zp-accent-text, #006644); text-align: center; text-decoration: none; }
+.zp-contact-page .zp-contact-method h3 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--zp-forest, #083d31); }
+.zp-customer-support .zp-contact-method span { width: 100%; min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
+.zp-customer-support .zp-contact-method:hover { border-color: var(--zp-control-border, #8aa99a); background: var(--zp-mint, #dceedd); }
+.zp-customer-support .zp-contact-method:focus-visible { outline: 3px solid var(--zp-emerald, #008f63); outline-offset: 3px; }
+.zp-contact-page .zp-customer-support .zp-contact-security { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 12px 16px; border-radius: 12px; background: var(--zp-warm, #f5f8f2); color: var(--zp-muted, #385346); text-align: center; }
+.zp-contact-page .zp-contact-security h3 { margin: 0; font-size: 13px; line-height: 1.5; color: var(--zp-forest, #083d31); }
+.zp-contact-page .zp-contact-security p { font-size: 12px; line-height: 1.7; }
+@container (max-width: 330px) { .zp-customer-support .zp-contact-methods { grid-template-columns: minmax(0,1fr); } }
+@container (max-width: 540px) { .zp-contact-card { padding: 16px; } }
+@container (max-width: 360px) { .zp-contact-page .zp-contact-top h1 { font-size: 24px; } }

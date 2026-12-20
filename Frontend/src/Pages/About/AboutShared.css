@@ -1,0 +1,72 @@
+/* About-scoped values from the reference public layout and token styles. */
+
+.about-page {
+  --zp-forest: #083d31;
+  --zp-emerald: #008f63;
+  --zp-lime: #d4f578;
+  --zp-warm: #f5f8f2;
+  --zp-ink: #142820;
+  --zp-border: #dce7df;
+  --zp-surface: #fff;
+  --zp-mint: #dceedd;
+  --zp-accent-text: #006644;
+  --zp-text-primary: #142820;
+  --zp-text-secondary: #273e33;
+  --zp-muted: #385346;
+  --zp-on-dark-primary: #fff;
+  --zp-on-dark-muted: #dbeef0;
+  --zp-on-dark-accent: #d4f578;
+  --zp-control-border: #8aa99a;
+  --zp-control-radius: 9px;
+  --zp-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --zp-font-heading: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --zp-container: 1240px;
+  --zp-space-gutter: clamp(18px, 3.4vw, 48px);
+  --zp-section-padding-block: clamp(44px, 4.2vw, 64px);
+  --zp-section-label-size: 22px;
+  --zp-section-label-weight: 700;
+  --zp-section-label-spacing: .5px;
+  --zp-section-label-line-height: 1.35;
+  --zp-step-num-size: 24px;
+  --zp-step-num-weight: 700;
+  --zp-step-num-size-sm: 20px;
+  --zp-card-title-size: 20px;
+  --zp-card-title-weight: 700;
+  --zp-card-title-line-height: 1.35;
+  --zp-body-size: 16px;
+  --zp-body-line-height: 1.65;
+  --zp-supporting-size: 15px;
+  --zp-supporting-line-height: 1.6;
+  --zp-ease: cubic-bezier(.2, .8, .2, 1);
+  --zp-dur-press: 100ms;
+  --zp-dur-hover: 160ms;
+  --zp-dur-card-hover: 250ms;
+  --zp-dur-card-enter: 420ms;
+  --zp-dur-section-enter: 480ms;
+  --zp-reveal-distance: 14px;
+  --zp-hover-lift: -4px;
+}
+
+.about-page .about-container {
+  width: min(var(--zp-container), calc(100% - var(--zp-space-gutter) * 2));
+  margin-inline: auto;
+}
+
+@media (max-width: 1024px) {
+  .about-page {
+    --zp-section-label-size: 20px;
+    --zp-step-num-size: 22px;
+    --zp-section-padding-block: clamp(38px, 4vw, 52px);
+  }
+}
+
+@media (max-width: 768px) {
+  .about-page {
+    --zp-section-label-size: 18px;
+    --zp-step-num-size: 20px;
+    --zp-section-padding-block: clamp(32px, 3.8vw, 42px);
+    --zp-reveal-distance: 10px;
+    --zp-dur-card-enter: 340ms;
+    --zp-dur-section-enter: 380ms;
+  }
+}

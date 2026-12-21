@@ -302,6 +302,7 @@ export function createAccountSessionStore({
       return data;
     } catch (error) {
       if (isCanceledOrStale(error) || epochAtStart !== sessionEpoch || activeIdentity !== creds.identity) {
+        if (requestConfig?._authValidation === true) throw error;
         return null;
       }
       if (isAuthInvalidError(error)) {
@@ -332,6 +333,7 @@ export function createAccountSessionStore({
       return data;
     } catch (error) {
       if (isCanceledOrStale(error) || epochAtStart !== sessionEpoch || activeIdentity !== creds.identity) {
+        if (requestConfig?._authValidation === true) throw error;
         return null;
       }
       if (isAuthInvalidError(error)) {

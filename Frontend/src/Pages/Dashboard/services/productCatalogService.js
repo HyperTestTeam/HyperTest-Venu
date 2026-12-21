@@ -82,14 +82,12 @@ export function resolveProductDestinationUrl(value) {
   return url ? url.href : '';
 }
 
-function resolveGalleryEntries(source) {
-  const list = Array.isArray(source) ? source : typeof source === 'string' ? source.split(',') : [];
+export function extractApiGallery(raw) {
+  const list = Array.isArray(raw?.product_images) ? raw.product_images : [];
   const seen = new Set();
   const resolved = [];
   for (const entry of list) {
-    const rawUrl = typeof entry === 'string'
-      ? entry
-      : entry?.image ?? entry?.image_url ?? entry?.image_file ?? entry?.url ?? entry?.src ?? '';
+    const rawUrl = entry && typeof entry === 'object' ? entry.image : '';
     const valid = resolveProductImage(rawUrl);
     if (valid && !seen.has(valid)) {
       seen.add(valid);
@@ -99,30 +97,14 @@ function resolveGalleryEntries(source) {
   return resolved;
 }
 
-export function extractApiGallery(raw) {
-  const primary = resolveGalleryEntries(raw?.product_images);
-  if (primary.length > 0) return primary;
-  const secondary = resolveGalleryEntries(raw?.images);
-  if (secondary.length > 0) return secondary;
-  // Catalog APIs in the wild commonly expose one primary image under one of
-  // these names. Keep this mapping frontend-only and still validate every URL.
-  return resolveGalleryEntries([
-    raw?.image_url,
-    raw?.imageUrl,
-    raw?.product_image_url,
-    raw?.productImageUrl,
-    raw?.image,
-    raw?.thumbnail,
-    raw?.thumbnail_url,
-    raw?.image_file,
-  ].filter(Boolean));
-}
-
 export function extractApiProductImage(raw) { return extractApiGallery(raw)[0] || ''; }
 
 export function getProductGalleryImages(product) {
   if (!product || typeof product !== 'object') return [];
   if (product.isApiProduct) {
+    if (Array.isArray(product.product_images)) {
+      return extractApiGallery(product);
+    }
     const seen = new Set();
     const resolved = [];
     const candidates = Array.isArray(product.gallery) && product.gallery.length
@@ -135,11 +117,7 @@ export function getProductGalleryImages(product) {
         resolved.push(valid);
       }
     }
-    if (resolved.length > 0) return resolved;
-    if (product.product_images !== undefined || product.images !== undefined) {
-      return extractApiGallery(product);
-    }
-    return [];
+    return resolved;
   }
   const candidates = Array.isArray(product.gallery) && product.gallery.length
     ? product.gallery
@@ -152,11 +130,7 @@ export function getProductGalleryImages(product) {
       resolved.push(item.trim());
     }
   }
-  if (resolved.length > 0) return resolved;
-  const fallbackAsset = product.assetId
-    ? `/affiliate/products/${product.assetId}.svg`
-    : product.id ? `/affiliate/products/${product.id}.svg` : '';
-  return fallbackAsset ? [fallbackAsset] : [];
+  return resolved;
 }
 
 export function getPrimaryProductImage(product) {
@@ -202,11 +176,14 @@ export function normalizeApiProduct(raw, { now = Date.now() } = {}) {
     category, categoryKey: normalizeSearchText(category), categoryRawId: categoryInfo.id,
     subCategory: subCategoryInfo.name, subCategoryRawId: subCategoryInfo.id,
     productType: text(raw.product_type),
+    collection: parseTaxonomyField(raw.collection).name,
     name: text(raw.product_name) || 'Untitled Zaylo product', slug: text(raw.slug), sku: String(raw.product_id || id),
     brand: text(raw.brand), description: text(raw.description),
     qualityFabricType: text(raw.quality_fabric_type || raw.fabric_type || raw.fabric || raw.material),
     material: text(raw.material || raw.material_type),
     sizes: text(raw.sizes || raw.available_sizes || raw.size),
+    ...(raw.specifications && typeof raw.specifications === 'object' ? { specifications: raw.specifications } : {}),
+    ...(raw.attributes && typeof raw.attributes === 'object' ? { attributes: raw.attributes } : {}),
     image: gallery[0] || '', gallery, imageRevision: now, sellingPrice, price, original, discountPercentage, rate,
     commissionType: commissionInfo.commissionType, commissionValue: commissionInfo.commissionValue, backendEarnings: commissionInfo.backendEarnings, earningsAmount,
     color: CATEGORY_TINTS[normalizeSearchText(category)] || '#f4f7f5',

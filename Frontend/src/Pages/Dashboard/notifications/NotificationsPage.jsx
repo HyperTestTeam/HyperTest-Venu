@@ -116,10 +116,11 @@ export default function NotificationsPage() {
       <button type="button" onClick={phase === 'error' ? retry : notificationState.loadCount}>Try again</button>
     </div>}
     {phase === 'ready' && !page?.items.length && <div className="nc-message" role="status">
-      <Bell /><h2>{filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}</h2>
+      <MotionArtwork kind="noNotifications" size={64} /><h2>{filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}</h2>
     </div>}
-    {phase === 'loading-more' && <p className="nc-message" role="status">Loading more notifications…</p>}
+    {phase === 'loading-more' && <LoadingFeedback scope="inline" kind="notifications" label="Loading more notifications…" />}
     {phase === 'ready' && page?.nextCursor && <button type="button" className="nc-more" disabled={saving}
       onClick={() => notificationState.loadPage(filter, page.nextCursor)}>Load more</button>}
   </section>;
 }
+import { MotionArtwork, LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';

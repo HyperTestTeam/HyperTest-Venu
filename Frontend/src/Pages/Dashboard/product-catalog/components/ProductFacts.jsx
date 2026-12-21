@@ -24,7 +24,7 @@ export default function ProductFacts({ specs }) {
         return (
           <div className="zp-product-spec" key={key}>
             <dt>
-              <Icon size={16} aria-hidden="true" />
+              <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
               <span>{label}</span>
             </dt>
             <dd>{value}</dd>

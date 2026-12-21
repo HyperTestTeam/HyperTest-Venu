@@ -1,0 +1,22 @@
+.zp-motion-art { --motion-size: 64px; display: inline-flex; align-items: center; justify-content: center; width: var(--motion-size); height: var(--motion-size); flex: none; vertical-align: middle; line-height: 0; }
+.zp-motion-art > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.zp-motion-art[data-motion-asset="startup-indicator"] { width: 80px; height: 36px; }
+.zp-loading-feedback { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; min-width: 0; padding: 24px 16px; color: #385346; font: 400 14px/1.5 "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; text-align: center; }
+.zp-loading-feedback--page { min-height: clamp(240px, calc(100dvh - 240px), 560px); }
+.zp-loading-feedback--page .zp-motion-art { --motion-size: 96px; }
+.af-main:has(> .af-page-content > .zp-loading-feedback--page) { display: grid; align-self: stretch; }
+.af-page-content:has(> .zp-loading-feedback--page) { display: grid; }
+.af-page-content > .zp-loading-feedback--page { min-height: 240px; }
+.zp-loading-feedback--inline { display: inline-flex; flex-direction: row; width: auto; padding: 0; gap: 8px; font: inherit; }
+.zp-loading-feedback--inline .zp-motion-art { --motion-size: 20px; }
+.zp-loading-feedback--startup { padding: 0; }
+.zp-app-loading { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 100svh; padding: 24px; background: #fff; }
+.saas-page-enter:has(.auth-session-status), .saas-page-enter:has(.zp-app-loading) { animation: none; opacity: 1; transform: none; }
+.zp-feedback-art { --motion-size: 64px; }
+.zp-product-art .zp-gallery-previous { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.zp-product-art .zp-gallery-previous img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.zp-product-art .zp-gallery-previous + .zp-art-skeleton { display: none; }
+.zp-product-art:has(.zp-gallery-previous) > .zp-art-img { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .zp-motion-art *, .zp-motion-art *::before, .zp-motion-art *::after { animation: none !important; transition: none !important; }
+}

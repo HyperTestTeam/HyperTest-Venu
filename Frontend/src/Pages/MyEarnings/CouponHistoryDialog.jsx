@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, History, LoaderCircle, RefreshCw, Ticket, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History, LoaderCircle, RefreshCw, X } from 'lucide-react';
 import { Skeleton } from '../../Components/Loading/SectionSkeleton';
 import AffiliateDialog from '../Dashboard/components/AffiliateDialog';
 import { getPaginationItems, paginateItems } from '../Dashboard/product-catalog/paginationHelpers';
@@ -77,7 +77,7 @@ export default function CouponHistoryDialog({ resource, coupons, revision, onlin
             <Skeleton className="ep-history-copy-skeleton" />
           </li>)}
         </ul> : !items.length ? <div className="ep-coupon-history-state">
-          <span className="ep-icon-tile ep-icon-gold"><Ticket size={20} strokeWidth={1.75} aria-hidden="true" /></span>
+          <MotionArtwork kind="noCoupons" size={64} />
           <h3>No coupons generated yet</h3>
           <p>Coupons you generate will appear here.</p>
         </div> : <ul className="ep-coupon-history-list">
@@ -120,3 +120,4 @@ export default function CouponHistoryDialog({ resource, coupons, revision, onlin
     </>}
   </AffiliateDialog>;
 }
+import { MotionArtwork } from '../../Components/Loading/LoadingFeedback';

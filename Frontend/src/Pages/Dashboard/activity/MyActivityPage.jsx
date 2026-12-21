@@ -374,7 +374,7 @@ function ActivityContent({
             aria-label="Refresh saved affiliate links"
             aria-busy={Boolean(linksState.refreshing && online)}
           >
-            <RefreshCw size={16} className={linksState.refreshing && online ? 'af-spinning' : undefined} aria-hidden="true" />
+            {linksState.refreshing && online ? <MotionArtwork kind="refresh" size={20} /> : <RefreshCw size={16} aria-hidden="true" />}
             <span>Refresh</span>
           </button>
           <details className="af-export-menu">
@@ -589,12 +589,12 @@ function ActivityContent({
           </div>
         ) : !online && !linksState.hasLoaded ? (
           <div className="af-activity-empty-table">
-            <WifiOff size={22} aria-hidden="true" />
+            <MotionArtwork kind="offline" size={64} />
             <p>Reconnect to the internet to load your saved affiliate links.</p>
           </div>
         ) : enrichedLinks.length === 0 ? (
           <div className="af-activity-empty-table">
-            <Link2 size={22} aria-hidden="true" />
+            <MotionArtwork kind="noLinks" size={64} />
             <strong>Your first earning link starts here.</strong>
             <p>Explore products, copy a link and share it with others. Your product links will appear here automatically once added to your account.</p>
             <Link to={affiliatePath('store')} className="af-empty-link-btn">
@@ -699,3 +699,4 @@ function ActivityContent({
     </div>
   );
 }
+import { MotionArtwork } from '../../../Components/Loading/LoadingFeedback';

@@ -13,16 +13,18 @@
 .af-sidebar-shell .af-dashboard-body { display:grid; grid-template-columns:var(--af-sidebar-width) minmax(0,1fr); align-items:start; gap:24px; padding:16px 24px 20px; transition:grid-template-columns 200ms ease; }
 .af-sidebar-shell .af-main { grid-column:2; margin:0; padding:0; min-width:0; }
 .af-sidebar-shell .af-header>.brand { width:auto; flex:none; }
-.af-sidebar-shell .af-shared-footer { padding:0 24px 24px calc(var(--af-sidebar-width) + 48px); }
+.af-sidebar-shell .af-shared-footer { width:100%; margin:0; padding:0; }
 .af-sidebar-shell .af-sidebar {
   display: flex;
   flex-direction: column;
-  position: fixed;
-  top: calc(var(--af-header-height, 72px) + 16px);
-  left: 24px;
+  position: sticky;
+  top: calc(var(--af-header-height) + var(--af-rail-gap));
+  left: auto;
   z-index: 28;
   width: var(--af-sidebar-width);
-  max-height: calc(100dvh - var(--af-header-height, 72px) - 32px);
+  height: auto;
+  max-height: calc(100vh - var(--af-header-height) - var(--af-rail-gap) - var(--af-rail-gap));
+  max-height: calc(100dvh - var(--af-header-height) - var(--af-rail-gap) - var(--af-rail-gap));
   padding: 12px 0;
   border: 1px solid var(--af-border, #e3e9e5);
   border-radius: 14px;
@@ -225,8 +227,7 @@
     --af-nav-row-height: 48px;
   }
   .af-sidebar-shell .af-dashboard-body { gap: 16px; padding-inline: 16px; }
-  .af-sidebar-shell .af-shared-footer { padding-left: 104px; padding-right: 16px; }
-  .af-sidebar-shell .af-sidebar { left: 16px; padding: 10px 0 8px; gap: 10px; }
+  .af-sidebar-shell .af-sidebar { padding: 10px 0 8px; gap: 10px; }
   .af-sidebar-shell .af-sidebar-account { margin: 0 8px; padding: 4px 0; border-color: transparent; background: transparent; }
   .af-sidebar-shell .af-sidebar-avatar { width: 38px; height: 38px; flex-basis: 38px; }
   .af-sidebar-shell .af-sidebar-navigation { padding: 8px 8px 0; gap: 10px; }
@@ -258,7 +259,7 @@
   .af-sidebar-shell .af-main { grid-column: 1; }
   .af-sidebar-shell .af-sidebar { display: none; }
   .af-sidebar-shell .af-menu-toggle { display: grid !important; place-items: center; min-width: 44px; min-height: 44px; }
-  .af-sidebar-shell .af-shared-footer { padding: 0 10px 80px; }
+  .af-sidebar-shell .af-shared-footer { padding: 0 0 max(80px, env(safe-area-inset-bottom, 0px)); }
   .af-sidebar-shell dialog.af-dialog.af-navigation-dialog {
     width: min(304px, calc(100vw - 20px));
     max-width: calc(100vw - 20px);

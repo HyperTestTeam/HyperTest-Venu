@@ -38,6 +38,7 @@ export function getProductSpecifications(product) {
   const materialValue = fabricOrMaterial || explicitMaterial;
   const sizeValue = typeof product.sizes === 'string' ? product.sizes.trim() : '';
   const productType = typeof product.productType === 'string' ? product.productType.trim() : '';
+  const collection = typeof product.collection === 'string' ? product.collection.trim() : '';
   const brandValue = typeof product.brand === 'string' ? product.brand.trim() : '';
 
   const materialLabel = domain === 'jewellery'
@@ -48,21 +49,59 @@ export function getProductSpecifications(product) {
 
   const sizeLabel = domain === 'clothing' ? 'Available sizes' : 'Size';
 
+  const formatSpecValue = value => {
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+    if (typeof value === 'string') return value.trim();
+    return '';
+  };
+
+  const formatSpecLabel = rawKey => String(rawKey || '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .trim()
+    .replace(/^./, char => char.toUpperCase());
+
   const specs = [
+    { key: 'category', label: 'Category', value: formatSpecValue(product.category), domain },
     { key: 'material', label: materialLabel, value: materialValue, domain },
     ...(explicitMaterial && fabricOrMaterial && explicitMaterial.toLowerCase() !== fabricOrMaterial.toLowerCase()
       ? [{ key: 'secondaryMaterial', label: 'Base material', value: explicitMaterial, domain }]
       : []),
     { key: 'size', label: sizeLabel, value: sizeValue, domain },
-    ...(productType && !/^regular product$/i.test(productType)
-      ? [{ key: 'collection', label: 'Collection', value: productType, domain }]
+    ...(collection || (productType && !/^regular product$/i.test(productType))
+      ? [{ key: 'collection', label: 'Collection', value: collection || productType, domain }]
       : []),
     ...(brandValue && !/^zaylo$/i.test(brandValue)
       ? [{ key: 'brand', label: 'Brand', value: brandValue, domain }]
       : []),
   ];
 
-  return specs.filter(spec => typeof spec.value === 'string' && spec.value.trim().length > 0);
+  const dynamicSource = product.specifications ?? product.attributes;
+  const seenKeys = new Set(specs.filter(spec => formatSpecValue(spec.value)).map(spec => spec.label.toLowerCase()));
+  if (Array.isArray(dynamicSource)) {
+    dynamicSource.forEach((entry, index) => {
+      if (!entry || typeof entry !== 'object') return;
+      const label = formatSpecLabel(entry.label ?? entry.name ?? entry.key);
+      const value = formatSpecValue(entry.value);
+      if (label && value && !seenKeys.has(label.toLowerCase())) {
+        seenKeys.add(label.toLowerCase());
+        specs.push({ key: `attr-${entry.key ?? index}`, label, value, domain });
+      }
+    });
+  } else if (dynamicSource && typeof dynamicSource === 'object') {
+    Object.entries(dynamicSource).forEach(([rawKey, rawValue]) => {
+      const label = formatSpecLabel(rawKey);
+      const value = formatSpecValue(rawValue);
+      if (label && value && !seenKeys.has(label.toLowerCase())) {
+        seenKeys.add(label.toLowerCase());
+        specs.push({ key: `attr-${rawKey}`, label, value, domain });
+      }
+    });
+  }
+
+  return specs
+    .map(spec => ({ ...spec, value: formatSpecValue(spec.value) }))
+    .filter(spec => spec.value.length > 0);
 }
 
 export function productPresentation(product) {

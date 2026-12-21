@@ -798,11 +798,12 @@ export default function ProductCatalogPage({
         <div className="zs-heading-row">
           <h1 id="zs-store-title">{config.title}</h1>
           <p className="zs-heading-count" role="status" aria-live="polite">
+            {refreshing && catalog.length > 0 && <MotionArtwork kind="refresh" size={18} />}
             {isInitialLoading
               ? 'Loading products'
               : error && !catalog.length
                 ? 'Products unavailable'
-                : `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}`}
+                : `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}${refreshing && catalog.length > 0 ? ' · Updating' : ''}`}
           </p>
         </div>
         )}
@@ -1117,7 +1118,7 @@ export default function ProductCatalogPage({
         (hasResettableFilters || Boolean(queryText.trim()) || (page === 'store' && collectionHasProducts))
           ? (
             <div className="af-empty zs-empty-state" role="status">
-              <Search size={32} aria-hidden="true" />
+              <MotionArtwork kind="noResults" size={64} />
               <h2>No matching products</h2>
               <p>
                 {activeCategory
@@ -1471,3 +1472,4 @@ export default function ProductCatalogPage({
     </section>
   );
 }
+import { MotionArtwork } from '../../../Components/Loading/LoadingFeedback';

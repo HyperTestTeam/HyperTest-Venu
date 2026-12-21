@@ -3,8 +3,11 @@ import { revalidateAffiliateProduct } from '../services/productCatalogService.js
 import { affiliateLinkService } from '../services/affiliateLinkService';
 import { isProductEligible, productSharingRestriction } from '../services/demoAffiliateLinkProvider';
 
+const isRetryableAffiliateError = result =>
+  typeof result?.errorCode === 'string' && result.errorCode.startsWith('affiliate_');
+
 const recoverable = result =>
-  result?.canRetry && result?.errorCode !== 'affiliate_request_failed'
+  result?.canRetry && !isRetryableAffiliateError(result)
     ? { ...result, status: 'idle' }
     : result;
 
@@ -121,15 +124,19 @@ export function useAffiliateLink({
         }
         return result;
       })
-      .catch(() => {
+      .catch(error => {
+        const ineligible = /no longer available for affiliate sharing/i.test(error?.message || '');
         const failed = {
           ...INITIAL_STATE,
-          status: 'idle',
+          status: 'unavailable',
           mode: 'unavailable',
           isDemo: Boolean(demoMode),
           productId: productId || null,
-          canRetry: true,
-          reason: 'Unable to prepare affiliate link. Please try again.',
+          canRetry: !ineligible,
+          errorCode: ineligible ? 'product_ineligible' : 'affiliate_request_failed',
+          reason: ineligible
+            ? 'This product is no longer available for affiliate sharing.'
+            : 'Unable to prepare your link. Please try again.',
         };
         if (mountedRef.current && identityKeyRef.current === startKey) {
           setAsyncResult({ key: startKey, state: failed });

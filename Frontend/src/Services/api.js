@@ -145,7 +145,9 @@ API.interceptors.response.use(response => { assertCurrent(response.config); retu
     if (getStoredRefreshToken()) {
       const token = await refreshAuthSession(config.authToken);
       assertCurrent(config);
-      if (token) { config._retry = true; return API(config); }
+      const method = String(config.method || 'get').toLowerCase();
+      const safeToReplay = ['get', 'head', 'options'].includes(method);
+      if (token && safeToReplay) { config._retry = true; return API(config); }
     } else return rejectOrVerifySession(error);
   } else if (config?.authToken && config._retry && error.response?.status === 401) {
     if (config.authToken !== getStoredAuthToken()) throw stale();

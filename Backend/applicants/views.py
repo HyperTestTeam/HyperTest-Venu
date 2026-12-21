@@ -1,4 +1,3 @@
-
 from datetime import timedelta
 import logging
 import hmac
@@ -8,7 +7,14 @@ from django.utils import timezone
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import (
+    urlsafe_base64_encode,
+    urlsafe_base64_decode,
+)
 from django.db import transaction
 
 from rest_framework import generics, status
@@ -19,6 +25,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from .authentication import ExpiringSessionTokenAuthentication
+
 from .session_service import (
     SessionServiceError,
     build_auth_payload,
@@ -172,7 +179,7 @@ def _deliver_otp_email_or_error(
 
     except Exception as exc:
         logger.exception(
-            "%s OTP email delivery failed unexpectedly for %s (%s)",
+            "Unexpected %s OTP email error for %s (%s)",
             context_label.capitalize(),
             recipient_email,
             type(exc).__name__,
@@ -196,9 +203,7 @@ class ApplicantRegistrationView(generics.CreateAPIView):
     serializer_class = ApplicantSerializer
 
     def perform_create(self, serializer):
-
         with transaction.atomic():
-
             applicant = serializer.save()
 
             AffiliateEarningsWallet.objects.get_or_create(
@@ -206,11 +211,9 @@ class ApplicantRegistrationView(generics.CreateAPIView):
             )
 
     def create(self, request, *args, **kwargs):
-
         email = (request.data.get("email") or "").strip().lower()
 
         if email:
-
             existing_applicant = Applicant.objects.filter(
                 email__iexact=email
             ).first()
@@ -221,7 +224,6 @@ class ApplicantRegistrationView(generics.CreateAPIView):
                 and not existing_applicant.mobile_verified
                 and not existing_applicant.payments.exists()
             ):
-
                 serializer = self.get_serializer(
                     existing_applicant,
                     data=request.data,
@@ -230,7 +232,6 @@ class ApplicantRegistrationView(generics.CreateAPIView):
                 serializer.is_valid(raise_exception=True)
 
                 with transaction.atomic():
-
                     applicant = serializer.save()
 
                     AffiliateEarningsWallet.objects.get_or_create(
@@ -239,7 +240,7 @@ class ApplicantRegistrationView(generics.CreateAPIView):
 
                 return Response(
                     serializer.data,
-                    status=status.HTTP_200_OK
+                    status=status.HTTP_200_OK,
                 )
 
         return super().create(request, *args, **kwargs)
@@ -252,13 +253,12 @@ class ApplicantRegistrationView(generics.CreateAPIView):
 class OTPRequestView(APIView):
 
     def post(self, request):
-
         serializer = OTPRequestSerializer(data=request.data)
 
         if not serializer.is_valid():
             return Response(
                 serializer.errors,
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         applicant_id = serializer.validated_data["applicant_id"]
@@ -270,19 +270,19 @@ class OTPRequestView(APIView):
         except Applicant.DoesNotExist:
             return Response(
                 {"error": "Applicant not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         if verification_type == "mobile" and applicant.mobile_verified:
             return Response(
                 {"message": "Mobile number is already verified."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if verification_type == "email" and applicant.email_verified:
             return Response(
                 {"message": "Email is already verified."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         one_hour_ago = timezone.now() - timedelta(hours=1)
@@ -290,24 +290,21 @@ class OTPRequestView(APIView):
         recent_requests = ApplicantOTP.objects.filter(
             applicant=applicant,
             verification_type=verification_type,
-            created_at__gte=one_hour_ago
+            created_at__gte=one_hour_ago,
         ).count()
 
         if recent_requests >= 5:
             return Response(
-                {
-                    "error": "OTP request limit reached. Try again later."
-                },
-                status=status.HTTP_429_TOO_MANY_REQUESTS
+                {"error": "OTP request limit reached. Try again later."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
         latest_otp = ApplicantOTP.objects.filter(
             applicant=applicant,
-            verification_type=verification_type
+            verification_type=verification_type,
         ).order_by("-created_at").first()
 
         if latest_otp:
-
             cooldown_end = latest_otp.created_at + timedelta(seconds=60)
 
             if timezone.now() < cooldown_end:
@@ -318,7 +315,7 @@ class OTPRequestView(APIView):
                             "requesting another OTP."
                         )
                     },
-                    status=status.HTTP_429_TOO_MANY_REQUESTS
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
                 )
 
         if verification_type == "mobile":
@@ -326,9 +323,9 @@ class OTPRequestView(APIView):
                 {
                     "message": "SMS delivery is not configured yet.",
                     "verification_type": "mobile",
-                    "delivery_configured": False
+                    "delivery_configured": False,
                 },
-                status=status.HTTP_503_SERVICE_UNAVAILABLE
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
         otp = generate_otp()
@@ -369,9 +366,9 @@ class OTPRequestView(APIView):
                 "message": "OTP sent successfully to your registered email.",
                 "verification_type": "email",
                 "delivery_configured": True,
-                "expires_in_minutes": 5
+                "expires_in_minutes": 5,
             },
-            status=status.HTTP_200_OK
+            status=status.HTTP_200_OK,
         )
 
 
@@ -382,13 +379,12 @@ class OTPRequestView(APIView):
 class OTPVerifyView(APIView):
 
     def post(self, request):
-
         serializer = OTPVerifySerializer(data=request.data)
 
         if not serializer.is_valid():
             return Response(
                 serializer.errors,
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         applicant_id = serializer.validated_data["applicant_id"]
@@ -401,25 +397,25 @@ class OTPVerifyView(APIView):
         except Applicant.DoesNotExist:
             return Response(
                 {"error": "Applicant not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         if verification_type == "mobile" and applicant.mobile_verified:
             return Response(
                 {"message": "Mobile number is already verified."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if verification_type == "email" and applicant.email_verified:
             return Response(
                 {"message": "Email is already verified."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         otp_record = ApplicantOTP.objects.filter(
             applicant=applicant,
             verification_type=verification_type,
-            is_verified=False
+            is_verified=False,
         ).order_by("-created_at").first()
 
         if not otp_record:
@@ -427,27 +423,25 @@ class OTPVerifyView(APIView):
                 {
                     "error": "No active OTP found. Please request a new OTP."
                 },
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         success, message = validate_otp_record(
             otp_record,
-            entered_otp
+            entered_otp,
         )
 
         if not success:
             return Response(
                 {"error": message},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if verification_type == "mobile":
-
             applicant.mobile_verified = True
             applicant.save(update_fields=["mobile_verified"])
 
         elif verification_type == "email":
-
             applicant.email_verified = True
             applicant.save(update_fields=["email_verified"])
 
@@ -455,9 +449,9 @@ class OTPVerifyView(APIView):
             {
                 "message": message,
                 "verification_type": verification_type,
-                "verified": True
+                "verified": True,
             },
-            status=status.HTTP_200_OK
+            status=status.HTTP_200_OK,
         )
 
 
@@ -476,13 +470,12 @@ class OTPResendView(OTPRequestView):
 class LoginOTPRequestView(APIView):
 
     def post(self, request):
-
         email = (request.data.get("email") or "").strip().lower()
 
         if not email:
             return Response(
                 {"error": "Email address is required."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         applicants = Applicant.objects.filter(email__iexact=email)
@@ -490,7 +483,7 @@ class LoginOTPRequestView(APIView):
         if applicants.count() != 1:
             return Response(
                 {"error": "No unique applicant found with this email."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         applicant = applicants.first()
@@ -500,7 +493,7 @@ class LoginOTPRequestView(APIView):
                 {
                     "error": "Please verify your email during registration first."
                 },
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         one_hour_ago = timezone.now() - timedelta(hours=1)
@@ -508,30 +501,32 @@ class LoginOTPRequestView(APIView):
         recent_requests = ApplicantOTP.objects.filter(
             applicant=applicant,
             verification_type="email",
-            created_at__gte=one_hour_ago
+            created_at__gte=one_hour_ago,
         ).count()
 
         if recent_requests >= 5:
             return Response(
                 {"error": "OTP request limit reached. Please try again later."},
-                status=status.HTTP_429_TOO_MANY_REQUESTS
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
         latest_otp = ApplicantOTP.objects.filter(
             applicant=applicant,
-            verification_type="email"
+            verification_type="email",
         ).order_by("-created_at").first()
 
         if latest_otp:
-
             cooldown_end = latest_otp.created_at + timedelta(seconds=60)
 
             if timezone.now() < cooldown_end:
                 return Response(
                     {
-                        "error": "Please wait 60 seconds before requesting another OTP."
+                        "error": (
+                            "Please wait 60 seconds before "
+                            "requesting another OTP."
+                        )
                     },
-                    status=status.HTTP_429_TOO_MANY_REQUESTS
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
                 )
 
         otp = generate_otp()
@@ -540,7 +535,7 @@ class LoginOTPRequestView(APIView):
             applicant=applicant,
             verification_type="email",
             otp_hash=hash_otp(otp),
-            expires_at=get_otp_expiry()
+            expires_at=get_otp_expiry(),
         )
 
         error_response = _deliver_otp_email_or_error(
@@ -563,7 +558,7 @@ class LoginOTPRequestView(APIView):
 
         return Response(
             {"message": "Login OTP sent successfully."},
-            status=status.HTTP_200_OK
+            status=status.HTTP_200_OK,
         )
 
 
@@ -572,10 +567,14 @@ class LoginOTPRequestView(APIView):
 # =========================================================
 
 def _issue_applicant_auth_response(applicant, request=None):
-    """Create a persistent UserSession and return auth tokens + serialized user info."""
+    """Create a persistent UserSession and return auth tokens."""
 
     name_parts = (applicant.full_name or "").split()
-    first_name = name_parts[0] if name_parts else applicant.email.split("@")[0]
+    first_name = (
+        name_parts[0]
+        if name_parts
+        else applicant.email.split("@")[0]
+    )
 
     user, _ = User.objects.get_or_create(
         username=applicant.email.lower(),
@@ -620,14 +619,13 @@ class PasswordLoginView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-
         email = str(request.data.get("email") or "").strip().lower()
         password = request.data.get("password") or ""
 
         if not email or not password:
             return Response(
                 {"error": "Email and password are required."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         applicants = Applicant.objects.filter(email__iexact=email)
@@ -635,7 +633,7 @@ class PasswordLoginView(APIView):
         if applicants.count() != 1:
             return Response(
                 {"error": "Invalid email or password."},
-                status=status.HTTP_401_UNAUTHORIZED
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         applicant = applicants.first()
@@ -645,7 +643,7 @@ class PasswordLoginView(APIView):
                 {
                     "error": "Please verify your email during registration first."
                 },
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         user = User.objects.filter(
@@ -665,18 +663,18 @@ class PasswordLoginView(APIView):
                         "in your profile."
                     )
                 },
-                status=status.HTTP_401_UNAUTHORIZED
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         if not user.is_active:
             return Response(
                 {"error": "This account is inactive."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         return _issue_applicant_auth_response(
             applicant,
-            request=request
+            request=request,
         )
 
 
@@ -687,14 +685,13 @@ class PasswordLoginView(APIView):
 class LoginOTPVerifyView(APIView):
 
     def post(self, request):
-
         email = (request.data.get("email") or "").strip().lower()
         entered_otp = (request.data.get("otp") or "").strip()
 
         if not email or not entered_otp:
             return Response(
                 {"error": "Email and OTP are required."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         applicants = Applicant.objects.filter(email__iexact=email)
@@ -702,7 +699,7 @@ class LoginOTPVerifyView(APIView):
         if applicants.count() != 1:
             return Response(
                 {"error": "Applicant not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         applicant = applicants.first()
@@ -710,33 +707,36 @@ class LoginOTPVerifyView(APIView):
         if not applicant.email_verified:
             return Response(
                 {"error": "Email is not verified."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         otp_record = ApplicantOTP.objects.filter(
             applicant=applicant,
             verification_type="email",
-            is_verified=False
+            is_verified=False,
         ).order_by("-created_at").first()
 
         if not otp_record:
             return Response(
                 {"error": "No active OTP found. Request a new OTP."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         success, message = validate_otp_record(
             otp_record,
-            entered_otp
+            entered_otp,
         )
 
         if not success:
             return Response(
                 {"error": message},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        return _issue_applicant_auth_response(applicant, request=request)
+        return _issue_applicant_auth_response(
+            applicant,
+            request=request,
+        )
 
 
 # =========================================================
@@ -746,7 +746,6 @@ class LoginOTPVerifyView(APIView):
 class GoogleLoginView(APIView):
 
     def post(self, request):
-
         credential = (
             request.data.get("credential")
             or request.data.get("id_token")
@@ -788,7 +787,10 @@ class GoogleLoginView(APIView):
         if not applicants.exists():
             return Response(
                 {
-                    "error": "No account found with this Google email. Please complete registration.",
+                    "error": (
+                        "No account found with this Google email. "
+                        "Please complete registration."
+                    ),
                     "needs_registration": True,
                     "email": google_user["email"],
                     "name": google_user.get("name", ""),
@@ -810,7 +812,10 @@ class GoogleLoginView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        return _issue_applicant_auth_response(applicant, request=request)
+        return _issue_applicant_auth_response(
+            applicant,
+            request=request,
+        )
 
 
 # =========================================================
@@ -818,13 +823,11 @@ class GoogleLoginView(APIView):
 # =========================================================
 
 class TokenRefreshView(APIView):
-    """Rotate and renew expiring access + refresh tokens for an active persistent session."""
 
     authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
-
         refresh_token = (
             request.data.get("refresh_token")
             or request.data.get("refresh")
@@ -857,13 +860,11 @@ class TokenRefreshView(APIView):
 
 
 class LogoutView(APIView):
-    """Securely terminate the current server-side session and revoke its tokens."""
 
     authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
-
         revoked = False
 
         refresh_token = (
@@ -873,7 +874,10 @@ class LogoutView(APIView):
         )
 
         try:
-            auth_result = ExpiringSessionTokenAuthentication().authenticate(request)
+            auth_result = (
+                ExpiringSessionTokenAuthentication()
+                .authenticate(request)
+            )
 
         except AuthenticationFailed:
             auth_result = None
@@ -894,13 +898,21 @@ class LogoutView(APIView):
 
         django_user = getattr(request._request, "user", None)
 
-        if django_user is not None and getattr(django_user, "is_authenticated", False):
+        if (
+            django_user is not None
+            and getattr(django_user, "is_authenticated", False)
+        ):
             django_logout(request._request)
             revoked = True
 
         if not revoked:
             return Response(
-                {"error": "Authentication credentials were not provided or are invalid."},
+                {
+                    "error": (
+                        "Authentication credentials were not provided "
+                        "or are invalid."
+                    )
+                },
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
@@ -914,12 +926,10 @@ class LogoutView(APIView):
 
 
 class LogoutAllSessionsView(APIView):
-    """Revoke all active persistent sessions and tokens for the authenticated user."""
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-
         revoked_count = revoke_all_user_sessions(request.user)
 
         if (
@@ -939,10 +949,8 @@ class LogoutAllSessionsView(APIView):
 
 
 class SessionStatusView(APIView):
-    """Return current session metadata and expiry timestamps for the authenticated user."""
 
     def get(self, request):
-
         now = timezone.now()
         auth_obj = request.auth
         applicant = get_authenticated_applicant(request.user)
@@ -981,12 +989,18 @@ class SessionStatusView(APIView):
                     "expires_at": auth_obj.expires_at.isoformat(),
                     "expires_in": max(
                         0,
-                        int((auth_obj.expires_at - now).total_seconds())
+                        int((auth_obj.expires_at - now).total_seconds()),
                     ),
-                    "refresh_expires_at": auth_obj.refresh_expires_at.isoformat(),
+                    "refresh_expires_at": (
+                        auth_obj.refresh_expires_at.isoformat()
+                    ),
                     "refresh_expires_in": max(
                         0,
-                        int((auth_obj.refresh_expires_at - now).total_seconds())
+                        int(
+                            (
+                                auth_obj.refresh_expires_at - now
+                            ).total_seconds()
+                        ),
                     ),
                 }
             )
@@ -999,7 +1013,6 @@ class SessionStatusView(APIView):
 # =========================================================
 
 def get_authenticated_applicant(user):
-
     try:
         return Applicant.objects.get(email__iexact=user.email)
 
@@ -1017,13 +1030,12 @@ class MyAccountProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-
         applicant = get_authenticated_applicant(request.user)
 
         if not applicant:
             return Response(
                 {"error": "Applicant account not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         serializer = ApplicantProfileSerializer(applicant)
@@ -1035,7 +1047,6 @@ class MyAccountProfileView(APIView):
         membership_id = ""
 
         if membership and membership.status == "ACTIVE":
-
             if not membership.membership_id:
                 membership.save()
                 membership.refresh_from_db()
@@ -1045,27 +1056,23 @@ class MyAccountProfileView(APIView):
         profile_data = dict(serializer.data)
         profile_data["membership_id"] = membership_id
 
-        logger.info(
-            "MY ACCOUNT PROFILE API DATA: %s",
-            profile_data
-        )
+        logger.info("MY ACCOUNT PROFILE API DATA: %s", profile_data)
 
         return Response(profile_data)
 
     def patch(self, request):
-
         applicant = get_authenticated_applicant(request.user)
 
         if not applicant:
             return Response(
                 {"error": "Applicant account not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         serializer = ApplicantProfileSerializer(
             applicant,
             data=request.data,
-            partial=True
+            partial=True,
         )
 
         serializer.is_valid(raise_exception=True)
@@ -1073,13 +1080,12 @@ class MyAccountProfileView(APIView):
 
         membership = Membership.objects.filter(
             applicant=applicant,
-            status="ACTIVE"
+            status="ACTIVE",
         ).first()
 
         membership_id = ""
 
         if membership:
-
             if not membership.membership_id:
                 membership.save()
                 membership.refresh_from_db()
@@ -1089,10 +1095,12 @@ class MyAccountProfileView(APIView):
         profile_data = dict(serializer.data)
         profile_data["membership_id"] = membership_id
 
-        return Response({
-            "message": "Profile updated successfully.",
-            "profile": profile_data
-        })
+        return Response(
+            {
+                "message": "Profile updated successfully.",
+                "profile": profile_data,
+            }
+        )
 
 
 # =========================================================
@@ -1105,13 +1113,12 @@ class MyAccountAddressView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-
         applicant = get_authenticated_applicant(request.user)
 
         if not applicant:
             return Response(
                 {"error": "Applicant account not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         address, created = ApplicantAddress.objects.get_or_create(
@@ -1129,13 +1136,12 @@ class MyAccountAddressView(APIView):
         return self.save_address(request, partial=True)
 
     def save_address(self, request, partial=False):
-
         applicant = get_authenticated_applicant(request.user)
 
         if not applicant:
             return Response(
                 {"error": "Applicant account not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         address, created = ApplicantAddress.objects.get_or_create(
@@ -1145,16 +1151,18 @@ class MyAccountAddressView(APIView):
         serializer = ApplicantAddressSerializer(
             address,
             data=request.data,
-            partial=partial
+            partial=partial,
         )
 
         serializer.is_valid(raise_exception=True)
         serializer.save()
 
-        return Response({
-            "message": "Address saved successfully.",
-            "address": serializer.data
-        })
+        return Response(
+            {
+                "message": "Address saved successfully.",
+                "address": serializer.data,
+            }
+        )
 
 
 # =========================================================
@@ -1167,17 +1175,18 @@ class MyAccountNotificationView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-
         applicant = get_authenticated_applicant(request.user)
 
         if not applicant:
             return Response(
                 {"error": "Applicant account not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
-        preferences, created = ApplicantNotification.objects.get_or_create(
-            applicant=applicant
+        preferences, created = (
+            ApplicantNotification.objects.get_or_create(
+                applicant=applicant
+            )
         )
 
         serializer = ApplicantNotificationSerializer(preferences)
@@ -1185,32 +1194,35 @@ class MyAccountNotificationView(APIView):
         return Response(serializer.data)
 
     def patch(self, request):
-
         applicant = get_authenticated_applicant(request.user)
 
         if not applicant:
             return Response(
                 {"error": "Applicant account not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
-        preferences, created = ApplicantNotification.objects.get_or_create(
-            applicant=applicant
+        preferences, created = (
+            ApplicantNotification.objects.get_or_create(
+                applicant=applicant
+            )
         )
 
         serializer = ApplicantNotificationSerializer(
             preferences,
             data=request.data,
-            partial=True
+            partial=True,
         )
 
         serializer.is_valid(raise_exception=True)
         serializer.save()
 
-        return Response({
-            "message": "Notification preferences updated.",
-            "notifications": serializer.data
-        })
+        return Response(
+            {
+                "message": "Notification preferences updated.",
+                "notifications": serializer.data,
+            }
+        )
 
 
 # =========================================================
@@ -1223,10 +1235,6 @@ class MyAccountChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-
-        # Only new_password and confirm_password are required.
-        # Current password is not required.
-
         new_password = str(
             request.data.get("new_password") or ""
         )
@@ -1235,24 +1243,16 @@ class MyAccountChangePasswordView(APIView):
             request.data.get("confirm_password") or ""
         )
 
-        # -----------------------------------------
-        # VALIDATE NEW PASSWORD
-        # -----------------------------------------
-
         if not new_password:
             return Response(
-                {
-                    "error": "New password is required."
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "New password is required."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if not confirm_password:
             return Response(
-                {
-                    "error": "Confirm password is required."
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Confirm password is required."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if new_password != confirm_password:
@@ -1263,49 +1263,32 @@ class MyAccountChangePasswordView(APIView):
                         "do not match."
                     )
                 },
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # -----------------------------------------
-        # GET AUTHENTICATED USER
-        # -----------------------------------------
-
         user = request.user
-
-        # -----------------------------------------
-        # DJANGO PASSWORD VALIDATION
-        # -----------------------------------------
 
         try:
             validate_password(
                 new_password,
-                user=user
+                user=user,
             )
 
         except DjangoValidationError as exc:
             return Response(
-                {
-                    "error": list(exc.messages)
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": list(exc.messages)},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # -----------------------------------------
-        # SAVE NEW PASSWORD
-        # -----------------------------------------
-
         user.set_password(new_password)
-
-        user.save(
-            update_fields=["password"]
-        )
+        user.save(update_fields=["password"])
 
         return Response(
             {
                 "success": True,
-                "message": "Password updated successfully."
+                "message": "Password updated successfully.",
             },
-            status=status.HTTP_200_OK
+            status=status.HTTP_200_OK,
         )
 
 
@@ -1320,31 +1303,27 @@ class AffiliateMembersExportView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-
         expected_key = getattr(
             settings,
             "AFFILIATE_SYNC_API_KEY",
-            ""
+            "",
         )
 
         supplied_key = request.headers.get(
             "X-ZayloPe-Affiliate-Key",
-            ""
+            "",
         )
 
         if not expected_key or not supplied_key:
             return Response(
                 {"error": "Unauthorized access."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
-        if not hmac.compare_digest(
-            supplied_key,
-            expected_key
-        ):
+        if not hmac.compare_digest(supplied_key, expected_key):
             return Response(
                 {"error": "Unauthorized access."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         affiliates = Applicant.objects.filter(
@@ -1361,14 +1340,16 @@ class AffiliateMembersExportView(APIView):
                 "whatsapp_link",
                 "mobile_verified",
                 "email_verified",
-                "created_at"
+                "created_at",
             )
         )
 
-        return Response({
-            "count": len(results),
-            "results": results
-        })
+        return Response(
+            {
+                "count": len(results),
+                "results": results,
+            }
+        )
 
 
 # =========================================================
@@ -1381,25 +1362,31 @@ class AffiliateAnnouncementReceiveView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-
         expected_key = (
-            getattr(settings, "ZAYLOPE_ANNOUNCEMENT_API_KEY", "") or ""
+            getattr(
+                settings,
+                "ZAYLOPE_ANNOUNCEMENT_API_KEY",
+                "",
+            ) or ""
         ).strip()
 
         supplied_key = (
-            request.headers.get("X-ZayloPe-Announcement-Key", "") or ""
+            request.headers.get(
+                "X-ZayloPe-Announcement-Key",
+                "",
+            ) or ""
         ).strip()
 
         if not expected_key or not supplied_key:
             return Response(
                 {"error": "Unauthorized access."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         if not hmac.compare_digest(expected_key, supplied_key):
             return Response(
                 {"error": "Unauthorized access."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         data = request.data
@@ -1419,43 +1406,49 @@ class AffiliateAnnouncementReceiveView(APIView):
 
         except (TypeError, ValueError):
             return Response(
-                {"error": "Valid applicant and announcement IDs are required."},
-                status=status.HTTP_400_BAD_REQUEST
+                {
+                    "error": (
+                        "Valid applicant and announcement IDs are required."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if not title or not message:
             return Response(
                 {"error": "Title and message are required."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if len(title) > 200 or len(image_url) > 1000:
             return Response(
                 {"error": "Title or image URL is too long."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         applicant = Applicant.objects.filter(
             id=source_applicant_id,
-            role="ZP-Affiliate"
+            role="ZP-Affiliate",
         ).first()
 
         if not applicant:
             return Response(
                 {"error": "Eligible ZayloPe affiliate not found."},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         from .models import AffiliateAnnouncement
 
-        announcement, created = AffiliateAnnouncement.objects.get_or_create(
-            applicant=applicant,
-            source_announcement_id=source_announcement_id,
-            defaults={
-                "title": title,
-                "message": message,
-                "image_url": image_url,
-            }
+        announcement, created = (
+            AffiliateAnnouncement.objects.get_or_create(
+                applicant=applicant,
+                source_announcement_id=source_announcement_id,
+                defaults={
+                    "title": title,
+                    "message": message,
+                    "image_url": image_url,
+                },
+            )
         )
 
         return Response(
@@ -1464,7 +1457,11 @@ class AffiliateAnnouncementReceiveView(APIView):
                 "created": created,
                 "announcement_id": announcement.id,
             },
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+            status=(
+                status.HTTP_201_CREATED
+                if created
+                else status.HTTP_200_OK
+            ),
         )
 
 
@@ -1477,7 +1474,6 @@ class AffiliateAnnouncementListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get_applicant(self, request):
-
         applicant = get_authenticated_applicant(request.user)
 
         if not applicant or applicant.role != "ZP-Affiliate":
@@ -1486,7 +1482,6 @@ class AffiliateAnnouncementListView(APIView):
         return applicant
 
     def get(self, request):
-
         from .models import AffiliateAnnouncement
 
         applicant = self.get_applicant(request)
@@ -1494,7 +1489,7 @@ class AffiliateAnnouncementListView(APIView):
         if not applicant:
             return Response(
                 {"error": "Affiliate account not found."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         announcements = AffiliateAnnouncement.objects.filter(
@@ -1514,13 +1509,14 @@ class AffiliateAnnouncementListView(APIView):
             for item in announcements
         ]
 
-        return Response({
-            "count": len(results),
-            "results": results
-        })
+        return Response(
+            {
+                "count": len(results),
+                "results": results,
+            }
+        )
 
     def patch(self, request, announcement_id=None):
-
         from .models import AffiliateAnnouncement
 
         applicant = self.get_applicant(request)
@@ -1528,26 +1524,25 @@ class AffiliateAnnouncementListView(APIView):
         if not applicant:
             return Response(
                 {"error": "Affiliate account not found."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         if announcement_id is not None:
-
             announcement = AffiliateAnnouncement.objects.filter(
                 id=announcement_id,
-                applicant=applicant
+                applicant=applicant,
             ).first()
 
             if not announcement:
                 return Response(
                     {"error": "Announcement not found."},
-                    status=status.HTTP_404_NOT_FOUND
+                    status=status.HTTP_404_NOT_FOUND,
                 )
 
             if "is_read" not in request.data:
                 return Response(
                     {"error": "is_read field is required."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             value = request.data.get("is_read")
@@ -1555,30 +1550,33 @@ class AffiliateAnnouncementListView(APIView):
             if not isinstance(value, bool):
                 return Response(
                     {"error": "is_read must be true or false."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             announcement.is_read = value
             announcement.save(update_fields=["is_read"])
 
-            return Response({
-                "success": True,
-                "id": announcement.id,
-                "is_read": announcement.is_read
-            })
+            return Response(
+                {
+                    "success": True,
+                    "id": announcement.id,
+                    "is_read": announcement.is_read,
+                }
+            )
 
         updated = AffiliateAnnouncement.objects.filter(
             applicant=applicant,
-            is_read=False
+            is_read=False,
         ).update(is_read=True)
 
-        return Response({
-            "success": True,
-            "updated": updated
-        })
+        return Response(
+            {
+                "success": True,
+                "updated": updated,
+            }
+        )
 
     def delete(self, request, announcement_id=None):
-
         from .models import AffiliateAnnouncement
 
         applicant = self.get_applicant(request)
@@ -1586,7 +1584,7 @@ class AffiliateAnnouncementListView(APIView):
         if not applicant:
             return Response(
                 {"error": "Affiliate account not found."},
-                status=status.HTTP_403_FORBIDDEN
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         announcements = AffiliateAnnouncement.objects.filter(
@@ -1594,7 +1592,6 @@ class AffiliateAnnouncementListView(APIView):
         )
 
         if announcement_id is not None:
-
             announcement = announcements.filter(
                 id=announcement_id
             ).first()
@@ -1602,7 +1599,7 @@ class AffiliateAnnouncementListView(APIView):
             if not announcement:
                 return Response(
                     {"error": "Announcement not found."},
-                    status=status.HTTP_404_NOT_FOUND
+                    status=status.HTTP_404_NOT_FOUND,
                 )
 
             announcement.delete()
@@ -1611,7 +1608,357 @@ class AffiliateAnnouncementListView(APIView):
 
         deleted_count, _ = announcements.delete()
 
-        return Response({
-            "success": True,
-            "deleted": deleted_count
-        })
+        return Response(
+            {
+                "success": True,
+                "deleted": deleted_count,
+            }
+        )
+
+
+# =========================================================
+# FORGOT PASSWORD - REQUEST RESET LINK
+# POST /api/v1/applicants/forgot-password/
+# =========================================================
+
+class ForgotPasswordView(APIView):
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = str(
+            request.data.get("email") or ""
+        ).strip().lower()
+
+        # -----------------------------------------
+        # VALIDATE EMAIL
+        # -----------------------------------------
+
+        if not email:
+            return Response(
+                {"error": "Email address is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            validate_email(email)
+
+        except DjangoValidationError:
+            return Response(
+                {"error": "Please enter a valid email address."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # -----------------------------------------
+        # FIND VERIFIED APPLICANT AND ACTIVE USER
+        # -----------------------------------------
+
+        applicant = Applicant.objects.filter(
+            email__iexact=email,
+            email_verified=True,
+        ).first()
+
+        user = User.objects.filter(
+            username__iexact=email,
+            is_active=True,
+        ).first()
+
+        # -----------------------------------------
+        # EMAIL NOT REGISTERED
+        # -----------------------------------------
+
+        if not applicant or not user:
+            return Response(
+                {
+                    "error": "This email address is not registered."
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # -----------------------------------------
+        # GENERATE PASSWORD RESET TOKEN
+        # -----------------------------------------
+
+        uid = urlsafe_base64_encode(
+            force_bytes(user.pk)
+        )
+
+        token = default_token_generator.make_token(user)
+
+        frontend_url = settings.FRONTEND_URL.rstrip("/")
+
+        reset_link = (
+            f"{frontend_url}/reset-password"
+            f"?uid={uid}&token={token}"
+        )
+
+        # -----------------------------------------
+        # PREPARE RESET EMAIL
+        # -----------------------------------------
+
+        email_subject = "ZayloPe Password Reset"
+
+        email_message = (
+            f"Hello {applicant.full_name},\n\n"
+            "We received a request to reset your "
+            "ZayloPe account password.\n\n"
+            "Click the following link to set a new password:\n\n"
+            f"{reset_link}\n\n"
+            "This link expires in 30 minutes.\n\n"
+            "If you did not request a password reset, "
+            "please ignore this email.\n\n"
+            "Regards,\n"
+            "ZayloPe Team"
+        )
+
+        # -----------------------------------------
+        # SEND RESET EMAIL
+        # -----------------------------------------
+
+        try:
+            sent_count = send_otp_email(
+                subject=email_subject,
+                message=email_message,
+                recipient_email=applicant.email,
+                recipient_name=applicant.full_name,
+            )
+
+            if sent_count != 1:
+                logger.warning(
+                    "Unexpected password reset email delivery result."
+                )
+
+                return Response(
+                    {
+                        "error": (
+                            "Unable to send the reset link. "
+                            "Please try again."
+                        )
+                    },
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+
+        except (
+            BrevoRateLimitError,
+            BrevoConfigurationError,
+            BrevoAuthError,
+            BrevoDeliveryError,
+        ) as exc:
+            logger.warning(
+                "Password reset email delivery failed: %s",
+                type(exc).__name__,
+            )
+
+            return Response(
+                {
+                    "error": (
+                        "Unable to send the reset link. "
+                        "Please try again later."
+                    )
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        except Exception as exc:
+            logger.error(
+                "Unexpected password reset email error: %s",
+                type(exc).__name__,
+            )
+
+            return Response(
+                {
+                    "error": (
+                        "Unable to send the reset link. "
+                        "Please try again."
+                    )
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        # -----------------------------------------
+        # SUCCESS RESPONSE
+        # -----------------------------------------
+
+        return Response(
+            {
+                "message": (
+                    "Password reset link sent to your "
+                    "registered email address."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+# =========================================================
+# RESET PASSWORD - SAVE NEW PASSWORD
+# POST /api/v1/applicants/reset-password/
+# =========================================================
+
+class ResetPasswordView(APIView):
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        uid = str(
+            request.data.get("uid") or ""
+        ).strip()
+
+        token = str(
+            request.data.get("token") or ""
+        ).strip()
+
+        new_password = str(
+            request.data.get("new_password") or ""
+        )
+
+        confirm_password = str(
+            request.data.get("confirm_password") or ""
+        )
+
+        # -----------------------------------------
+        # VALIDATE RESET LINK
+        # -----------------------------------------
+
+        if not uid or not token:
+            return Response(
+                {
+                    "error": (
+                        "Invalid password reset link. "
+                        "Please request a new link."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # -----------------------------------------
+        # VALIDATE PASSWORD FIELDS
+        # -----------------------------------------
+
+        if not new_password or not confirm_password:
+            return Response(
+                {
+                    "error": (
+                        "New password and confirm password "
+                        "are required."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if new_password != confirm_password:
+            return Response(
+                {"error": "Passwords do not match."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # -----------------------------------------
+        # DECODE USER ID
+        # -----------------------------------------
+
+        try:
+            user_id = force_str(
+                urlsafe_base64_decode(uid)
+            )
+
+            user_id = int(user_id)
+
+            if user_id <= 0:
+                raise ValueError
+
+        except (
+            ValueError,
+            TypeError,
+            OverflowError,
+            UnicodeDecodeError,
+        ):
+            return Response(
+                {
+                    "error": (
+                        "Invalid password reset link. "
+                        "Please request a new link."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # -----------------------------------------
+        # VERIFY TOKEN AND UPDATE PASSWORD
+        # -----------------------------------------
+
+        with transaction.atomic():
+            user = User.objects.select_for_update().filter(
+                pk=user_id,
+                is_active=True,
+            ).first()
+
+            if not user:
+                return Response(
+                    {
+                        "error": (
+                            "Invalid or expired password reset link."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if not default_token_generator.check_token(user, token):
+                return Response(
+                    {
+                        "error": (
+                            "Invalid or expired password reset link. "
+                            "Please request a new link."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            applicant = Applicant.objects.filter(
+                email__iexact=user.username,
+                email_verified=True,
+            ).first()
+
+            if not applicant:
+                return Response(
+                    {"error": "Invalid password reset link."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # -----------------------------------------
+            # DJANGO PASSWORD VALIDATION
+            # -----------------------------------------
+
+            try:
+                validate_password(
+                    new_password,
+                    user=user,
+                )
+
+            except DjangoValidationError as exc:
+                return Response(
+                    {"error": list(exc.messages)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # -----------------------------------------
+            # SAVE NEW PASSWORD
+            # -----------------------------------------
+
+            user.set_password(new_password)
+            user.save(update_fields=["password"])
+
+            # Revoke existing sessions after reset.
+            revoke_all_user_sessions(user)
+
+        return Response(
+            {
+                "success": True,
+                "message": (
+                    "Password reset successfully. "
+                    "You can now log in with your new password."
+                ),
+            },
+            status=status.HTTP_200_OK,
+        )

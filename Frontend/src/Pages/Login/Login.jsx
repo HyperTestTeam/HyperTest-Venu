@@ -1,10 +1,12 @@
-
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 
 import GoogleSignInButton from "../../Components/GoogleSignIn/GoogleSignInButton";
-import API, { getApiErrorMessage, warmUpBackend } from "../../Services/api";
+import API, {
+    getApiErrorMessage,
+    warmUpBackend,
+} from "../../Services/api";
 import BrandLogo from "../../Components/BrandLogo/BrandLogo";
 import { authSession } from "../../auth/session.js";
 import { safeReturnPath } from "../../auth/contract.js";
@@ -134,7 +136,10 @@ function Login() {
             setEmail(cleanEmail);
             setOtpSent(true);
 
-            showMessage("OTP sent successfully to your email.", "success");
+            showMessage(
+                "OTP sent successfully to your email.",
+                "success"
+            );
         } catch (error) {
             showMessage(
                 getApiErrorMessage(error, "Unable to send OTP.")
@@ -395,12 +400,13 @@ function Login() {
                                         required
                                     />
 
-                                    {/* EYE ICON + SHOW/HIDE */}
                                     <button
                                         type="button"
                                         className="login-password-toggle"
                                         onClick={() =>
-                                            setShowPassword((previous) => !previous)
+                                            setShowPassword(
+                                                (previous) => !previous
+                                            )
                                         }
                                         disabled={loading}
                                         aria-label={
@@ -420,17 +426,6 @@ function Login() {
                                             {showPassword ? "Hide" : "Show"}
                                         </span>
                                     </button>
-                                </div>
-
-                                {/* FORGOT PASSWORD */}
-                                <div className="login-forgot-password-row">
-                                    <Link
-                                        to="/forgot-password"
-                                        state={{ email }}
-                                        className="login-forgot-password-link"
-                                    >
-                                        Forgot Password?
-                                    </Link>
                                 </div>
                             </>
                         )}
@@ -464,6 +459,19 @@ function Login() {
                                 />
                             </>
                         )}
+
+                        {/* FORGOT PASSWORD */}
+                        <div className="login-forgot-password-row">
+                            <Link
+                                to="/forgot-password"
+                                state={{
+                                    email: email.trim().toLowerCase(),
+                                }}
+                                className="login-forgot-password-link"
+                            >
+                                Forgot Password?
+                            </Link>
+                        </div>
 
                         {/* SUBMIT BUTTON */}
                         <button

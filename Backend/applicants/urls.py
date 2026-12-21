@@ -1,4 +1,3 @@
-
 from django.urls import path
 
 from .views import (
@@ -18,6 +17,8 @@ from .views import (
     MyAccountAddressView,
     MyAccountNotificationView,
     MyAccountChangePasswordView,
+    ForgotPasswordView,
+    ResetPasswordView,
     AffiliateMembersExportView,
     AffiliateAnnouncementReceiveView,
     AffiliateAnnouncementListView,
@@ -25,14 +26,20 @@ from .views import (
 
 urlpatterns = [
 
+    # =====================================================
     # APPLICANT REGISTRATION
+    # =====================================================
+
     path(
         '',
         ApplicantRegistrationView.as_view(),
         name='applicant-registration'
     ),
 
+    # =====================================================
     # REGISTRATION OTP
+    # =====================================================
+
     path(
         'otp/request/',
         OTPRequestView.as_view(),
@@ -51,7 +58,10 @@ urlpatterns = [
         name='otp-resend'
     ),
 
+    # =====================================================
     # LOGIN OTP
+    # =====================================================
+
     path(
         'login/otp/request/',
         LoginOTPRequestView.as_view(),
@@ -64,21 +74,50 @@ urlpatterns = [
         name='login-otp-verify'
     ),
 
+    # =====================================================
     # PASSWORD LOGIN
+    # =====================================================
+
     path(
         'login/password/',
         PasswordLoginView.as_view(),
         name='password-login'
     ),
 
+    # =====================================================
     # GOOGLE LOGIN
+    # =====================================================
+
     path(
         'login/google/',
         GoogleLoginView.as_view(),
         name='google-login'
     ),
 
+    # =====================================================
+    # FORGOT PASSWORD
+    # =====================================================
+
+    path(
+        'forgot-password/',
+        ForgotPasswordView.as_view(),
+        name='forgot-password'
+    ),
+
+    # =====================================================
+    # RESET PASSWORD
+    # =====================================================
+
+    path(
+        'reset-password/',
+        ResetPasswordView.as_view(),
+        name='reset-password'
+    ),
+
+    # =====================================================
     # PERSISTENT SESSION / TOKEN REFRESH / LOGOUT
+    # =====================================================
+
     path(
         'auth/refresh/',
         TokenRefreshView.as_view(),
@@ -103,12 +142,19 @@ urlpatterns = [
         name='auth-session-status'
     ),
 
+    # =====================================================
     # MY ACCOUNT - PROFILE
+    # =====================================================
+
     path(
         'my-account/',
         MyAccountProfileView.as_view(),
         name='my-account'
     ),
+
+    # =====================================================
+    # MY ACCOUNT - ADDRESS
+    # =====================================================
 
     path(
         'address/',
@@ -116,35 +162,50 @@ urlpatterns = [
         name='my-account-address'
     ),
 
-    # NOTIFICATION PREFERENCES
+    # =====================================================
+    # MY ACCOUNT - NOTIFICATION PREFERENCES
+    # =====================================================
+
     path(
         'notifications/',
         MyAccountNotificationView.as_view(),
         name='my-account-notifications'
     ),
 
-    # CHANGE PASSWORD
+    # =====================================================
+    # MY ACCOUNT - CHANGE PASSWORD
+    # =====================================================
+
     path(
         'change-password/',
         MyAccountChangePasswordView.as_view(),
         name='my-account-change-password'
     ),
 
+    # =====================================================
     # AFFILIATE MEMBERS EXPORT
+    # =====================================================
+
     path(
         'affiliate-members/export/',
         AffiliateMembersExportView.as_view(),
         name='affiliate-members-export'
     ),
 
+    # =====================================================
     # RECEIVE ANNOUNCEMENTS FROM ZAYLO E-COMMERCE
+    # =====================================================
+
     path(
         'affiliate-announcements/receive/',
         AffiliateAnnouncementReceiveView.as_view(),
         name='affiliate-announcement-receive'
     ),
 
+    # =====================================================
     # AFFILIATE ANNOUNCEMENTS
+    # =====================================================
+
     path(
         'affiliate-announcements/',
         AffiliateAnnouncementListView.as_view(),

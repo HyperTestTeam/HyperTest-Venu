@@ -2,6 +2,9 @@ import useCopyLinkNotice from '../affiliate-links/useCopyLinkNotice';
 import CopyLinkNotice, { CopyLinkActivityAction } from '../affiliate-links/CopyLinkNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Suspense } from 'react';
+import { LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';
+import { routeLoadingKind } from '../../../Components/Loading/motionAssets';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
 import { useNotificationState } from '../notifications/notificationState';
@@ -52,7 +55,8 @@ export default function DashboardPreviewLayout() {
   useEffect(() => {
     if (!panel) return undefined;
     const outside = event => {
-      if (!header.current?.contains(event.target)) setPanel('');
+      const boundary = panel === 'earnings' ? header.current?.querySelector('.af-header-earnings') : header.current;
+      if (!boundary?.contains(event.target)) setPanel('');
     };
     const onKeyDown = event => {
       if (event.key === 'Escape') {
@@ -160,7 +164,9 @@ export default function DashboardPreviewLayout() {
                 <span className="af-status-dot" aria-hidden="true" />
                 Development preview: sample data only. Membership, payments, earnings, and account changes are not connected.
               </p>
-              <Outlet key={location.pathname} context={outletContext} />
+              <Suspense fallback={<LoadingFeedback scope="page" kind={routeLoadingKind(location.pathname)} label="Opening page…" />}>
+                <Outlet key={location.pathname} context={outletContext} />
+              </Suspense>
             </div>
           </main>
         </div>

@@ -9,6 +9,7 @@ import {
 import { resolveCanonicalProductId } from '../mocks/productCatalogMockData.js';
 import {
   createDjangoAffiliateLinkProvider,
+  getConfiguredReferralOrigin,
   validateAffiliateResponseUrl,
 } from './djangoAffiliateLinkProvider.js';
 import { savedAffiliateLinksStore } from './savedAffiliateLinksStore.js';
@@ -22,10 +23,118 @@ const BACKEND_URL_FIELDS = [
   'share_url',
 ];
 
-function getConfiguredReferralOrigin() {
-  return typeof import.meta !== 'undefined' && import.meta.env?.VITE_AFFILIATE_REFERRAL_ORIGIN
-    ? import.meta.env.VITE_AFFILIATE_REFERRAL_ORIGIN
-    : '';
+function extractBackendMessage(error) {
+  const data = error?.response?.data;
+  if (!data || typeof data !== 'object') return '';
+  for (const field of ['message', 'error', 'detail']) {
+    const value = data[field];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+export function classifyAffiliateRequestError(error, phase = 'prepare') {
+  if (error?.code === 'affiliate_session_changed') {
+    return {
+      stale: true,
+      errorCode: 'affiliate_session_changed',
+      canRetry: false,
+      reason: 'Active account changed while preparing your link.',
+    };
+  }
+  if (error?.code === 'affiliate_origin_invalid') {
+    return {
+      errorCode: 'affiliate_origin_invalid',
+      canRetry: false,
+      reason: 'Referral domain is not configured. Please try again later.',
+    };
+  }
+  if (error?.code === 'affiliate_product_invalid') {
+    return {
+      errorCode: 'product_ineligible',
+      canRetry: false,
+      reason: 'This product is unavailable for affiliate sharing.',
+    };
+  }
+  if (error?.code === 'affiliate_membership_invalid') {
+    return {
+      errorCode: 'membership_missing',
+      canRetry: false,
+      reason: 'Your Membership ID is unavailable. Check My Account and try again.',
+    };
+  }
+  if (error?.code === 'affiliate_response_invalid') {
+    return {
+      errorCode: 'affiliate_response_invalid',
+      canRetry: true,
+      reason: 'Affiliate link service returned an invalid link. Please try again.',
+    };
+  }
+  const status = error?.response?.status ?? error?.cause?.response?.status;
+  const backendMessage = extractBackendMessage(error) || extractBackendMessage(error?.cause);
+  if (status === 401 || error?.code === 'AUTHORIZATION_REJECTED') {
+    return {
+      errorCode: 'affiliate_auth_required',
+      canRetry: false,
+      reason: 'Your session expired. Please sign in again.',
+    };
+  }
+  if (status === 403) {
+    return {
+      errorCode: 'affiliate_forbidden',
+      canRetry: false,
+      reason: backendMessage || 'You do not have permission to share affiliate links.',
+    };
+  }
+  if (status === 400 || status === 422) {
+    return {
+      errorCode: 'affiliate_validation_failed',
+      canRetry: false,
+      reason: backendMessage || 'Unable to prepare a link for this product.',
+    };
+  }
+  if (status === 404) {
+    return {
+      errorCode: 'affiliate_not_found',
+      canRetry: true,
+      reason: backendMessage || 'Affiliate link service could not be found. Please try again.',
+    };
+  }
+  if (status === 429) {
+    return {
+      errorCode: 'affiliate_rate_limited',
+      canRetry: true,
+      reason: 'Too many requests. Please wait a moment and try again.',
+    };
+  }
+  if (typeof status === 'number' && status >= 500) {
+    return {
+      errorCode: 'affiliate_server_error',
+      canRetry: true,
+      reason: 'Affiliate link service is temporarily unavailable. Please try again.',
+    };
+  }
+  if (error?.code === 'ECONNABORTED' || /timeout/i.test(error?.message || '')) {
+    return {
+      errorCode: 'affiliate_timeout',
+      canRetry: true,
+      reason: 'The request timed out. Please try again.',
+    };
+  }
+  if (error?.code === 'ERR_NETWORK' || (!error?.response && error?.isAxiosError)) {
+    return {
+      errorCode: 'affiliate_network_error',
+      canRetry: true,
+      reason: 'Unable to connect right now. Check your connection and try again.',
+    };
+  }
+  return {
+    errorCode: 'affiliate_request_failed',
+    canRetry: true,
+    reason: phase === 'load'
+      ? 'Unable to load your product links. Please try again.'
+      : 'Unable to prepare your link. Please try again.',
+  };
 }
 
 export function resolveProductionAffiliateUrl(product, referralOrigin = getConfiguredReferralOrigin(), membershipId) {
@@ -47,7 +156,7 @@ export function resolveProductionAffiliateUrl(product, referralOrigin = getConfi
 }
 
 function defaultOrigin() {
-  return getConfiguredReferralOrigin() || 'https://zaylope.in';
+  return getConfiguredReferralOrigin();
 }
 
 function defaultBasePath() {
@@ -413,8 +522,23 @@ export function createAffiliateLinkService({
           const url = existing && validateAffiliateResponseUrl(existing.affiliate_url, callReferralOrigin, existing.unique_id, membershipId, product.id);
           if (url) return { status: 'ready', mode: 'production', isDemo: false, productId: product.id, url, shortUrl: url,
             uniqueId: existing.unique_id, linkId: existing.id, isNew: false, created: false, reason: null };
-        } catch {
-          return { status: 'unavailable', isDemo: false, canRetry: true, errorCode: 'affiliate_request_failed', reason: 'Unable to load your product links. Please try again.' };
+        } catch (error) {
+          const failure = classifyAffiliateRequestError(error, 'load');
+          if (failure.stale) return { status: 'unauthenticated', stale: true };
+          return {
+            status: failure.errorCode === 'affiliate_auth_required' ? 'unauthenticated' : 'unavailable',
+            mode: 'unavailable',
+            isDemo: false,
+            url: null,
+            shortUrl: null,
+            uniqueId: null,
+            isNew: false,
+            trackingCode: null,
+            productId: product.id,
+            canRetry: failure.canRetry,
+            errorCode: failure.errorCode,
+            reason: failure.reason,
+          };
         }
       }
 
@@ -483,9 +607,11 @@ export function createAffiliateLinkService({
             productId: product.id,
             reason: 'Affiliate link is currently unavailable for this product.',
           };
-        } catch {
+        } catch (error) {
+          const failure = classifyAffiliateRequestError(error, 'prepare');
+          if (failure.stale) return { status: 'unauthenticated', stale: true };
           return {
-            status: 'unavailable',
+            status: failure.errorCode === 'affiliate_auth_required' ? 'unauthenticated' : 'unavailable',
             mode: 'unavailable',
             isDemo: false,
             url: null,
@@ -494,9 +620,9 @@ export function createAffiliateLinkService({
             isNew: false,
             trackingCode: null,
             productId: product.id,
-            reason: 'Affiliate link service is temporarily unavailable. Please try again.',
-            canRetry: true,
-            errorCode: 'affiliate_request_failed',
+            reason: failure.reason,
+            canRetry: failure.canRetry,
+            errorCode: failure.errorCode,
           };
         }
       }

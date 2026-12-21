@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { LoadingFeedback, MotionArtwork } from '../../Components/Loading/LoadingFeedback';
 import { useLocation } from 'react-router-dom';
-import { ChartNoAxesCombined, CircleAlert, CircleCheck, CircleX, Clock3, History, Landmark, ListFilter, LoaderCircle, ReceiptText, RefreshCw, Ticket, Wallet, WifiOff } from 'lucide-react';
+import { ChartNoAxesCombined, CircleAlert, CircleCheck, CircleX, Clock3, History, Landmark, ListFilter, ReceiptText, RefreshCw, Ticket, Wallet, WifiOff } from 'lucide-react';
 import { SelectField } from '../../Components/Form';
 import DateRangeFields from '../../Components/Form/DateRangeFields';
 import ProductPagination from '../Dashboard/product-catalog/components/ProductPagination';
@@ -297,13 +298,14 @@ function EarningsPage({ token, email, demoMode }) {
     }
   }
 
+  const initialPageLoading = loading && !wallet.data && !coupon.data && !resources.withdrawals.data;
   return <div className="z-my-earnings ep-page">
     <header className="ep-heading">
       <h1>My Earnings</h1>
       <div className="ep-refresh">
         <button type="button" className="ep-button" onClick={refresh} disabled={busy || !online || !token || demoMode}
           aria-label="Refresh" title="Refresh earnings" aria-busy={busy && online}>
-          <RefreshCw size={16} strokeWidth={1.85} className={busy && online ? 'ep-spinning' : undefined} aria-hidden="true" />
+          {busy && online ? <MotionArtwork kind="refresh" size={20} /> : <RefreshCw size={16} strokeWidth={1.85} aria-hidden="true" />}
           Refresh
         </button>
         <span className="ep-sr" role="status">{busy && online ? 'Refreshing earnings' : ''}</span>
@@ -311,6 +313,9 @@ function EarningsPage({ token, email, demoMode }) {
     </header>
     {!online && <p className="ep-notice" role="status"><WifiOff size={18} aria-hidden="true" />You’re offline. Balances are hidden and financial actions are unavailable until you reconnect.</p>}
     {(!token || demoMode) && <p className="ep-notice">{demoMode ? 'Preview only. Sign in to view your actual earnings.' : 'Sign in to view your earnings.'}</p>}
+    {initialPageLoading ? (
+      <LoadingFeedback scope="page" kind="earnings" label="Loading your earnings…" />
+    ) : (<>
     <section aria-labelledby="ep-summary" className="ep-summary-section">
       <h2 id="ep-summary" className="ep-sr">Earnings summary</h2>
       <div className="ep-overview">
@@ -352,7 +357,7 @@ function EarningsPage({ token, email, demoMode }) {
           aria-describedby={[generationDenied && 'ep-coupon-ineligible', walletNeedsReview && 'ep-coupon-wallet-warning', walletIntegrityUnknown && 'ep-coupon-wallet-unknown', couponError && 'ep-coupon-generation-error'].filter(Boolean).join(' ') || undefined}
           onClick={generateCoupon}>
           {couponBusy
-            ? <><LoaderCircle className="ep-spinning" size={20} strokeWidth={1.75} aria-hidden="true" />Generating…</>
+            ? <><MotionArtwork kind="coupon" size={20} />Generating…</>
             : <><Ticket size={20} strokeWidth={1.75} aria-hidden="true" />{couponError ? 'Retry' : 'Generate Coupon'}</>}
         </button>
       </div>
@@ -380,6 +385,7 @@ function EarningsPage({ token, email, demoMode }) {
       </div>}
     </section>
     <TransactionHistory tab={tab} setTab={setTab} withdrawals={resources.withdrawals} wallet={wallet} load={load} online={online} preview={demoMode || !token} />
+    </>)}
     {couponDialog === 'success' && couponResult && <CouponDialog
       result={couponResult}
       returnFocusRef={couponGenerateButton}
@@ -513,7 +519,7 @@ function WithdrawalDialog({ balance, online, onClose, current, email, locked, up
       {step === 3 && <dl className="ep-review"><dt>Amount</dt><dd>{formatMoney(amount)}</dd><dt>Method</dt><dd>UPI</dd><dt>Destination</dt><dd>{maskUpi(upi.trim())}</dd></dl>}
       <p id="ep-withdraw-error" role="alert" className={error ? 'ep-error' : 'ep-sr'}>{error}</p>
       {locked && !busy && <p className="ep-notice">A request needs confirmation. Close this dialog and check history. Contact support before making another request.</p>}
-      <div className="ep-dialog-actions">{step > 1 && <button className="ep-button" type="button" disabled={busy || locked} onClick={() => { setError(''); setStep(previous => previous - 1); }}>Back</button>}<button className="ep-button ep-primary" type="submit" disabled={!online || busy || locked}>{busy ? 'Submitting…' : step === 3 ? 'Confirm request' : 'Continue'}</button></div>
+      <div className="ep-dialog-actions">{step > 1 && <button className="ep-button" type="button" disabled={busy || locked} onClick={() => { setError(''); setStep(previous => previous - 1); }}>Back</button>}<button className="ep-button ep-primary" type="submit" disabled={!online || busy || locked}>{busy ? <><MotionArtwork kind="withdrawal" size={20} />Submitting…</> : step === 3 ? 'Confirm request' : 'Continue'}</button></div>
     </form>}
   </AffiliateDialog>;
 }
@@ -613,7 +619,7 @@ function TransactionHistory({ tab, setTab, withdrawals, wallet, load, online, pr
           <button className="ep-button" type="button" onClick={() => applyFilters(EMPTY_FILTERS, true)}>Reset Filters</button>
         </div>
       </form>
-      {preview ? <p className="ep-empty">Sign in to view your transaction history.</p> : !online ? <p className="ep-empty">Reconnect to view current transaction history.</p> : resource.error ? <ResourceError message={resource.error} onRetry={() => load(tab === 'coins' ? 'wallet' : 'withdrawals', true)} /> : resource.loading && !resource.data ? <div className="ep-empty" role="status"><Skeleton className="ep-skeleton ep-history-skeleton" />Loading {tab === 'coins' ? 'Coupon Coin history' : 'withdrawals'}…</div> : !items.length ? <div className="ep-empty"><ReceiptText size={20} strokeWidth={1.75} aria-hidden="true" /><strong>{tab === 'coins' ? 'No coin transactions yet' : 'No withdrawals yet'}</strong><p>{tab === 'coins' ? 'Your Coupon Coin activity will appear here.' : 'Your withdrawal requests and their status will appear here.'}</p></div> : !matching.length ? <div className="ep-empty" role="status"><strong>No matching transactions</strong><p>Try changing or clearing your filters.</p><button type="button" className="ep-button" onClick={() => applyFilters(EMPTY_FILTERS, true)}>Clear filters</button></div> : <>
+      {preview ? <p className="ep-empty">Sign in to view your transaction history.</p> : !online ? <p className="ep-empty">Reconnect to view current transaction history.</p> : resource.error ? <ResourceError message={resource.error} onRetry={() => load(tab === 'coins' ? 'wallet' : 'withdrawals', true)} /> : resource.loading && !resource.data ? <div className="ep-empty" role="status"><Skeleton className="ep-skeleton ep-history-skeleton" />Loading {tab === 'coins' ? 'Coupon Coin history' : 'withdrawals'}…</div> : !items.length ? <div className="ep-empty"><MotionArtwork kind="noTransactions" size={64} /><strong>{tab === 'coins' ? 'No coin transactions yet' : 'No withdrawals yet'}</strong><p>{tab === 'coins' ? 'Your Coupon Coin activity will appear here.' : 'Your withdrawal requests and their status will appear here.'}</p></div> : !matching.length ? <div className="ep-empty" role="status"><strong>No matching transactions</strong><p>Try changing or clearing your filters.</p><button type="button" className="ep-button" onClick={() => applyFilters(EMPTY_FILTERS, true)}>Clear filters</button></div> : <>
         <table className={tab === 'coins' ? 'ep-table ep-table-coins' : 'ep-table'} role="table"><caption className="ep-sr">{tab === 'coins' ? 'Coupon Coin transactions' : 'Withdrawal requests'}</caption><thead role="rowgroup"><tr role="row">{(tab === 'coins' ? ['Date', 'Transaction', 'Coins', 'Balance after'] : ['Request date', 'Method / reference', 'Amount', 'Status']).map(label => <th role="columnheader" scope="col" key={label}>{label}</th>)}</tr></thead><tbody role="rowgroup">{rows.map(item => <tr role="row" key={item.id}>
           <td role="cell" data-label="Date"><time dateTime={item.created_at}>{formatDate(item.created_at)}</time></td>
           {tab === 'coins' ? <><td role="cell" data-label="Transaction"><strong>{item.type === 'CREDIT' ? 'Credit' : item.type === 'DEBIT' ? 'Deduction' : item.type || 'Transaction'}</strong><span>{item.description}</span>{item.status && <Status status={item.status} />}</td><td role="cell" data-label="Coins" className={item.type === 'CREDIT' ? 'ep-transaction-credit' : undefined}>{isCoinCount(item.amount) && (item.type === 'CREDIT' ? '+' : item.type === 'DEBIT' ? '−' : '')}{coinCount(item.amount)}</td><td role="cell" data-label="Balance after">{coinCount(item.balance_after)}</td></> : <><td role="cell" data-label="Method / reference"><strong>{item.payment_method === 'BANK' ? 'Bank Account' : item.payment_method || 'Not provided'}</strong>{item.payout_reference && <span>{item.payout_reference}</span>}{item.masked_destination && <span>{item.masked_destination}</span>}</td><td role="cell" data-label="Amount"><strong>{formatMoney(item.amount)}</strong></td><td role="cell" data-label="Status"><Status status={item.status} />{item.failure_reason && <span>{item.failure_reason}</span>}</td></>}

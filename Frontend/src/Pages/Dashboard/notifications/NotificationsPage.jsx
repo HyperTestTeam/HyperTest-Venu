@@ -107,19 +107,18 @@ export default function NotificationsPage() {
       <h2>{group.label}</h2>
       <ul className="nc-list">{group.items.map(item => <NotificationRow key={item.id} item={item} save={save} saving={saving} now={now} />)}</ul>
     </section>)}
-    {loading && !page?.items.length && <div role="status" aria-label="Loading notifications" className="nc-skeletons">
-      {[0, 1, 2].map(index => <div className="nc-skeleton" key={index}><span /><div><span /><span /></div></div>)}
-    </div>}
+    {loading && !page?.items.length && <LoadingFeedback scope="page" kind="notifications" label="Loading notifications…" />}
     {unavailable && <div role="status" className="nc-message"><Bell /><h2>Notifications are unavailable</h2><p>Please check back later for updates.</p></div>}
     {(phase === 'error' || countStatus === 'error') && <div role="alert" className="nc-message">
       <p>{phase === 'error' ? 'Couldn’t load notifications.' : 'Couldn’t load the unread count.'}</p>
       <button type="button" onClick={phase === 'error' ? retry : notificationState.loadCount}>Try again</button>
     </div>}
     {phase === 'ready' && !page?.items.length && <div className="nc-message" role="status">
-      <Bell /><h2>{filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}</h2>
+      <MotionArtwork kind="noNotifications" size={64} /><h2>{filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}</h2>
     </div>}
-    {phase === 'loading-more' && <p className="nc-message" role="status">Loading more notifications…</p>}
+    {phase === 'loading-more' && <LoadingFeedback scope="inline" kind="notifications" label="Loading more notifications…" />}
     {phase === 'ready' && page?.nextCursor && <button type="button" className="nc-more" disabled={saving}
       onClick={() => notificationState.loadPage(filter, page.nextCursor)}>Load more</button>}
   </section>;
 }
+import { MotionArtwork, LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';

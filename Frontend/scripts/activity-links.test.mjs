@@ -294,22 +294,26 @@ test('shared Copy Link confirms clipboard success, deduplicates pending copies a
     const cleanups = [];
     const timers = [];
     const tracked = [];
-    const make = new Function('useState', 'useRef', 'useEffect', 'navigator', 'savedAffiliateLinksStore', 'setTimeout', 'clearTimeout', 'COPIED_RESET_MS', 'linkState', 'productId', 'productName', 'userId', 'onEnsurePrepared', 'copyTextOverride', body + '; return handleCopy;');
-    const handle = make(initial => [initial, next => { if (next?.status) state = next; }], value => ({ current: value }), effect => { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); }, { clipboard: { writeText } }, { recordLinkAction: async (...args) => { tracked.push(args); } }, (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, () => {}, 2000, linkState, 'P1', 'Product', 'member', prepare, null);
-    return { handle, timers, tracked, unmount: () => cleanups.forEach(fn => fn()), state: () => state };
+    const feedbackCalls = [];
+    const make = new Function('useState', 'useRef', 'useEffect', 'navigator', 'savedAffiliateLinksStore', 'setTimeout', 'clearTimeout', 'COPIED_RESET_MS', 'linkState', 'productId', 'productName', 'userId', 'onEnsurePrepared', 'copyTextOverride', 'onFeedbackChange', 'notifyGlobal', body + '; return handleCopy;');
+    const handle = make(initial => [initial, next => { if (next?.status) state = next; }], value => ({ current: value }), effect => { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); }, { clipboard: { writeText } }, { recordLinkAction: async (...args) => { tracked.push(args); } }, (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, () => {}, 2000, linkState, 'P1', 'Product', 'member', prepare, null, status => feedbackCalls.push(status));
+    return { handle, timers, tracked, feedbackCalls, unmount: () => cleanups.forEach(fn => fn()), state: () => state };
   }
   const success = harness(async url => assert.equal(url, 'https://example.test/?ref=original'));
   await success.handle();
   assert.equal(success.state().status, 'copied');
+  assert.deepEqual(success.feedbackCalls, ['copied']);
   assert.deepEqual(success.tracked, [[7, 'COPY']]);
   assert.equal(success.timers[0].ms, 2000);
   success.timers[0].fn();
   assert.equal(success.state().status, 'idle');
+  assert.deepEqual(success.feedbackCalls, ['copied', 'idle']);
   await success.handle();
   assert.equal(success.tracked.length, 2);
   const failure = harness(async () => { throw new Error('Denied'); });
   await failure.handle();
   assert.equal(failure.state().status, 'failed');
+  assert.deepEqual(failure.feedbackCalls, ['failed']);
   assert.equal(failure.tracked.length, 0);
   let resolve;
   let writes = 0;
@@ -326,6 +330,11 @@ test('shared Copy Link confirms clipboard success, deduplicates pending copies a
   assert.equal(prepared, 1);
   assert.equal(idle.state().status, 'copied');
   assert.deepEqual(idle.tracked, [[8, 'COPY']]);
+  const prepareFailed = harness(async () => assert.fail('Must not copy without a confirmed URL'), { status: 'idle' }, async () => ({ status: 'unavailable' }));
+  await prepareFailed.handle();
+  assert.equal(prepareFailed.state().status, 'prepare-failed');
+  assert.deepEqual(prepareFailed.feedbackCalls, ['prepare-failed']);
+  assert.deepEqual(prepareFailed.tracked, []);
 });
 
 test('trend scale has evenly spaced integer ticks including five individual counts', async () => {

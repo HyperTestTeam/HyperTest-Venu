@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { buildWhatsAppShareUrl } from './whatsappSharing';
 
@@ -10,13 +10,23 @@ export default function WhatsAppShareButton({
   disabled = false,
   preparing = false,
   onEnsurePrepared,
-  onFallbackShare,
   className = '',
   label = 'WhatsApp',
   iconSize = 18,
 }) {
   const [opening, setOpening] = useState(false);
   const openingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const popupRef = useRef(null);
+  const [blockedUrl, setBlockedUrl] = useState('');
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      popupRef.current?.close();
+      popupRef.current = null;
+    };
+  }, []);
 
   const hasUrl = typeof affiliateUrl === 'string' && affiliateUrl.trim().length > 0;
   const isIdle = linkStatus === 'idle';
@@ -27,24 +37,36 @@ export default function WhatsAppShareButton({
     if (openingRef.current || isDisabled || typeof onEnsurePrepared !== 'function') return;
     openingRef.current = true;
     setOpening(true);
+    // Reserve the tab during user activation, before asynchronous preparation.
+    const popup = window.open('about:blank', '_blank');
+    if (popup) popup.opener = null;
+    popupRef.current = popup;
     try {
       const resolved = await onEnsurePrepared();
+      if (!mountedRef.current) return;
       if (resolved?.status === 'ready' && resolved?.url) {
         const waUrl = buildWhatsAppShareUrl(product, resolved.url, {
           isDemo: Boolean(resolved.isDemo),
         });
-        const popup = typeof window !== 'undefined'
-          ? window.open(waUrl, '_blank', 'noopener,noreferrer')
-          : null;
-        if (!popup && typeof onFallbackShare === 'function') {
-          onFallbackShare(product, resolved);
-        }
+        if (popup && !popup.closed) {
+          popup.location.replace(waUrl);
+          popupRef.current = null;
+        } else setBlockedUrl(waUrl);
       }
     } finally {
-      setOpening(false);
+      popupRef.current?.close();
+      popupRef.current = null;
+      if (mountedRef.current) setOpening(false);
       openingRef.current = false;
     }
   };
+
+  if (blockedUrl) {
+    return <a className={`af-whatsapp-share ${className}`.trim()} href={blockedUrl}
+      target="_blank" rel="noopener noreferrer" aria-label={`Popup blocked. Open WhatsApp for ${product.name}`}>
+      <WhatsAppIcon size={iconSize} /><span>Open WhatsApp</span>
+    </a>;
+  }
 
   if (isDisabled) {
     return (

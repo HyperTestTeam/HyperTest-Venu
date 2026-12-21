@@ -1,4 +1,7 @@
 import useCopyLinkNotice from '../affiliate-links/useCopyLinkNotice';
+import { Suspense } from 'react';
+import { AppLoading, LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';
+import { routeLoadingKind } from '../../../Components/Loading/motionAssets';
 import CopyLinkNotice, { CopyLinkActivityAction } from '../affiliate-links/CopyLinkNotice';
 import { authSession } from '../../../auth/session.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -8,7 +11,6 @@ import AffiliateSidebar from '../navigation/AffiliateSidebar';
 import useSidebarPreference from '../navigation/useSidebarPreference';
 import AffiliateFooter from '../navigation/AffiliateFooter';
 import { navigation } from '../routes/affiliateNavigation';
-import BrandLogo from '../DashboardCompat';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
 import useWelcomeController from '../onboarding/useWelcomeController';
@@ -22,7 +24,6 @@ import { getAuthToken } from '../DashboardCompat';
 import { affiliateLinkService } from '../services/affiliateLinkService';
 import { accountSessionStore, prefetchAccountSession } from '../../MyAccount/accountSessionStore';
 import { earningsSessionStore, prefetchEarningsSession } from '../services/earningsSessionStore';
-import { getInitialEarningsSummary } from '../services/earningsSummaryService';
 
 export default function AffiliateDashboardLayout() {
   const navigate = useNavigate(); const location = useLocation();
@@ -33,14 +34,14 @@ export default function AffiliateDashboardLayout() {
       ? accountSessionStore.peekDisplayProfile({ token: auth.token, email: auth.email })?.data || null
       : null,
   );
-  const [earningsState, setEarningsState] = useState(() =>
-    auth?.token && auth?.email
-      ? earningsSessionStore.getEarningsState({ token: auth.token, email: auth.email })
-      : { summary: getInitialEarningsSummary(), loading: false, refreshing: false, error: '', hasLoaded: false, lastUpdatedAt: null },
-  );
+  // A stable revision snapshot catches updates between render and subscription,
+  // including prefetch's initial loading notification. Values stay in the store.
+  useSyncExternalStore(earningsSessionStore.subscribe, earningsSessionStore.getVersion, earningsSessionStore.getVersion);
+  const earningsState = earningsSessionStore.getEarningsState({ token: auth?.token || '', email: auth?.email || '' });
   const hasToken = Boolean(auth?.token);
 
   const routeKey = `${location.pathname}${location.search}`;
+  const panelScope = `${auth?.token || ''}:${auth?.email || ''}:${routeKey}`;
   const [menuState, setMenuState] = useState({ open: false, routeKey: '' });
   const [panelState, setPanelState] = useState({ name: '', routeKey: '' });
   const [search, setSearch] = useState('');
@@ -48,18 +49,19 @@ export default function AffiliateDashboardLayout() {
   const [toast, setToast] = useState('');
   useCopyLinkNotice(setToast);
   const [onboard, setOnboard] = useState(null); const header = useRef(null); const main = useRef(null); const dashboardScroll = useRef(null); const panelButton = useRef(null);
+  if (onboard && (onboard.token !== auth?.token || onboard.email !== auth?.email || onboard.routeKey !== routeKey)) setOnboard(null);
   const menu = menuState.open && menuState.routeKey === routeKey && onboard === null;
-  const panel = panelState.routeKey === routeKey ? panelState.name : '';
+  const panel = panelState.routeKey === panelScope ? panelState.name : '';
   const setMenu = useCallback(updater => setMenuState(prev => {
     const current = prev.open && prev.routeKey === routeKey;
     const next = typeof updater === 'function' ? updater(current) : Boolean(updater);
     return { open: next, routeKey: next ? routeKey : '' };
   }), [routeKey]);
   const setPanel = useCallback(updater => setPanelState(prev => {
-    const current = prev.routeKey === routeKey ? prev.name : '';
+    const current = prev.routeKey === panelScope ? prev.name : '';
     const next = typeof updater === 'function' ? updater(current) : (updater || '');
-    return { name: next, routeKey: next ? routeKey : '' };
-  }), [routeKey]);
+    return { name: next, routeKey: next ? panelScope : '' };
+  }), [panelScope]);
   const sidebarState = useSidebarPreference(setMenu);
   const scrollPositions = useRef(new Map());
   const previousRoute = useRef(null);
@@ -121,7 +123,10 @@ export default function AffiliateDashboardLayout() {
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(''), 4000); return () => clearTimeout(id); }, [toast]);
   useEffect(() => {
     if (!panel) return;
-    const outside = e => { if (!header.current?.contains(e.target)) setPanel(''); };
+    const outside = e => {
+      const boundary = panel === 'earnings' ? header.current?.querySelector('.af-header-earnings') : header.current;
+      if (!boundary?.contains(e.target)) setPanel('');
+    };
     const key = e => {
       if (e.key === 'Escape') { setPanel(''); panelButton.current?.focus(); }
       if (panel !== 'search' && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
@@ -135,7 +140,6 @@ export default function AffiliateDashboardLayout() {
     document.addEventListener('pointerdown', outside); document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', key); };
   }, [panel, setPanel]);
-  const dismissIntro = () => setOnboard(null);
   const copyText = async text => { try { await navigator.clipboard.writeText(text); setToast('Copied to clipboard'); } catch {setToast('Copy unavailable. Select and copy the link from its preview.');} };
   const logout = async () => {
     await authSession.logout();
@@ -151,12 +155,8 @@ export default function AffiliateDashboardLayout() {
     const unsubProfile = accountSessionStore.subscribe(() => {
       setAccountProfile(accountSessionStore.peekDisplayProfile({ token: auth.token, email: auth.email })?.data || null);
     });
-    const unsubEarnings = earningsSessionStore.subscribe(() => {
-      setEarningsState(earningsSessionStore.getEarningsState({ token: auth.token, email: auth.email }));
-    });
     return () => {
       unsubProfile();
-      unsubEarnings();
     };
   }, [auth.token, auth.email]);
   useEffect(() => {
@@ -167,10 +167,14 @@ export default function AffiliateDashboardLayout() {
       demoMode: false,
     });
   }, [auth.token, auth.email]);
-  const recordAutomaticIntroduction = useWelcomeController({ auth, onboard, setOnboard });
+  const welcome = useWelcomeController({ auth, onboard, setOnboard, routeKey });
+  const welcomeVisible = onboard !== null && onboard.token === auth?.token && onboard.email === auth?.email && onboard.routeKey === routeKey;
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
   const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};
-  if (!auth) return <div className="af-gate"><BrandLogo/><h1>{error ? 'Dashboard unavailable' : 'Opening your affiliate space…'}</h1><p role="status">{error || 'Checking your sign-in…'}</p><Link to={ROUTES.login}>Back to login</Link></div>;
+  if (!auth?.token || !auth?.email) {
+    if (!error) return <AppLoading label="Opening ZayloPe…" />;
+    return <AppLoading kind="error" label={error} ariaBusy={false}><div className="auth-shell-actions"><Link to={ROUTES.login}>Back to login</Link></div></AppLoading>;
+  }
   const name = (typeof accountProfile?.full_name === 'string' && accountProfile.full_name.trim()) || auth.name || 'Member';
   const email = auth.email; const unread = notificationSnapshot.countStatus === 'ready' || notificationSnapshot.saving ? notificationSnapshot.count : null;
   const membership = (accountProfile?.membership_id || accountProfile?.membership_status || accountProfile?.membership_type)
@@ -200,7 +204,7 @@ export default function AffiliateDashboardLayout() {
     replayIntroduction: () => {
       setPanel('');
       setMenu(false);
-      setOnboard(0);
+      setOnboard({ kind: 'manual', token: auth?.token, email: auth?.email, routeKey });
     },
   };
   return (
@@ -209,11 +213,6 @@ export default function AffiliateDashboardLayout() {
       <AffiliateHeader
         headerRef={header}
         {...{ name, email, membershipStatus, menu, setMenu, search, setSearch, panel, setPanel, navigate, go, togglePanel, unread, logout, earningsState }}
-        onRefreshEarnings={() =>
-          auth?.token && auth?.email
-            ? earningsSessionStore.loadEarnings({ token: auth.token, email: auth.email, force: true }).catch(() => null)
-            : Promise.resolve(null)
-        }
       />
       <div className="af-dashboard-scroll" ref={dashboardScroll}>
         <div className="af-dashboard-body">
@@ -231,7 +230,9 @@ export default function AffiliateDashboardLayout() {
           )}
           <main id="affiliate-main" className="af-main" tabIndex={-1} ref={main}>
             <div className="af-page-content">
-              <Outlet key={location.pathname} context={outletContext} />
+              <Suspense fallback={<LoadingFeedback scope="page" kind={routeLoadingKind(location.pathname)} label="Opening page…" />}>
+                <Outlet key={location.pathname} context={outletContext} />
+              </Suspense>
             </div>
           </main>
         </div>
@@ -260,7 +261,7 @@ export default function AffiliateDashboardLayout() {
           ))}
       </nav>
       {toast && <div role="status" className={`af-toast${typeof toast === 'object' ? ' af-copy-notice' : ''}`}>{typeof toast === 'string' ? toast : <><CopyLinkNotice />{toast.confirmed && <CopyLinkActivityAction />}</>}</div>}
-      {onboard !== null && <WelcomeModal onClose={dismissIntro} onOpened={recordAutomaticIntroduction} campaign={onboard?.kind === 'campaign' ? onboard.campaign : null} />}
+      {welcomeVisible && <WelcomeModal key={`${auth.token}:${auth.email}:${routeKey}`} onClose={welcome.onDismiss} onOpened={welcome.onOpened} variant={onboard.kind === 'manual' ? 'registration' : onboard.kind} restoreFocusTo={onboard.kind === 'manual' ? null : main} />}
     </div>
   );
 }

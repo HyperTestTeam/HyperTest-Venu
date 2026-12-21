@@ -76,7 +76,7 @@ export default function AffiliateDashboardPage() {
   const [params, setParams] = useSearchParams();
   const routeSegment = location.pathname.split('/')[2] || '';
   const page = routeSegment === 'dashboard' ? '' : routeSegment;
-  const productPages = ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate', 'converter', 'link-shortener', 'marketing-tools'];
+  const productPages = ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate', 'activity', 'converter', 'link-shortener', 'marketing-tools'];
   const catalogState = useProductCatalog(!page || productPages.includes(page));
   const { catalog, loading } = catalogState;
   const [sharing, setSharing] = useState(null);

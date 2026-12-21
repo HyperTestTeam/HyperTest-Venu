@@ -179,3 +179,65 @@ test('main health warm-up remains single flight, credentialless and throttled', 
     assert.equal(getApiErrorMessage({ response: { data: { error: 'OTP rejected' } } }), 'OTP rejected');
   } finally { API.defaults.adapter = previousAdapter; globalThis.sessionStorage = previousStorage; }
 });
+
+test('AuthGate blocks premature /login mount during restoration and shows unified startup screen', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const { createServer } = await import('vite');
+  const provider = await readFile(new URL('../src/auth/AuthProvider.jsx', import.meta.url), 'utf8');
+  assert.match(provider, /isLoginRoute\s*=\s*location\.pathname\s*===\s*'\/login'/);
+  assert.match(provider, /!isLoginRoute/);
+  assert.match(provider, /\['INITIALIZING',\s*'REFRESHING',\s*'LOGGING_OUT'\]/);
+  assert.match(provider, /TEMPORARILY_UNAVAILABLE.*&&\s*!isLoginRoute/);
+
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  try {
+    const { default: SessionShell } = await server.ssrLoadModule('/src/auth/SessionShell.jsx');
+    const initializing = renderToString(React.createElement(SessionShell, { status: 'INITIALIZING' }));
+    assert.match(initializing, /aria-busy="true"/);
+    assert.match(initializing, /role="status"/);
+    assert.match(initializing, /Opening ZayloPe…/);
+    assert.match(initializing, /data-motion-asset="startup-indicator"/);
+    assert.match(initializing, /zp-brand-logo/);
+
+    const signingOut = renderToString(React.createElement(SessionShell, { status: 'LOGGING_OUT' }));
+    assert.match(signingOut, /Signing out…/);
+
+    const unavailable = renderToString(React.createElement(SessionShell, { unavailable: true }));
+    assert.match(unavailable, /aria-busy="false"/);
+    assert.match(unavailable, /trouble connecting/);
+    assert.match(unavailable, /data-motion-asset="request-error"/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('API interceptor never replays unsafe POST mutations after a 401 refresh', async () => {
+  const axios = (await import('axios')).default;
+  const { saveAuthSession } = await import('../src/Services/authSession.js');
+  const old = Object.getOwnPropertyDescriptors(globalThis);
+  const rawAdapter = axios.defaults.adapter;
+  const map = new Map();
+  const mem = { getItem: k => map.get(k) || null, setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k) };
+  globalThis.localStorage = mem; globalThis.sessionStorage = mem;
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: (_k, o, cb) => Promise.resolve().then(cb || o) } } });
+  saveAuthSession({ access_token: 'old-access', refresh_token: 'old-refresh', expires_at: '2099-01-01T00:00:00Z', email: 'm@example.test' });
+  let posts = 0, refreshes = 0;
+  axios.defaults.adapter = async config => {
+    refreshes++;
+    return { config, status: 200, data: { access_token: 'new-access', refresh_token: 'new-refresh', expires_at: '2099-01-01T00:00:00Z' } };
+  };
+  try {
+    await assert.rejects(API.post('registrations/withdrawals/', { amount: 10 }, {
+      adapter: async config => { posts++; throw Object.assign(new Error('expired'), { config, response: { status: 401, data: {} } }); },
+    }), /expired/);
+    assert.equal(refreshes, 1);
+    assert.equal(posts, 1);
+  } finally {
+    axios.defaults.adapter = rawAdapter;
+    for (const k of ['localStorage', 'sessionStorage', 'navigator']) {
+      if (old[k]) Object.defineProperty(globalThis, k, old[k]); else delete globalThis[k];
+    }
+  }
+});

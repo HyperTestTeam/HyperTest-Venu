@@ -80,3 +80,29 @@ test('failed authoritative reads do not create records or fall back to demo', as
   const failed = await service.getOrCreateLink(product.id, { ...credentials, product });
   assert.equal(failed.status, 'unavailable'); assert.equal(failed.canRetry, true); assert.equal(posts, 0); assert.equal(failed.isDemo, false);
 });
+
+test('default referral origin matches backend contract while explicit empty origin still fails closed', async () => {
+  const { DEFAULT_REFERRAL_ORIGIN, getConfiguredReferralOrigin, createDjangoAffiliateLinkProvider } = await import('../src/Pages/Dashboard/services/djangoAffiliateLinkProvider.js');
+  assert.equal(DEFAULT_REFERRAL_ORIGIN, 'https://zaylope.in');
+  assert.equal(getConfiguredReferralOrigin(), 'https://zaylope.in');
+  const failClosed = createDjangoAffiliateLinkProvider({ referralOrigin: '', apiClient: { post: async () => { throw new Error('Should not POST'); } } });
+  await assert.rejects(failClosed({ product, membershipId: 'ZP-MEM-000002' }), err => err.code === 'affiliate_origin_invalid');
+});
+
+test('affiliate request errors distinguish auth, permission, validation, rate-limit, server, timeout, network and config failures', async () => {
+  const { classifyAffiliateRequestError } = await import('../src/Pages/Dashboard/services/affiliateLinkService.js');
+  assert.deepEqual(classifyAffiliateRequestError({ code: 'affiliate_origin_invalid' }), {
+    errorCode: 'affiliate_origin_invalid', canRetry: false, reason: 'Referral domain is not configured. Please try again later.',
+  });
+  assert.equal(classifyAffiliateRequestError({ code: 'affiliate_response_invalid' }).errorCode, 'affiliate_response_invalid');
+  assert.equal(classifyAffiliateRequestError({ response: { status: 401 } }).errorCode, 'affiliate_auth_required');
+  assert.equal(classifyAffiliateRequestError({ response: { status: 403, data: { detail: 'Account suspended.' } } }).reason, 'Account suspended.');
+  assert.equal(classifyAffiliateRequestError({ response: { status: 400, data: { message: 'Invalid product.' } } }).errorCode, 'affiliate_validation_failed');
+  assert.equal(classifyAffiliateRequestError({ response: { status: 404, data: { message: 'Membership missing.' } } }).reason, 'Membership missing.');
+  assert.equal(classifyAffiliateRequestError({ response: { status: 429 } }).errorCode, 'affiliate_rate_limited');
+  assert.equal(classifyAffiliateRequestError({ response: { status: 503 } }).errorCode, 'affiliate_server_error');
+  assert.equal(classifyAffiliateRequestError({ code: 'ECONNABORTED', message: 'timeout of 25000ms exceeded' }).errorCode, 'affiliate_timeout');
+  assert.equal(classifyAffiliateRequestError({ code: 'ERR_NETWORK', isAxiosError: true }).errorCode, 'affiliate_network_error');
+  assert.equal(classifyAffiliateRequestError(new Error('unknown'), 'load').reason, 'Unable to load your product links. Please try again.');
+  assert.equal(classifyAffiliateRequestError(new Error('unknown'), 'prepare').reason, 'Unable to prepare your link. Please try again.');
+});

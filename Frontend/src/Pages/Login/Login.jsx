@@ -32,8 +32,9 @@ function Login() {
     }, []);
 
     const completeAuthSession = async (data, fallbackEmail = "") => {
-        const state = await authSession.signIn(data, fallbackEmail, () => markIntroductionLogin(sessionStorage));
+        const state = await authSession.signIn(data, fallbackEmail);
         if (state.status === 'AUTHENTICATED') {
+            markIntroductionLogin(sessionStorage);
             navigate(safeReturnPath(location.state?.returnTo), { replace: true });
         }
     };

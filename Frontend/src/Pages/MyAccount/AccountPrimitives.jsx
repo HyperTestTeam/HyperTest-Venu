@@ -165,11 +165,13 @@ export function AccountFormActions({
         type="submit"
         className={submitClassName}
         disabled={saving || submitDisabled}
+        aria-busy={saving}
         aria-describedby={submitDescribedBy}
       >
-        {SubmitIcon && <SubmitIcon size={18} aria-hidden="true" />}
+        {saving ? <MotionArtwork kind="account" size={20} /> : SubmitIcon && <SubmitIcon size={18} aria-hidden="true" />}
         <span>{saving ? savingLabel : submitLabel}</span>
       </button>
     </div>
   );
 }
+import { MotionArtwork } from '../../Components/Loading/LoadingFeedback';

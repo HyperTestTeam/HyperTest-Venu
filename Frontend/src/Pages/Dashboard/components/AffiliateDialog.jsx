@@ -3,7 +3,7 @@ import { useLayoutEffect, useId, useRef } from 'react';
 let activeDialogCount = 0;
 let lockedBaseStyles = null;
 
-export default function AffiliateDialog({ title, children, onClose, className = '', hideTitle = false, closeIcon = '×', restoreFocusTo = null }) {
+export default function AffiliateDialog({ title, children, onClose, className = '', hideTitle = false, closeIcon = '×', restoreFocusTo = null, describedBy, closeLabel = 'Close dialog' }) {
   const ref = useRef(null);
   const titleId = useId();
 
@@ -43,7 +43,7 @@ export default function AffiliateDialog({ title, children, onClose, className = 
   }, [restoreFocusTo]);
 
   return (
-    <dialog ref={ref} className={`af-dialog ${className}`} aria-modal="true" aria-labelledby={titleId}
+    <dialog ref={ref} className={`af-dialog ${className}`} aria-modal="true" aria-labelledby={titleId} aria-describedby={describedBy}
       onCancel={event => { event.preventDefault(); onClose(); }}
       onKeyDown={event => {
         if (event.key === 'Escape') {
@@ -78,7 +78,7 @@ export default function AffiliateDialog({ title, children, onClose, className = 
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
       }}>
-      <button type="button" className="af-close" aria-label="Close dialog" onClick={onClose}>{closeIcon}</button>
+      <button type="button" className="af-close" aria-label={closeLabel} onClick={onClose}>{closeIcon}</button>
       {!hideTitle && <h2 id={titleId}>{title}</h2>}
       {typeof children === 'function' ? children(titleId) : children}
     </dialog>

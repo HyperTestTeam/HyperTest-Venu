@@ -3,6 +3,7 @@ import CampaignCalendar from '../promotions/components/CampaignCalendar';
 import PromotionCarousel from '../promotions/components/PromotionCarousel';
 import TutorialCarousel from '../tutorials/components/TutorialCarousel';
 import MemberRewardStore from '../reward-store/MemberRewardStore';
+import ZayloPeEcosystem from './ZayloPeEcosystem';
 import { deriveHomeSections } from '../services/productCatalogService';
 
 const DealAlert = lazy(() => import('../promotions/components/DealAlert'));
@@ -45,6 +46,7 @@ export default function DashboardHomePage({
       {productSection('Top-selling flash deals', flashDeals, 'flash-deals', 'af-flash', 'flash-deals')}
       {productSection('Most shared deals', mostShared, 'most-shared', '', 'most-shared')}
       {productSection('Today’s top deals', topDeals, 'top-deals', '', 'top-deals')}
+      <ZayloPeEcosystem />
     </>
   );
 }

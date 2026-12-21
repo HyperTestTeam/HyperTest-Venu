@@ -1,6 +1,7 @@
 
 import "./App.css";
 import { AuthProvider, AuthGate } from "./auth/AuthProvider";
+import { AppLoading } from './Components/Loading/LoadingFeedback';
 
 import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
@@ -158,7 +159,7 @@ export default function App() {
             <AuthProvider>
             <ScrollToTop />
                 <SaaSMotionShell>
-                    <Suspense fallback={<div style={{ minHeight: "60vh" }} aria-busy="true" />}>
+                    <Suspense fallback={<AppLoading />}>
                     <Routes>
 
                     {import.meta.env.DEV && (

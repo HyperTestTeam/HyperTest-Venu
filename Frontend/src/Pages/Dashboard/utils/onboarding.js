@@ -9,6 +9,16 @@ export function introductionDate(now = new Date()) {
   return `${value('year')}-${value('month')}-${value('day')}`;
 }
 
+export function welcomePeriod(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: INTRO_TIMEZONE, hour: '2-digit', hourCycle: 'h23',
+  }).format(now));
+  if (hour >= 5 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'afternoon';
+  if (hour >= 17 && hour < 21) return 'evening';
+  return 'night';
+}
+
 // Hash the verified public affiliate identifier. No email, name or token is stored.
 export async function onboardingPreferenceKey(affiliateId) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(affiliateId));

@@ -12,7 +12,7 @@ const p = (id, fields) => normalizeApiProduct(raw(id, fields), { now });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test('verified live snapshot: only two Fashion products qualify, malformed images and unsupported metrics are excluded', async () => {
-  const live = JSON.parse(await fs.readFile(new URL('../docs/home-store-optimization/live-products-2026-12-08.json', import.meta.url), 'utf8'));
+  const live = JSON.parse(await fs.readFile(new URL('./fixtures/live-products-2026-12-08.json', import.meta.url), 'utf8'));
   const catalog = normalizeCollection(live, { now });
   assert.equal(live.length, 19);
   assert.equal(catalog.length, 2);
@@ -40,7 +40,7 @@ test('one eligibility rule excludes disabled, missing, unavailable, zero-stock a
   }
 });
 
-test('images resolve against media origin, reject localhost/malformed/insecure/admin sources, preserve order, and use legacy images only as fallback', () => {
+test('images resolve strictly from product_images[].image against media origin and reject localhost/malformed/insecure/admin sources', () => {
   assert.equal(resolveProductImage('/media/products/shirt.jpg'), 'https://ecommerce-version1-8.onrender.com/media/products/shirt.jpg');
   for (const value of [
     'http://localhost:5173/a',
@@ -62,20 +62,32 @@ test('images resolve against media origin, reject localhost/malformed/insecure/a
     assert.equal(resolveProductDestinationUrl(value), '', `Expected destination rejection for ${value}`);
   }
   assert.equal(resolveProductImage('https://example.com/index.html'), '');
-  const product = p('REAL-1', {images:'https://cdn.example.com/fallback.jpg,http://localhost/a',product_images:[{image:'/media/one.jpg'},{image:'/media/one.jpg'},{image:'https://cdn.example.com/two.jpg'}]});
+  const product = p('REAL-1', {
+    images: 'https://cdn.example.com/fallback.jpg,http://localhost/a',
+    product_images: [
+      { image: '/media/one.jpg' },
+      { image: '/media/one.jpg' },
+      { image: 'https://cdn.example.com/two.jpg' },
+      { image_url: 'https://cdn.example.com/wrong-key.jpg' },
+    ],
+  });
   assert.deepEqual(product.gallery, [
     'https://ecommerce-version1-8.onrender.com/media/one.jpg',
     'https://cdn.example.com/two.jpg',
   ]);
   assert.equal(product.image, 'https://ecommerce-version1-8.onrender.com/media/one.jpg');
-  // Legacy images field is used only when product_images has no usable URLs.
+  // Legacy images and alternate keys are never used when product_images[].image has no usable URLs.
   assert.deepEqual(
     extractApiGallery({
-      product_images: [{ image: 'http://localhost:5173/admin' }],
+      product_images: [{ image: 'http://localhost:5173/admin' }, { image_url: 'https://cdn.example.com/wrong.jpg' }],
       images: 'http://localhost:5173/admin,https://cdn.example.com/fallback.jpg',
+      image_url: 'https://cdn.example.com/legacy.jpg',
+      thumbnail: 'https://cdn.example.com/thumb.jpg',
     }),
-    ['https://cdn.example.com/fallback.jpg'],
+    [],
   );
+  // API baseURL stays aligned with PRODUCT_MEDIA_ORIGIN.
+  assert.equal(productAPI.defaults.baseURL, 'https://ecommerce-version1-8.onrender.com/api/');
 });
 
 test('live API product 30 (jewellery) and product 29 (disabled + expired flash + invalid images) normalize accurately', () => {

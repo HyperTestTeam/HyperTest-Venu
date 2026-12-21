@@ -1,16 +1,18 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  ArrowRight,
   Check,
-  CheckCircle2,
   Copy,
   FileText,
   Info,
   Link2,
+  List,
   Loader2,
   RefreshCw,
   Share2,
   ShieldAlert,
   Wallet,
+  X,
 } from 'lucide-react';
 import { getProductGalleryImages } from '../../services/productCatalogService';
 import { isActiveFlashDeal, isActiveTopDeal } from '../../services/productEligibility.js';
@@ -27,8 +29,31 @@ import {
 } from './productPresentation';
 import './product-experience.css';
 
-const LONG_DESCRIPTION_CHARS = 220;
-const LONG_DESCRIPTION_LINES = 4;
+const LONG_DESCRIPTION_CHARS = 180;
+const LONG_DESCRIPTION_LINES = 3;
+const MANY_SPECS_THRESHOLD = 6;
+const SPEC_PREVIEW_COUNT = 8;
+
+function subscribeMobileViewport(onStoreChange) {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {};
+  const mql = window.matchMedia('(max-width: 767px)');
+  if (typeof mql.addEventListener === 'function') {
+    mql.addEventListener('change', onStoreChange);
+    return () => mql.removeEventListener('change', onStoreChange);
+  }
+  mql.addListener(onStoreChange);
+  return () => mql.removeListener(onStoreChange);
+}
+
+function getMobileViewportSnapshot() {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 767px)').matches
+    : false;
+}
+
+function useIsMobileViewport() {
+  return useSyncExternalStore(subscribeMobileViewport, getMobileViewportSnapshot, () => false);
+}
 
 export function ProductDialog({
   title,
@@ -38,6 +63,8 @@ export function ProductDialog({
   footerClassName = '',
   onClose,
   className = '',
+  closeIcon,
+  closeLabel = 'Close dialog',
 }) {
   const [closing, setClosing] = useState(false);
   const [isScrollable, setIsScrollable] = useState(false);
@@ -69,36 +96,6 @@ export function ProductDialog({
     };
   }, [title]);
 
-  function handleResponsiveTabOrder(event) {
-    if (event.key !== 'Tab' || !window.matchMedia('(max-width: 767px)').matches) return;
-    const dialog = contentRef.current?.closest('dialog');
-    if (!dialog) return;
-
-    const getOrder = element => {
-      if (element.matches('.af-close')) return 0;
-      if (element === contentRef.current) return 1;
-      if (element.closest('.zp-details-overview')) return 2;
-      if (element.closest('.zp-details-affiliate')) return 3;
-      if (element.closest('.zp-details-secondary')) return 4;
-      if (element.closest('.zp-how-card')) return 5;
-      if (element.closest('.zp-dialog-footer')) return 6;
-      return 2;
-    };
-
-    const focusables = [...dialog.querySelectorAll(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )]
-      .filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0)
-      .map((element, index) => ({ element, index, order: getOrder(element) }))
-      .sort((left, right) => left.order - right.order || left.index - right.index);
-    const currentIndex = focusables.findIndex(({ element }) => element === document.activeElement);
-    if (currentIndex < 0 || !focusables.length) return;
-
-    const nextIndex = (currentIndex + (event.shiftKey ? -1 : 1) + focusables.length) % focusables.length;
-    event.preventDefault();
-    focusables[nextIndex].element.focus();
-  }
-
   function close() {
     if (closing) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -106,7 +103,7 @@ export function ProductDialog({
       return;
     }
     setClosing(true);
-    timer.current = setTimeout(onClose, 180);
+    timer.current = setTimeout(onClose, 140);
   }
 
   return (
@@ -115,9 +112,11 @@ export function ProductDialog({
       hideTitle
       className={`zp-product-dialog ${closing ? 'zp-dialog-closing' : ''} ${className}`}
       onClose={close}
+      closeIcon={closeIcon}
+      closeLabel={closeLabel}
     >
       {titleId => (
-        <div className="zp-dialog-shell" onKeyDown={handleResponsiveTabOrder}>
+        <div className="zp-dialog-shell">
           <header className="zp-dialog-header">
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
@@ -190,13 +189,17 @@ export default function ProductDetailsDialog(props) {
 }
 
 function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
+  const isMobile = useIsMobileViewport();
   const [sharingPending, setSharingPending] = useState(false);
   const [descExpanded, setDescExpanded] = useState(false);
+  const [specsExpanded, setSpecsExpanded] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [idCopyFailed, setIdCopyFailed] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState({ status: 'idle', confirmed: false });
   const sharingRef = useRef(false);
   const copyIdTimerRef = useRef(null);
   const descriptionId = useId();
-  const linkHeadingId = useId();
+  const specsId = useId();
   const shareEarnHeadingId = useId();
 
   useEffect(() => () => {
@@ -209,6 +212,8 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
   const info = productPresentation(product);
   const gallery = useMemo(() => getProductGalleryImages(product), [product]);
   const specs = useMemo(() => getProductSpecifications(product), [product]);
+  const hasManySpecs = specs.length > SPEC_PREVIEW_COUNT;
+  const visibleSpecs = hasManySpecs && !specsExpanded ? specs.slice(0, SPEC_PREVIEW_COUNT) : specs;
 
   const productIdText = (typeof product.sku === 'string' && product.sku.trim())
     || (typeof product.productId === 'string' && product.productId.trim())
@@ -235,9 +240,14 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
   const isTopDeal = isActiveTopDeal(product);
   const hasStockInfo = product.isApiProduct && (typeof product.inStock === 'boolean' || Number.isFinite(product.stockQuantity));
   const inStock = !hasStockInfo || (product.inStock === true && product.stockQuantity !== 0);
+  const hasDisplayPrice = Number.isFinite(product.price) && product.price >= 0;
+  const hasSavings = info.hasPrice && Number.isFinite(product.original) && product.original > product.price;
+  const brandText = typeof product.brand === 'string' && product.brand.trim() ? product.brand.trim() : '';
   const categoryTrail = [product.category, product.subCategory]
-    .filter(value => typeof value === 'string' && value.trim())
-    .join(' · ');
+    .map(value => (typeof value === 'string' ? value.trim() : ''))
+    .filter(Boolean)
+    .filter((value, index, list) => list.findIndex(item => item.toLowerCase() === value.toLowerCase()) === index)
+    .join(' / ');
 
   const showEarnings = info.eligible && info.earnings !== null;
   const commission = product.commissionType === 'fixed' && Number.isFinite(product.commissionValue) && product.commissionValue >= 0
@@ -247,43 +257,49 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
       : null;
   const canRetryLink = linkState.canRetry && !isPreparing && ensurePrepared;
 
-  const trackingDisclosure = !info.eligible || linkState.status === 'unavailable' || linkState.status === 'unauthenticated'
-    ? (linkState.reason || info.eligibilityText)
-    : isPreviewLink
-      ? 'Preview links do not track purchases or generate actual commissions.'
-      : isPreparing
-        ? 'Preparing your personalized affiliate link…'
-        : isReady
-          ? 'Qualifying purchases through this link are tracked for affiliate commission.'
-          : 'Use Copy Link to access your affiliate link.';
+  const hasSingleSecondary = Boolean(description) !== Boolean(specs.length > 0);
+  const useWideSecondary = hasSingleSecondary || specs.length > MANY_SPECS_THRESHOLD || description.length > 600;
+  const hasSecondaryContent = Boolean(description || specs.length > 0);
 
-  const hasSecondaryContent = Boolean(description || specs.length > 0 || productIdText);
+  const statusNote = (!info.eligible || linkState.status === 'unavailable' || linkState.status === 'unauthenticated')
+    ? (linkState.reason || info.eligibilityText)
+    : linkState.canRetry && linkState.reason
+      ? linkState.reason
+      : isPreviewLink
+        ? 'Preview links do not track purchases or generate actual commissions.'
+        : '';
+
+  const handleCopyFeedbackChange = useCallback((status, activeLink) => {
+    setCopyFeedback({
+      status,
+      confirmed: Boolean(status === 'copied' && activeLink && !activeLink.isDemo && activeLink.linkId),
+    });
+  }, []);
 
   const handleCopyProductId = async () => {
-    if (!productIdText || !navigator?.clipboard?.writeText) return;
+    if (!productIdText) return;
     try {
+      if (!navigator?.clipboard?.writeText) throw new Error('Clipboard unavailable');
       await navigator.clipboard.writeText(productIdText);
+      setIdCopyFailed(false);
       setCopiedId(true);
       if (copyIdTimerRef.current) clearTimeout(copyIdTimerRef.current);
       copyIdTimerRef.current = setTimeout(() => setCopiedId(false), 2000);
     } catch {
-      /* Clipboard restricted */
+      setCopiedId(false);
+      setIdCopyFailed(true);
     }
   };
 
   const handleShare = async () => {
     if (sharingRef.current || isPreparing || isUnavailable) return;
-    if (isReady) {
-      onShare?.(product, linkState);
-      return;
-    }
-    if (typeof ensurePrepared !== 'function') return;
+    if (!isReady && typeof ensurePrepared !== 'function') return;
     sharingRef.current = true;
     setSharingPending(true);
     try {
-      const resolved = await ensurePrepared();
+      const resolved = isReady ? linkState : await ensurePrepared();
       if (resolved?.status === 'ready' && resolved?.url) {
-        onShare?.(product, resolved);
+        await onShare?.(product, resolved);
       }
     } finally {
       setSharingPending(false);
@@ -291,54 +307,86 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
     }
   };
 
-  const footerContent = (
-    <div className="zp-footer-actions">
-      <WhatsAppShareButton
-        product={product}
-        affiliateUrl={resolvedUrl}
-        isDemo={Boolean(linkState.isDemo)}
-        linkStatus={linkState.status}
-        preparing={isPreparing}
-        disabled={isUnavailable}
-        onEnsurePrepared={ensurePrepared}
-        onFallbackShare={onShare}
-        label="WhatsApp"
-        iconSize={20}
-        className="zp-modal-wa-btn"
-      />
+  const sharingBlock = (
+    <div className="zp-details-share-controls">
+      {copyFeedback.status === 'copied' && (
+        <div className="zp-copy-success-note" role="status" aria-live="polite">
+          <strong>Link copied successfully!</strong>
+          {copyFeedback.confirmed && <span>Your link is available in My Activity.</span>}
+        </div>
+      )}
 
-      <CopyLinkButton
-        linkState={linkState}
-        productId={product?.id || ''}
-        productName={product?.name || 'product'}
-        userId={authContext.userId || ''}
-        onEnsurePrepared={ensurePrepared}
-        showManualFallback={false}
-        showReason={false}
-        iconSize={20}
-        className="zp-modal-copy-btn"
-      />
+      <div className="zp-details-action-stack">
+        <CopyLinkButton
+          linkState={linkState}
+          productId={product?.id || ''}
+          productName={product?.name || 'product'}
+          userId={authContext.userId || ''}
+          onEnsurePrepared={ensurePrepared}
+          showManualFallback
+          showReason={false}
+          iconSize={19}
+          className="zp-modal-copy-wrap"
+          onFeedbackChange={handleCopyFeedbackChange}
+          notifyGlobal={false}
+        />
 
-      <button
-        type="button"
-        className="zp-share-btn zp-modal-share-btn"
-        disabled={isUnavailable || isPreparing}
-        aria-busy={isPreparing}
-        onClick={handleShare}
-        aria-label={
-          isPreparing
-            ? `Preparing share link for ${product?.name || 'product'}`
-            : isUnavailable
-              ? `Share unavailable for ${product?.name || 'product'}`
-              : `Share ${product?.name || 'product'}`
-        }
-        title={isUnavailable && linkState?.reason ? linkState.reason : undefined}
-      >
-        {isPreparing
-          ? <Loader2 size={20} aria-hidden="true" className="zp-spin" />
-          : <Share2 size={20} aria-hidden="true" />}
-        <span>{isPreparing ? 'Preparing...' : 'Share'}</span>
-      </button>
+        <div className="zp-details-secondary-actions">
+          <WhatsAppShareButton
+            product={product}
+            affiliateUrl={resolvedUrl}
+            isDemo={Boolean(linkState.isDemo)}
+            linkStatus={linkState.status}
+            preparing={isPreparing}
+            disabled={isUnavailable}
+            onEnsurePrepared={ensurePrepared}
+            onFallbackShare={onShare}
+            label="WhatsApp"
+            iconSize={19}
+            className="zp-modal-wa-btn"
+          />
+
+          <button
+            type="button"
+            className="zp-share-btn zp-modal-share-btn"
+            disabled={isUnavailable || isPreparing}
+            aria-busy={isPreparing}
+            onClick={handleShare}
+            aria-label={
+              isPreparing
+                ? `Preparing share link for ${product?.name || 'product'}`
+                : isUnavailable
+                  ? `Share unavailable for ${product?.name || 'product'}`
+                  : `Share ${product?.name || 'product'}`
+            }
+            title={isUnavailable && linkState?.reason ? linkState.reason : undefined}
+          >
+            {isPreparing
+              ? <Loader2 size={19} aria-hidden="true" className="zp-spin" />
+              : <Share2 size={19} aria-hidden="true" />}
+            <span>{isPreparing ? 'Preparing...' : 'Share'}</span>
+          </button>
+        </div>
+      </div>
+
+      {!isMobile && statusNote && (
+        <p
+          className={`zp-tracking-disclosure ${!info.eligible || isUnavailable ? 'is-warning' : isPreviewLink ? 'is-preview' : ''}`}
+          role="status"
+        >
+          {!info.eligible || isUnavailable
+            ? <ShieldAlert size={16} aria-hidden="true" />
+            : <Info size={16} aria-hidden="true" />}
+          <span>{statusNote}</span>
+        </p>
+      )}
+
+      {!isMobile && canRetryLink && (
+        <button type="button" className="zp-retry-link-btn" onClick={ensurePrepared}>
+          <RefreshCw size={14} aria-hidden="true" />
+          <span>Retry</span>
+        </button>
+      )}
     </div>
   );
 
@@ -347,12 +395,14 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
       title="Product Details"
       className="zp-product-details-dialog"
       onClose={onClose}
-      footer={footerContent}
-      footerClassName="zp-affiliate-dialog-footer"
+      closeIcon={<X size={20} strokeWidth={2} aria-hidden="true" />}
+      closeLabel="Close product details"
+      footer={isMobile ? sharingBlock : null}
+      footerClassName={isMobile ? 'zp-details-mobile-footer' : ''}
     >
-      <div className="zp-details-layout">
-        <div className="zp-details-primary">
-          <div className="zp-details-overview">
+      <div className="zp-details-modal-content">
+        <div className="zp-details-primary-grid">
+          <div className="zp-details-left-col">
             <ProductImageGallery
               product={product}
               images={gallery}
@@ -363,16 +413,9 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
             <section className="zp-details-summary" aria-label="Product summary">
               <div className="zp-details-meta-row">
                 <div className="zp-details-identity">
-                  <span className="zp-brand-badge">
-                    <span className="zp-brand-z" aria-hidden="true">Z</span>
-                    <span>{product?.brand || 'ZAYLO'}</span>
-                  </span>
-                  {categoryTrail && (
-                    <>
-                      <span className="zp-meta-sep" aria-hidden="true">·</span>
-                      <span className="zp-details-category">{categoryTrail}</span>
-                    </>
-                  )}
+                  {brandText && <span className="zp-details-brand">{brandText}</span>}
+                  {brandText && categoryTrail && <span className="zp-meta-sep" aria-hidden="true">/</span>}
+                  {categoryTrail && <span className="zp-details-category">{categoryTrail}</span>}
                 </div>
 
                 <div className="zp-details-status-group">
@@ -398,9 +441,9 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
 
               <div className="zp-details-pricing">
                 <div className="zp-product-prices">
-                  <strong>{info.hasPrice ? money(product.price) : 'Price unavailable'}</strong>
-                  {Number.isFinite(product.original) && product.original > 0 && (
-                    <del className="zp-mrp" aria-label={`MRP ${money(product.original)}`}>
+                  <strong>{hasDisplayPrice ? money(product.price) : 'Price unavailable'}</strong>
+                  {hasSavings && (
+                    <del className="zp-mrp" aria-label={`Original price ${money(product.original)}`}>
                       {money(product.original)}
                     </del>
                   )}
@@ -409,84 +452,37 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
                   )}
                 </div>
 
-                {info.hasPrice && Number.isFinite(product.original) && product.original > product.price && (
+                {hasSavings && (
                   <p className="zp-customer-savings">
-                    You save {money(product.original - product.price)}
+                    Customer saves {money(product.original - product.price)}
                   </p>
                 )}
               </div>
             </section>
           </div>
 
-          {hasSecondaryContent && (
-            <div className="zp-details-secondary">
-              {description && (
-                <section className="zp-description-section" aria-label="Product Description">
-                  <h4><FileText size={16} aria-hidden="true" /> Product Description</h4>
-                  <p id={descriptionId} className={`zp-details-description ${isLongDescription && !descExpanded ? 'is-clamped' : ''}`.trim()}>
-                    {description}
-                  </p>
-                  {isLongDescription && (
-                    <button
-                      type="button"
-                      className="zp-read-more-btn"
-                      aria-controls={descriptionId}
-                      aria-expanded={descExpanded}
-                      onClick={() => setDescExpanded(prev => !prev)}
-                    >
-                      {descExpanded ? 'Read less' : 'Read more'}
-                    </button>
-                  )}
-                </section>
-              )}
-
-              {specs.length > 0 && (
-                <section className="zp-specs-section" aria-label="Specifications">
-                  <h4><Info size={16} aria-hidden="true" /> Specifications</h4>
-                  <ProductFacts specs={specs} />
-                </section>
-              )}
-
-              {productIdText && (
-                <div className="zp-product-id-meta">
-                  <span className="zp-product-id-label">
-                    Product ID: <code>{productIdText}</code>
-                  </span>
-                  <button
-                    type="button"
-                    className={`zp-product-id-copy ${copiedId ? 'is-copied' : ''}`.trim()}
-                    onClick={handleCopyProductId}
-                    aria-label={copiedId ? `Copied product ID ${productIdText}` : `Copy product ID ${productIdText}`}
-                    title={copiedId ? 'Product ID copied' : 'Copy Product ID'}
-                  >
-                    {copiedId ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="zp-details-right">
           <aside
-            className={`zp-details-affiliate ${!info.eligible ? 'is-ineligible' : ''}`.trim()}
+            className={`zp-details-right-col ${!info.eligible ? 'is-ineligible' : ''}`.trim()}
             aria-labelledby={shareEarnHeadingId}
           >
-            <h3 id={shareEarnHeadingId} className="zp-affiliate-col-heading">Share &amp; Earn</h3>
+            <div className="zp-share-earn-intro">
+              <h3 id={shareEarnHeadingId} className="zp-affiliate-col-heading">Share &amp; Earn</h3>
+              <p className="zp-affiliate-col-sub">Recommend products and earn commission.</p>
+            </div>
 
             {showEarnings ? (
               <div className="zp-earnings-card">
-                <div className="zp-earnings-label">
-                  <Wallet size={20} aria-hidden="true" />
-                  <span>Potential earnings</span>
+                <div className="zp-earnings-top">
+                  <Wallet size={20} strokeWidth={1.9} aria-hidden="true" className="zp-earnings-wallet-icon" />
+                  <span className="zp-earnings-label">Your potential earnings</span>
                 </div>
-                <div className="zp-earnings-metrics">
+                <div className={`zp-earnings-metrics${info.earnings?.length > 13 || commission?.value.length > 12 ? ' is-stacked' : ''}`}>
                   <div className="zp-earnings-metric">
                     <strong className="zp-earnings-amount">{info.earnings}</strong>
                     <span className="zp-earnings-sub">Per eligible sale</span>
                   </div>
                   {commission && (
-                    <div className="zp-earnings-metric">
+                    <div className="zp-earnings-metric zp-earnings-metric-rate">
                       <strong className="zp-earnings-rate">{commission.value}</strong>
                       <span className="zp-earnings-sub">{commission.label}</span>
                     </div>
@@ -495,89 +491,117 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
               </div>
             ) : (
               <div className="zp-earnings-card is-unavailable">
-                <h4 className="zp-earnings-label">
-                  <Wallet size={20} aria-hidden="true" />
-                  Commission unavailable
-                </h4>
+                <div className="zp-earnings-top">
+                  <Wallet size={20} strokeWidth={1.9} aria-hidden="true" />
+                  <h4 className="zp-earnings-label">Commission unavailable</h4>
+                </div>
                 <p>Earnings information is currently unavailable for this product.</p>
               </div>
             )}
 
-            <section className="zp-affiliate-link-card" aria-busy={isPreparing}>
-              <h4 id={linkHeadingId} className="zp-affiliate-link-heading">
-                <Link2 size={18} aria-hidden="true" />
-                <span>Your affiliate link</span>
-              </h4>
-              <input
-                type="text"
-                readOnly
-                className="zp-footer-link-input"
-                value={resolvedUrl}
-                placeholder={isPreparing ? 'Preparing your affiliate link…' : isIdle ? 'Use Copy Link to access your link' : 'Link unavailable'}
-                title={resolvedUrl || undefined}
-                aria-labelledby={linkHeadingId}
-                onFocus={event => event.target.select()}
-                onClick={event => event.target.select()}
-              />
+            {!isMobile && sharingBlock}
+
+            {isMobile && statusNote && (
               <p
-                className={`zp-tracking-disclosure ${!info.eligible || isUnavailable ? 'is-warning' : isPreviewLink ? 'is-preview' : 'is-verified'}`}
+                className={`zp-tracking-disclosure ${!info.eligible || isUnavailable ? 'is-warning' : isPreviewLink ? 'is-preview' : ''}`}
                 role="status"
               >
                 {!info.eligible || isUnavailable
                   ? <ShieldAlert size={16} aria-hidden="true" />
-                  : isPreviewLink
-                    ? <Info size={16} aria-hidden="true" />
-                    : <CheckCircle2 size={16} aria-hidden="true" />}
-                <span>{trackingDisclosure}</span>
+                  : <Info size={16} aria-hidden="true" />}
+                <span>{statusNote}</span>
               </p>
-              {canRetryLink && (
-                <button type="button" className="zp-retry-link-btn" onClick={ensurePrepared}>
-                  <RefreshCw size={14} aria-hidden="true" />
-                  <span>Retry</span>
-                </button>
-              )}
+            )}
+
+            <section className="zp-how-card" aria-label="How it works">
+              <div className="zp-how-steps" role="list">
+                <div className="zp-how-step" role="listitem">
+                  <Link2 size={20} strokeWidth={1.9} className="zp-how-glyph" aria-hidden="true" />
+                  <span className="zp-how-label">Copy link</span>
+                </div>
+                <ArrowRight size={16} className="zp-how-arrow" aria-hidden="true" />
+                <div className="zp-how-step" role="listitem">
+                  <Share2 size={20} strokeWidth={1.9} className="zp-how-glyph" aria-hidden="true" />
+                  <span className="zp-how-label">Share</span>
+                </div>
+                <ArrowRight size={16} className="zp-how-arrow" aria-hidden="true" />
+                <div className="zp-how-step" role="listitem">
+                  <Wallet size={20} strokeWidth={1.9} className="zp-how-glyph" aria-hidden="true" />
+                  <span className="zp-how-label">Earn</span>
+                </div>
+              </div>
+              <p className="zp-how-note">
+                {!info.eligible
+                  ? 'Only eligible products can earn commission.'
+                  : 'Earn commission on eligible purchases.'}
+              </p>
             </section>
           </aside>
-
-          <section className="zp-how-card" aria-label="How affiliate earning works">
-            <h4 className="zp-how-heading">How it works</h4>
-            <ol className="zp-how-list">
-              <li>
-                <span className="zp-how-icon" aria-hidden="true">
-                  <Link2 size={18} />
-                </span>
-                <div>
-                  <strong>1. Copy your link</strong>
-                  <p>Get your personalized affiliate link.</p>
-                </div>
-              </li>
-              <li>
-                <span className="zp-how-icon" aria-hidden="true">
-                  <Share2 size={18} />
-                </span>
-                <div>
-                  <strong>2. Share the product</strong>
-                  <p>Promote it through WhatsApp or social media.</p>
-                </div>
-              </li>
-              <li>
-                <span className="zp-how-icon" aria-hidden="true">
-                  <Wallet size={18} />
-                </span>
-                <div>
-                  <strong>{!info.eligible ? '3. Sharing unavailable' : '3. Earn commission'}</strong>
-                  <p>
-                    {!info.eligible
-                      ? 'Only eligible products can earn commission.'
-                      : isPreviewLink
-                        ? 'Earn on eligible purchases when tracking is enabled.'
-                        : 'Credited on eligible purchases through your link.'}
-                  </p>
-                </div>
-              </li>
-            </ol>
-          </section>
         </div>
+
+        {hasSecondaryContent && (
+          <div className={`zp-details-secondary-grid ${useWideSecondary ? 'is-wide' : ''}`.trim()}>
+            {description && (
+              <section className="zp-description-section" aria-label="About this product">
+                <h4><FileText size={20} strokeWidth={1.9} aria-hidden="true" /> About this product</h4>
+                <p id={descriptionId} className={`zp-details-description ${isLongDescription && !descExpanded ? 'is-clamped' : ''}`.trim()}>
+                  {description}
+                </p>
+                {isLongDescription && (
+                  <button
+                    type="button"
+                    className="zp-read-more-btn"
+                    aria-controls={descriptionId}
+                    aria-expanded={descExpanded}
+                    onClick={() => setDescExpanded(prev => !prev)}
+                  >
+                    {descExpanded ? 'Read less' : 'Read more'}
+                  </button>
+                )}
+              </section>
+            )}
+
+            {specs.length > 0 && (
+              <section className="zp-specs-section" aria-label="Specifications">
+                <h4><List size={20} strokeWidth={1.9} aria-hidden="true" /> Specifications</h4>
+                <div id={specsId} className="zp-specs-box">
+                  <ProductFacts specs={visibleSpecs} />
+                  {hasManySpecs && (
+                    <button
+                      type="button"
+                      className="zp-read-more-btn"
+                      aria-controls={specsId}
+                      aria-expanded={specsExpanded}
+                      onClick={() => setSpecsExpanded(prev => !prev)}
+                    >
+                      {specsExpanded ? 'Show fewer specifications' : `Show all specifications (${specs.length})`}
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        {productIdText && (
+          <div className="zp-product-id-bar">
+            <span className="zp-product-id-caption">Product ID:</span>
+            <code className="zp-product-id-code">{productIdText}</code>
+            <button
+              type="button"
+              className={`zp-product-id-copy ${copiedId ? 'is-copied' : ''}`.trim()}
+              onClick={handleCopyProductId}
+              aria-label={copiedId ? `Copied product ID ${productIdText}` : `Copy product ID ${productIdText}`}
+              title={copiedId ? 'Copied!' : 'Copy Product ID'}
+            >
+              {copiedId ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+              {copiedId && <span>Copied!</span>}
+            </button>
+            <span className="af-sr" role="status" aria-live="polite">
+              {copiedId ? `Product ID ${productIdText} copied to clipboard.` : idCopyFailed ? 'Unable to copy Product ID. Select the displayed ID and copy manually.' : ''}
+            </span>
+          </div>
+        )}
       </div>
     </ProductDialog>
   );

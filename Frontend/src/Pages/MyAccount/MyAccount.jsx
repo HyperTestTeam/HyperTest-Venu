@@ -11,6 +11,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
+import { LoadingFeedback } from '../../Components/Loading/LoadingFeedback';
 import API from '../../Services/api';
 import MembershipCard from './MembershipCard';
 import AddressSection from './AddressSection';
@@ -34,7 +35,7 @@ import {
   toBackendAddress,
 } from './addressHelpers';
 import { validatePasswordDraft } from './passwordHelpers';
-import { getSavedAvatar, resizeImageFile, setSavedAvatar, setSavedGender } from '../../Components/UserAvatar/avatarStorage';
+
 import './MyAccount.css';
 
 const resources = accountSessionStore.resources;
@@ -130,10 +131,10 @@ function AccountPortal({ context, email, token, identity }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const avatarInputRef = useRef(null);
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const photoLock = useRef(false);
-  const [hasCustomAvatar, setHasCustomAvatar] = useState(() => Boolean(getSavedAvatar()));
+
+
+
+
   const saveLock = useRef(false);
   const mounted = useRef(false);
   const addressRequestRef = useRef(0);
@@ -248,36 +249,6 @@ function AccountPortal({ context, email, token, identity }) {
       });
     return () => { active = false; };
   }, [activeTab, addressRetry, identity, email, token]);
-
-  const handleAvatarUpload = async e => {
-    const file = e.target.files?.[0];
-    if (!file || photoLock.current) return;
-    photoLock.current = true;
-    setPhotoBusy(true);
-    try {
-      const dataUrl = await resizeImageFile(file);
-      if (!mounted.current) return;
-      setSavedAvatar(dataUrl);
-      setHasCustomAvatar(true);
-      setMessage('Profile picture updated.');
-      setError('');
-    } catch (err) {
-      if (mounted.current) setError(err.message || 'Could not update profile picture.');
-    } finally {
-      photoLock.current = false;
-      if (mounted.current) {
-        setPhotoBusy(false);
-        e.target.value = '';
-      }
-    }
-  };
-
-  const handleAvatarRemove = () => {
-    setSavedAvatar('');
-    setHasCustomAvatar(false);
-    setMessage('Reverted to default profile picture.');
-    setError('');
-  };
 
   const todayIso = getTodayIsoDate();
   const profileValidationErrors = editing ? validateProfileDraft(profile, savedProfile, { today: todayIso }) : {};
@@ -461,7 +432,7 @@ function AccountPortal({ context, email, token, identity }) {
       setProfile(next);
       setSavedProfile(next);
       accountSessionStore.updateProfileCache({ token, email }, toBackendProfile(next));
-      setSavedGender(next.gender);
+
       setEditing(false);
     } catch (err) {
       if (mounted.current) setError(getErrorMessage(err));
@@ -584,22 +555,15 @@ function AccountPortal({ context, email, token, identity }) {
     },
   ];
 
+  const initialAccountLoading = loading && !initialDisplay?.data && !savedProfile.membershipId && !loadError;
+
   return (
     <div className="my-account-page">
       <h1 className="account-sr">My Account</h1>
-      <input
-        ref={avatarInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleAvatarUpload}
-        hidden
-        aria-label="Choose profile picture from gallery"
-      />
+      {initialAccountLoading ? (
+        <LoadingFeedback scope="page" kind="profileLoading" label="Loading your account…" />
+      ) : (<>
       <MembershipCard
-        onChangePhoto={() => avatarInputRef.current?.click()}
-        photoBusy={photoBusy}
-        hasCustomAvatar={hasCustomAvatar}
-        onRemovePhoto={handleAvatarRemove}
         profile={savedProfile}
         loading={loading}
         loadError={loadError}
@@ -891,6 +855,7 @@ function AccountPortal({ context, email, token, identity }) {
         {activeTab === 'Bank Details' && <BankDetails />}
         </div>
       </section>
+      </>)}
     </div>
   );
 }

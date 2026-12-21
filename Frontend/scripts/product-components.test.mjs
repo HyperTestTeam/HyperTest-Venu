@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import { normalizeApiProduct } from '../src/Pages/Dashboard/services/productCatalogService.js';
 let Guidance, ActivityActions, server, Store, Artwork, Gallery, ProductDetailsDialog, ComingSoon, SectionHeader, ProductCard, ProductPagination;
 before(async () => {
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   Guidance = (await server.ssrLoadModule('/src/Pages/Dashboard/activity/ActivityGuidance.jsx')).default;
   ActivityActions = (await server.ssrLoadModule('/src/Pages/Dashboard/activity/MyActivityPage.jsx')).SavedLinkActions;
   Store = (await server.ssrLoadModule('/src/Pages/Dashboard/product-catalog/ProductCatalogPage.jsx')).default;
@@ -27,9 +27,10 @@ function renderStore({catalog=[],filtered=catalog,catalogState={},query=''}={}) 
     card:p=>React.createElement('article',{key:p.id,'data-product-id':p.id},p.name),
   })));
 }
-test('initial Store loading renders six skeletons with controls and no zero count or empty state', () => {
+test('initial Store loading renders contextual products SVG with controls and no zero count or empty state', () => {
   const html=renderStore({catalogState:{loading:true}});
-  assert.equal((html.match(/zp-card-skeleton/g)||[]).length,6);
+  assert.ok(html.includes('data-motion-asset="products-loading"'));
+  assert.ok(html.includes('Loading products…'));
   assert.ok(html.includes('Search Store products'));
   assert.ok(!html.includes('0 products'));
   assert.ok(!html.includes('No matching products'));
@@ -37,8 +38,8 @@ test('initial Store loading renders six skeletons with controls and no zero coun
 });
 test('successful empty, unmatched and failed Store states are exclusive and failures expose Retry', () => {
   const empty=renderStore();
-  assert.ok(empty.includes('Coming Soon'));
-  assert.ok(empty.includes('No products available right now.'));
+  assert.ok(empty.includes('No products available'));
+  assert.ok(!empty.includes('Coming Soon'));
   assert.ok(!empty.includes('No matching products'));
   const unmatched=renderStore({catalog:[product(1)],filtered:[],query:'q=unknown'});
   assert.ok(unmatched.includes('No matching products'));
@@ -129,21 +130,32 @@ test('unsupported sort metrics stay hidden and missing images retain their unava
   const validArt=renderToString(React.createElement(Artwork,{product:product(2,{product_images:[{image:'/media/shirt.jpg'}]}),isDemo:false}));
   assert.ok(validArt.includes('<img'));
   assert.ok(validArt.includes('zp-art-skeleton'));
+  const legacyOnly=renderToString(React.createElement(Artwork,{product:product(3,{product_images:[],images:'https://cdn.example.com/legacy.jpg'}),isDemo:false}));
+  assert.ok(legacyOnly.includes('Image unavailable'));
+  assert.ok(!legacyOnly.includes('<img'));
+  const unmatched=renderToString(React.createElement(Artwork,{product:{id:'MISSING-99',name:'Deleted product'},fallbackMessage:''}));
+  assert.ok(!unmatched.includes('/affiliate/products/'));
+  assert.ok(!unmatched.includes('<img'));
+  assert.ok(!unmatched.includes('<span></span>'));
 });
 
-test('CollectionComingSoon renders section copy and error retry cleanly', () => {
-  for (const [key, copy] of [
-    ['trending', 'No trending products available right now.'],
-    ['flash-deals', 'No qualifying flash deals available right now.'],
-    ['most-shared', 'No sharing data available yet.'],
-    ['top-deals', 'No top deals available today.'],
-    ['store', 'No products available right now.'],
+test('CollectionComingSoon renders section copy, unsupported state, and error retry cleanly', () => {
+  for (const [key, title, expectAction] of [
+    ['trending', 'No trending products right now', true],
+    ['flash-deals', 'No flash deals right now', true],
+    ['most-shared', 'No most shared deals yet', true],
+    ['top-deals', 'No top deals today', true],
+    ['store', 'No products available', false],
   ]) {
-    const html = renderToString(React.createElement(ComingSoon, { collection: key }));
-    assert.ok(html.includes('Coming Soon'));
-    assert.ok(html.includes(copy));
+    const html = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: key })));
+    assert.ok(html.includes(title));
+    assert.ok(!html.includes('Coming Soon'));
+    assert.equal(html.includes('Explore Zaylo Store'), expectAction);
   }
-  const errHtml = renderToString(React.createElement(ComingSoon, { collection: 'flash-deals', variant: 'error', onRetry() {} }));
+  const unsupportedHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: 'most-shared', variant: 'unsupported' })));
+  assert.ok(unsupportedHtml.includes('Sharing rankings unavailable'));
+  assert.ok(unsupportedHtml.includes('Explore Zaylo Store'));
+  const errHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: 'flash-deals', variant: 'error', onRetry() {} })));
   assert.ok(errHtml.includes('Retry'));
   assert.ok(!errHtml.includes('Coming Soon'));
 });
@@ -266,7 +278,7 @@ test('ProductImageGallery hides navigation for fewer than 2 images and renders f
   assert.ok(!singleHtml.includes('Previous product image'));
   assert.ok(!singleHtml.includes('zp-gallery-counter'));
   assert.ok(!singleHtml.includes('zp-product-thumbnails'));
-  assert.ok(singleHtml.includes('zp-gallery-toolbar'));
+  assert.ok(!singleHtml.includes('zp-gallery-toolbar'));
   assert.ok(singleHtml.includes('zp-gallery-zoom'));
 
   for (const imageCount of [2, 3, 4, 6, 10, 20]) {
@@ -292,7 +304,7 @@ test('ProductImageGallery hides navigation for fewer than 2 images and renders f
   }
 });
 
-test('ProductDetailsDialog renders two-column layout, jewellery specs, affiliate-only right panel, full-width sharing footer, and safeguards', () => {
+test('ProductDetailsDialog renders approved 50:50 primary and secondary layout, right-column sharing controls, compact How It Works, dynamic specs, and Product ID bar', () => {
   const prod30 = product(30, {
     product_id: 'ZAYLO-1796876214205-257',
     product_name: 'Gold Plated Traditional Jhumka Earrings with Bangles Combo Set for Women',
@@ -320,6 +332,17 @@ test('ProductDetailsDialog renders two-column layout, jewellery specs, affiliate
     onShare() {},
   }));
   assert.ok(html30.includes('Gold Plated Traditional Jhumka Earrings'));
+  assert.ok(html30.includes('Customer saves'));
+  assert.ok(html30.includes('Your potential earnings'));
+  assert.ok(html30.includes('Per eligible sale'));
+  assert.ok(html30.includes('Commission rate'));
+  assert.ok(html30.includes('8%'));
+  assert.ok(html30.includes('51.92'));
+  assert.ok(html30.includes('Share &amp; Earn'));
+  assert.ok(html30.includes('Recommend products and earn commission.'));
+  assert.ok(!html30.includes('Share this product'));
+  assert.ok(html30.includes('About this product'));
+  assert.ok(html30.includes('Specifications'));
   assert.ok(html30.includes('Material / Finish'));
   assert.ok(html30.includes('Gold Plated'));
   assert.ok(html30.includes('Collection'));
@@ -327,50 +350,34 @@ test('ProductDetailsDialog renders two-column layout, jewellery specs, affiliate
   assert.ok(!html30.includes('>Fabric<'));
   assert.ok(!html30.includes('>Size<'));
   assert.ok(!html30.includes('>Availability<'));
-  assert.ok(html30.includes('zp-product-id-meta'));
+  assert.ok(html30.includes('zp-product-id-bar'));
   assert.ok(html30.includes('ZAYLO-1796876214205-257'));
-  assert.match(html30, /class="zp-earnings-rate">8%<\/strong><span class="zp-earnings-sub">Commission rate<\/span>/);
-  assert.ok(!html30.includes('8% of eligible sale'));
-  assert.ok(html30.includes('51.92'));
-  assert.ok(html30.includes('Per eligible sale'));
-  assert.ok(html30.includes('You save'));
-  assert.ok(html30.includes('Share &amp; Earn'));
-  assert.ok(html30.includes('1. Copy your link'));
-  assert.ok(html30.includes('2. Share the product'));
-  assert.ok(html30.includes('3. Earn commission'));
-  assert.ok(html30.includes('Earn on eligible purchases when tracking is enabled.'));
+  assert.ok(html30.includes('Copy product ID ZAYLO-1796876214205-257'));
+  assert.ok(html30.includes('Earn commission on eligible purchases.'));
+  assert.ok(html30.includes('>Copy link</span>'));
+  assert.ok(html30.includes('>Copy Link</span>'));
+  assert.ok(!html30.includes('Copy your product link and share it with others.'));
   assert.ok(html30.includes('Preview links do not track purchases or generate actual commissions.'));
   assert.ok(!html30.includes('Preparing your personalized affiliate link'));
-  assert.ok(html30.includes('zp-affiliate-dialog-footer'));
-  assert.ok(html30.includes('Your affiliate link'));
-  assert.ok(html30.includes('zp-affiliate-link-card'));
-  assert.ok(html30.includes('zp-footer-link-input'));
-  assert.ok(html30.includes('zp-modal-wa-btn'));
-  assert.ok(html30.includes('zp-modal-copy-btn'));
-  assert.ok(html30.includes('zp-modal-share-btn'));
-
-  // Left-column primary + secondary and right-column affiliate are strictly separated
-  const primaryIdx = html30.indexOf('zp-details-primary');
-  const secondaryIdx = html30.indexOf('zp-details-secondary');
-  const affiliateIdx = html30.indexOf('zp-details-affiliate');
-  const earningsIdx = html30.indexOf('zp-earnings-card');
-  const howIdx = html30.indexOf('zp-how-card');
-  const disclosureIdx = html30.indexOf('zp-tracking-disclosure');
-  const affiliateLinkIdx = html30.indexOf('zp-affiliate-link-card');
-  const footerIdx = html30.indexOf('zp-affiliate-dialog-footer');
-  const expectedOrder = [primaryIdx, secondaryIdx, affiliateIdx, earningsIdx, affiliateLinkIdx, disclosureIdx, howIdx, footerIdx];
-  assert.ok(expectedOrder.every((index, i) => index > (expectedOrder[i - 1] ?? 0)));
-  assert.ok(html30.slice(secondaryIdx, affiliateIdx).includes('zp-product-id-meta'));
-  assert.ok(!html30.slice(affiliateIdx, footerIdx).includes('zp-product-spec'));
-  const affiliateCardEnd = html30.indexOf('</section>', affiliateLinkIdx);
-  const affiliateCardHtml = html30.slice(affiliateLinkIdx, affiliateCardEnd);
-  assert.ok(affiliateCardHtml.indexOf('zp-footer-link-input') < affiliateCardHtml.indexOf('zp-tracking-disclosure'));
-  assert.ok(!html30.slice(affiliateCardEnd).includes('zp-tracking-disclosure'));
+  // Single set of sharing buttons on desktop (no duplicate footer)
+  assert.ok(!html30.includes('zp-details-mobile-footer'));
+  assert.equal((html30.match(/zp-modal-wa-btn/g) || []).length, 1);
+  assert.equal((html30.match(/zp-modal-share-btn/g) || []).length, 1);
+  assert.equal((html30.match(/zp-modal-copy-wrap/g) || []).length, 1);
   assert.equal((html30.match(/Preview links do not track purchases or generate actual commissions\./g) || []).length, 1);
-  assert.equal((html30.match(/Your affiliate link/g) || []).length, 1);
-  const footerHtml = html30.slice(footerIdx);
-  assert.ok(!footerHtml.includes('Your affiliate link'));
-  assert.ok(!footerHtml.includes('zp-footer-link-input'));
+
+  // Check section ordering: primary left -> right (with earnings + sharing + how it works) -> secondary (about + specs) -> Product ID bar
+  const primaryIdx = html30.indexOf('zp-details-primary-grid');
+  const leftIdx = html30.indexOf('zp-details-left-col');
+  const rightIdx = html30.indexOf('zp-details-right-col');
+  const earningsIdx = html30.indexOf('zp-earnings-card');
+  const shareIdx = html30.indexOf('zp-details-share-controls');
+  const howIdx = html30.indexOf('zp-how-card');
+  const secondaryIdx = html30.indexOf('zp-details-secondary-grid');
+  const idBarIdx = html30.indexOf('zp-product-id-bar');
+  const expectedOrder = [primaryIdx, leftIdx, rightIdx, earningsIdx, shareIdx, howIdx, secondaryIdx, idBarIdx];
+  assert.ok(expectedOrder.every((index, i) => index > (expectedOrder[i - 1] ?? 0)));
+  assert.ok(!html30.slice(rightIdx, secondaryIdx).includes('zp-product-spec'));
 
   const html30Guest = renderToString(React.createElement(ProductDetailsDialog, {
     product: prod30,
@@ -393,6 +400,7 @@ test('ProductDetailsDialog renders two-column layout, jewellery specs, affiliate
     commission_type: 'Fixed',
     commission_value: '100.00',
     selling_price: '499.00',
+    specifications: { Warranty: '1 Year', Capacity: 0 },
   });
   const htmlFixed = renderToString(React.createElement(ProductDetailsDialog, {
     product: fixedLongProd,
@@ -405,6 +413,8 @@ test('ProductDetailsDialog renders two-column layout, jewellery specs, affiliate
   assert.ok(htmlFixed.includes('Read more'));
   assert.ok(htmlFixed.includes('>Fabric<'));
   assert.ok(htmlFixed.includes('Available sizes'));
+  assert.ok(htmlFixed.includes('Warranty'));
+  assert.ok(htmlFixed.includes('>0<'));
 
   const prod29 = normalizeApiProduct({
     id: 29,
@@ -438,6 +448,7 @@ test('ProductDetailsDialog renders two-column layout, jewellery specs, affiliate
   assert.ok(!html29.includes('Flash Deal'));
   assert.ok(html29.includes('Affiliate disabled'));
   assert.ok(html29.includes('This product is not eligible for affiliate sharing.'));
+  assert.ok(html29.includes('Only eligible products can earn commission.'));
   assert.match(html29, /class="zp-share-btn zp-modal-share-btn" disabled/);
   assert.ok(!html29.includes('zp-product-thumbnails'));
 });
@@ -598,7 +609,7 @@ test('product previews remain idle until an explicit sharing action and retain C
   const html = renderToString(React.createElement(ProductDetailsDialog, {
     product: product(47), authContext: { userId: 'member@example.test', isAuthenticated: true, authResolved: true, demoMode: true }, onClose() {}, onShare() {},
   }));
-  assert.ok(html.includes('Use Copy Link to access your link'));
+  assert.ok(html.includes('Copy Link'));
   assert.ok(html.includes('data-copy-state="idle"'));
   assert.ok(!html.includes('data-copy-state="preparing"'));
 });

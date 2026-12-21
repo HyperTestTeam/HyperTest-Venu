@@ -1,6 +1,13 @@
-.auth-session-status { min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; text-align: center; background: #f6faf8; color: #154d3a; }
-.auth-session-status p { max-width: 420px; }
-.auth-session-status button { padding: 12px 24px; border: 1px solid #176c4d; border-radius: 8px; background: white; color: #154d3a; cursor: pointer; }
+.auth-session-status { min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #ffffff; color: #154d3a; font-family: var(--zp-font-body, system-ui, sans-serif); }
+.auth-session-status p { margin: 0; max-width: 420px; line-height: 1.5; }
+.auth-startup-logo { max-width: 180px; width: 100%; height: auto; }
+.auth-startup-spinner { width: 24px; height: 24px; border: 2.5px solid #d5e6dc; border-top-color: #008363; border-radius: 50%; animation: auth-startup-spin 0.8s linear infinite; }
+.auth-startup-message { font-size: 15px; font-weight: 500; color: #172b23; }
+.auth-startup-hint { font-size: 13px; color: #64736a; }
+@keyframes auth-startup-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .auth-startup-spinner { animation: none; border-top-color: #008363; } }
+.auth-session-status .auth-shell-actions { justify-content: center; margin: 8px 0 0; }
+.auth-session-status button { padding: 10px 18px; border: 1px solid #176c4d; border-radius: 8px; background: white; color: #154d3a; cursor: pointer; }
 .auth-session-status button:focus-visible { outline: 3px solid #176c4d; outline-offset: 3px; }
 .auth-local-signout { margin: 0; padding: 14px 24px; text-align: center; background: #eef7f1; color: #154d3a; }
 .auth-dashboard-shell{min-height:100svh;max-width:100%;overflow-x:clip;background:#f6faf8;color:#154d3a;font-family:var(--zp-font-body,system-ui,sans-serif)}

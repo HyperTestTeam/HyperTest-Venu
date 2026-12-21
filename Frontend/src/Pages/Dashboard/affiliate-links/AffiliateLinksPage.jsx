@@ -3,6 +3,7 @@ import WhatsAppShareButton from './WhatsAppShareButton';
 import CopyLinkButton from './CopyLinkButton';
 import { useAffiliateLink } from './useAffiliateLink';
 import SectionHeader from '../components/AffiliateSectionHeader';
+import ProductArtwork from '../product-catalog/components/ProductArtwork';
 import { products as fallbackSampleProducts } from '../mocks/productCatalogMockData';
 import './affiliate-links.css';
 
@@ -106,11 +107,11 @@ function LiveLinkPreviewCard({ product, hasSelectedHistory, authContext, onShare
       {product ? (
         <div className="af-live-preview-body">
           <div className="af-live-preview-top">
-            <img
-              src={product.image || `/affiliate/products/${product.id}.svg`}
-              alt={product.name}
-              width="68"
-              height="68"
+            <ProductArtwork
+              product={product}
+              className="af-preview-thumb"
+              fallbackMessage=""
+              fallbackIconSize={22}
             />
             <div className="af-live-preview-info">
               <small>{product.category}</small>
@@ -264,12 +265,11 @@ export default function AffiliateLinksPage({
                           ].slice(0, 10));
                         }}
                       >
-                        <img
-                          src={product.image || `/affiliate/products/${product.id}.svg`}
-                          alt=""
-                          width="40"
-                          height="40"
-                          loading="lazy"
+                        <ProductArtwork
+                          product={product}
+                          className="af-sample-thumb"
+                          fallbackMessage=""
+                          fallbackIconSize={18}
                         />
                         <span className="af-sample-meta">
                           <strong>{product.name}</strong>

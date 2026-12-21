@@ -16,9 +16,10 @@ export const navigation = [
 // Group existing destinations once; desktop, drawer and quick navigation reuse these entries.
 export const navigationGroups = [
   { label: 'Workspace', paths: ['dashboard', 'store'] },
+  { label: 'Account', paths: ['account'] },
   { label: 'Affiliate', paths: ['earnings', 'activity'] },
   { label: 'Discover', paths: ['flash-deals', 'most-shared', 'top-deals'] },
-  { label: 'Account & Support', paths: ['account', 'learning', 'support'] },
+  { label: 'Support', paths: ['learning', 'support'] },
 ].map(group => ({ ...group, items: group.paths.map(path => navigation.find(([route]) => route === path)) }));
 
 export const SIDEBAR_PREFERENCE_KEY = 'zaylope.sidebar.collapsed';

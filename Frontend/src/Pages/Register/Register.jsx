@@ -316,7 +316,7 @@ export default function Register() {
                 data.user?.first_name?.trim() ||
                 cleanEmail.split("@")[0];
 
-            const session = await authSession.signIn(data, cleanEmail, () => markIntroductionLogin(sessionStorage));
+            const session = await authSession.signIn(data, cleanEmail);
             const profile = session.profile;
 
             if (hasActiveMembership(profile)) {

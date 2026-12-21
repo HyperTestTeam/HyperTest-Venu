@@ -1,4 +1,4 @@
-import { introductionUserId, onboardingPreferenceKey } from '../utils/onboarding.js';
+import { introductionUserId, onboardingPreferenceKey, welcomePeriod } from '../utils/onboarding.js';
 
 const INACTIVE_MEMBERSHIP_STATUSES = new Set([
   'EXPIRED',
@@ -34,4 +34,17 @@ export async function markMembershipActivated(profile, email, storage) {
 }
 export function markFirstIntroductionShown(storage, dailyKey) {
   try { storage.setItem(onboardingStatusKey(dailyKey), 'shown'); } catch { /* Optional preference. */ }
+}
+
+// The daily claim is checked separately. Obsolete permanent/global dismissals
+// must not suppress a new day's verified login under the current policy.
+export function automaticWelcomeKind(storage, key, now = new Date()) {
+  try {
+    return storage.getItem(onboardingStatusKey(key)) === 'eligible' ? 'registration' : welcomePeriod(now);
+  } catch { return null; }
+}
+
+export function isVerifiedWelcomeProfile(profile, email) {
+  return isActiveWelcomeMember(profile) && profile.email_verified === true
+    && Boolean(String(profile.mobile_number || '').trim()) && Boolean(introductionUserId(profile, email));
 }

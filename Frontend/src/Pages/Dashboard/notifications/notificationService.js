@@ -10,6 +10,8 @@ const routes = {
   count: 'notifications/unread-count/',
   read: id => `notifications/${encodeURIComponent(id)}/read/`,
   allRead: 'notifications/read-all/',
+  remove: id => `notifications/${encodeURIComponent(id)}/`,
+  clear: 'notifications/clear/',
 };
 
 const known = new Set(['product', 'flash_deal', 'affiliate_order', 'commission', 'payout', 'membership', 'account_security', 'system', 'warning']);
@@ -46,6 +48,8 @@ const apiService = {
   async getUnreadCount() { const { data } = await API.get(routes.count); if (!Number.isSafeInteger(data?.unread_count) || data.unread_count < 0) throw new Error(); return data.unread_count; },
   async markAsRead(id) { await API.post(routes.read(id)); },
   async markAllAsRead() { await API.post(routes.allRead); },
+  async deleteNotification(id) { await API.delete(routes.remove(id)); },
+  async clearAllNotifications() { await API.post(routes.clear); },
 };
 const unavailableService = Object.fromEntries(Object.keys(apiService).map(key => [key, async () => { throw notificationUnavailable; }]));
 export let notificationService;

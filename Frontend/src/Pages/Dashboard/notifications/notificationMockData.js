@@ -33,5 +33,14 @@ export function createMock(adaptPage, scenario) {
     async getUnreadCount() { return rows.filter(row => !row.is_read).length; },
     async markAsRead(id) { save(rows.filter(row => row.id === id)); },
     async markAllAsRead() { save(rows); },
+    async deleteNotification(id) {
+      if (failWrite) { failWrite = false; throw new Error(); }
+      const idx = rows.findIndex(row => row.id === id);
+      if (idx !== -1) rows.splice(idx, 1);
+    },
+    async clearAllNotifications() {
+      if (failWrite) { failWrite = false; throw new Error(); }
+      rows.splice(0, rows.length);
+    },
   };
 }

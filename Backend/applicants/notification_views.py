@@ -62,7 +62,7 @@ class NotificationListView(APIView):
             applicant=getattr(request.auth, "applicant", None),
         )
 
-        queryset = UserNotification.objects.filter(recipient=request.user)
+        queryset = UserNotification.objects.filter(recipient=request.user, is_deleted=False)
         unread_param = str(request.query_params.get("unread", "")).strip().lower()
         if unread_param in {"1", "true", "yes"}:
             queryset = queryset.filter(is_read=False)
@@ -100,6 +100,7 @@ class NotificationUnreadCountView(APIView):
         unread_count = UserNotification.objects.filter(
             recipient=request.user,
             is_read=False,
+            is_deleted=False,
         ).count()
         return Response({"unread_count": unread_count}, status=status.HTTP_200_OK)
 
@@ -113,6 +114,7 @@ class NotificationMarkReadView(APIView):
         notification = UserNotification.objects.filter(
             id=notification_id,
             recipient=request.user,
+            is_deleted=False,
         ).first()
         if not notification:
             return Response(
@@ -141,11 +143,59 @@ class NotificationMarkAllReadView(APIView):
         updated_count = UserNotification.objects.filter(
             recipient=request.user,
             is_read=False,
+            is_deleted=False,
         ).update(is_read=True, read_at=now)
         return Response(
             {"success": True, "updated_count": updated_count},
             status=status.HTTP_200_OK,
         )
+
+
+class NotificationDeleteView(APIView):
+    """Soft-delete a single notification belonging to the current user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, notification_id):
+        notification = UserNotification.objects.filter(
+            id=notification_id,
+            recipient=request.user,
+            is_deleted=False,
+        ).first()
+        if not notification:
+            return Response(
+                {"error": "Notification not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        notification.is_deleted = True
+        notification.save(update_fields=["is_deleted"])
+        return Response(
+            {"success": True, "id": notification.id, "deleted": True},
+            status=status.HTTP_200_OK,
+        )
+
+
+class NotificationClearAllView(APIView):
+    """Soft-delete all notifications belonging to the current user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def _clear(self, request):
+        deleted_count = UserNotification.objects.filter(
+            recipient=request.user,
+            is_deleted=False,
+        ).update(is_deleted=True)
+        return Response(
+            {"success": True, "deleted_count": deleted_count},
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request):
+        return self._clear(request)
+
+    def delete(self, request):
+        return self._clear(request)
 
 
 class EcommerceAnnouncementSyncView(APIView):

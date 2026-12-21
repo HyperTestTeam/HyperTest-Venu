@@ -1,24 +1,41 @@
 
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
+
 import GoogleSignInButton from "../../Components/GoogleSignIn/GoogleSignInButton";
 import API, { getApiErrorMessage, warmUpBackend } from "../../Services/api";
-import BrandLogo from '../../Components/BrandLogo/BrandLogo';
-import { authSession } from '../../auth/session.js';
-import { safeReturnPath } from '../../auth/contract.js';
-import { useLocation } from 'react-router-dom';
+import BrandLogo from "../../Components/BrandLogo/BrandLogo";
+import { authSession } from "../../auth/session.js";
+import { safeReturnPath } from "../../auth/contract.js";
 import "./Login.css";
 import { markIntroductionLogin } from "../Dashboard/utils/onboarding";
 
 function Login() {
     const [email, setEmail] = useState("");
     const [otp, setOtp] = useState("");
+    const [password, setPassword] = useState("");
+
+    const [loginMethod, setLoginMethod] = useState("otp");
     const [otpSent, setOtpSent] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [message, setMessage] = useState(() => authSession.getLogoutNotice() ? 'Signed out on this device. Server revocation could not be confirmed.' : '');
+
+    const [message, setMessage] = useState(() =>
+        authSession.getLogoutNotice()
+            ? "Signed out on this device. Server revocation could not be confirmed."
+            : ""
+    );
+
+    const [messageType, setMessageType] = useState("error");
 
     const navigate = useNavigate();
     const location = useLocation();
+
+    const showMessage = (text, type = "error") => {
+        setMessage(text);
+        setMessageType(text ? type : "error");
+    };
 
     useEffect(() => {
         authSession.clearLogoutNotice();
@@ -26,23 +43,86 @@ function Login() {
     }, []);
 
     const completeAuthSession = async (data, fallbackEmail = "") => {
-        const state = await authSession.signIn(data, fallbackEmail, () => markIntroductionLogin(sessionStorage));
-        if (state.status === 'AUTHENTICATED') {
-            navigate(safeReturnPath(location.state?.returnTo), { replace: true });
+        const state = await authSession.signIn(
+            data,
+            fallbackEmail,
+            () => markIntroductionLogin(sessionStorage)
+        );
+
+        if (state.status === "AUTHENTICATED") {
+            navigate(
+                safeReturnPath(location.state?.returnTo),
+                { replace: true }
+            );
+        }
+    };
+
+    const validateEmail = () => {
+        const cleanEmail = email.trim().toLowerCase();
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+            showMessage("Please enter a valid email address.");
+            return null;
+        }
+
+        return cleanEmail;
+    };
+
+    const handleMethodChange = (method) => {
+        if (loading) return;
+
+        setLoginMethod(method);
+        setOtpSent(false);
+        setOtp("");
+        setPassword("");
+        setShowPassword(false);
+        showMessage("");
+    };
+
+    // PASSWORD LOGIN
+    const handlePasswordLogin = async (e) => {
+        e.preventDefault();
+        showMessage("");
+
+        const cleanEmail = validateEmail();
+        if (!cleanEmail) return;
+
+        if (!password.trim()) {
+            showMessage("Please enter your password.");
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const response = await API.post(
+                "applicants/login/password/",
+                {
+                    email: cleanEmail,
+                    password,
+                }
+            );
+
+            await completeAuthSession(response.data, cleanEmail);
+        } catch (error) {
+            showMessage(
+                getApiErrorMessage(
+                    error,
+                    "Password login failed. Please check your email and password."
+                )
+            );
+        } finally {
+            setLoading(false);
         }
     };
 
     // SEND LOGIN OTP
     const handleSendOTP = async (e) => {
         e.preventDefault();
-        setMessage("");
+        showMessage("");
 
-        const cleanEmail = email.trim().toLowerCase();
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-            setMessage("Please enter a valid email address.");
-            return;
-        }
+        const cleanEmail = validateEmail();
+        if (!cleanEmail) return;
 
         setLoading(true);
 
@@ -53,10 +133,12 @@ function Login() {
 
             setEmail(cleanEmail);
             setOtpSent(true);
-            setMessage("OTP sent successfully to your email.");
 
+            showMessage("OTP sent successfully to your email.", "success");
         } catch (error) {
-            setMessage(getApiErrorMessage(error, "Unable to send OTP."));
+            showMessage(
+                getApiErrorMessage(error, "Unable to send OTP.")
+            );
         } finally {
             setLoading(false);
         }
@@ -65,10 +147,15 @@ function Login() {
     // VERIFY LOGIN OTP
     const handleVerifyOTP = async (e) => {
         e.preventDefault();
-        setMessage("");
+        showMessage("");
 
         if (!otp.trim()) {
-            setMessage("Please enter the OTP.");
+            showMessage("Please enter the OTP.");
+            return;
+        }
+
+        if (otp.trim().length !== 6) {
+            showMessage("Please enter the complete 6-digit OTP.");
             return;
         }
 
@@ -76,15 +163,23 @@ function Login() {
 
         try {
             const cleanEmail = email.trim().toLowerCase();
-            const response = await API.post("applicants/login/otp/verify/", {
-                email: cleanEmail,
-                otp: otp.trim(),
-            });
+
+            const response = await API.post(
+                "applicants/login/otp/verify/",
+                {
+                    email: cleanEmail,
+                    otp: otp.trim(),
+                }
+            );
 
             await completeAuthSession(response.data, cleanEmail);
-
         } catch (error) {
-            setMessage(getApiErrorMessage(error, "OTP verification failed."));
+            showMessage(
+                getApiErrorMessage(
+                    error,
+                    "OTP verification failed."
+                )
+            );
         } finally {
             setLoading(false);
         }
@@ -93,36 +188,51 @@ function Login() {
     // GOOGLE LOGIN
     const handleGoogleSuccess = async (credentialResponse) => {
         const credential = credentialResponse?.credential;
+
         if (!credential) {
-            setMessage("Google sign-in did not return a credential token.");
+            showMessage(
+                "Google sign-in did not return a credential token."
+            );
             return;
         }
 
-        setMessage("");
+        showMessage("");
         setLoading(true);
 
         try {
-            const response = await API.post("applicants/login/google/", {
-                credential,
-            });
+            const response = await API.post(
+                "applicants/login/google/",
+                { credential }
+            );
+
             await completeAuthSession(response.data);
         } catch (error) {
             const data = error.response?.data;
-            if (error.response?.status === 404 && data?.needs_registration) {
+
+            if (
+                error.response?.status === 404 &&
+                data?.needs_registration
+            ) {
                 navigate("/register", {
                     replace: true,
                     state: {
                         googleProfile: {
                             full_name: String(data.name || "").trim(),
-                            email: String(data.email || "").trim().toLowerCase(),
+                            email: String(data.email || "")
+                                .trim()
+                                .toLowerCase(),
                         },
                     },
                 });
+
                 return;
             }
 
-            setMessage(
-                getApiErrorMessage(error, "Google login failed. Please try again.")
+            showMessage(
+                getApiErrorMessage(
+                    error,
+                    "Google login failed. Please try again."
+                )
             );
         } finally {
             setLoading(false);
@@ -132,37 +242,51 @@ function Login() {
     return (
         <div className="zaylope-auth-page">
             <div className="zaylope-auth-shell">
+
                 {/* LEFT SHOWCASE PANEL */}
                 <aside className="auth-showcase-panel">
                     <div className="auth-showcase-top">
                         <BrandLogo className="zaylope-auth-logo" />
 
-                        <span className="auth-badge-pill">Partner Rewards Platform</span>
+                        <span className="auth-badge-pill">
+                            Partner Rewards Platform
+                        </span>
 
                         <h1 className="auth-showcase-title">
-                            Turn every share into <span>instant rewards.</span>
+                            Turn every share into{" "}
+                            <span>instant rewards.</span>
                         </h1>
 
                         <p className="auth-showcase-copy">
-                            Access your dashboard, track live conversions, and withdraw
-                            commissions from 100+ leading brands.
+                            Access your dashboard, track live conversions,
+                            and withdraw commissions from 100+ leading brands.
                         </p>
                     </div>
 
                     <div className="auth-showcase-perks">
                         <div className="auth-perk-card">
-                            <span className="auth-perk-dot" aria-hidden="true" />
+                            <span
+                                className="auth-perk-dot"
+                                aria-hidden="true"
+                            />
                             <div>
-                                <strong>Passwordless Email OTP</strong>
-                                <span>Fast, secure 6-digit verification</span>
+                                <strong>Flexible Login Options</strong>
+                                <span>
+                                    Sign in securely using password or email OTP
+                                </span>
                             </div>
                         </div>
 
                         <div className="auth-perk-card">
-                            <span className="auth-perk-dot" aria-hidden="true" />
+                            <span
+                                className="auth-perk-dot"
+                                aria-hidden="true"
+                            />
                             <div>
                                 <strong>Real-Time Tracking</strong>
-                                <span>Monitor clicks &amp; earnings live</span>
+                                <span>
+                                    Monitor clicks &amp; earnings live
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -176,16 +300,59 @@ function Login() {
                         className="login-back-btn"
                         onClick={() => navigate("/")}
                     >
-                        <span className="back-arrow" aria-hidden="true">←</span> Back to Home
+                        <span className="back-arrow" aria-hidden="true">
+                            ←
+                        </span>{" "}
+                        Back to Home
                     </button>
 
                     <h2>Welcome back</h2>
 
-                    <p className="auth-subtitle">Sign in to your ZayloPe account to continue</p>
+                    <p className="auth-subtitle">
+                        Sign in to your ZayloPe account to continue
+                    </p>
 
-                    <form onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}>
+                    {/* LOGIN METHOD SELECTOR */}
+                    <div className="login-method-selector">
+                        <button
+                            type="button"
+                            className={`login-method-btn ${
+                                loginMethod === "otp" ? "active" : ""
+                            }`}
+                            onClick={() => handleMethodChange("otp")}
+                            disabled={loading}
+                            aria-pressed={loginMethod === "otp"}
+                        >
+                            Email + OTP
+                        </button>
 
-                        <label htmlFor="login-email">Email Address</label>
+                        <button
+                            type="button"
+                            className={`login-method-btn ${
+                                loginMethod === "password" ? "active" : ""
+                            }`}
+                            onClick={() => handleMethodChange("password")}
+                            disabled={loading}
+                            aria-pressed={loginMethod === "password"}
+                        >
+                            Email + Password
+                        </button>
+                    </div>
+
+                    {/* LOGIN FORM */}
+                    <form
+                        onSubmit={
+                            loginMethod === "password"
+                                ? handlePasswordLogin
+                                : otpSent
+                                    ? handleVerifyOTP
+                                    : handleSendOTP
+                        }
+                    >
+                        {/* EMAIL ADDRESS */}
+                        <label htmlFor="login-email">
+                            Email Address
+                        </label>
 
                         <input
                             id="login-email"
@@ -195,13 +362,85 @@ function Login() {
                             placeholder="Enter your email address"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            disabled={otpSent || loading}
+                            disabled={
+                                (loginMethod === "otp" && otpSent) ||
+                                loading
+                            }
                             required
                         />
 
-                        {otpSent && (
+                        {/* PASSWORD LOGIN */}
+                        {loginMethod === "password" && (
                             <>
-                                <label htmlFor="login-otp">Enter OTP</label>
+                                <label htmlFor="login-password">
+                                    Password
+                                </label>
+
+                                <div className="login-password-wrapper">
+                                    <input
+                                        id="login-password"
+                                        type={
+                                            showPassword
+                                                ? "text"
+                                                : "password"
+                                        }
+                                        name="password"
+                                        autoComplete="current-password"
+                                        placeholder="Enter your password"
+                                        value={password}
+                                        onChange={(e) =>
+                                            setPassword(e.target.value)
+                                        }
+                                        disabled={loading}
+                                        required
+                                    />
+
+                                    {/* EYE ICON + SHOW/HIDE */}
+                                    <button
+                                        type="button"
+                                        className="login-password-toggle"
+                                        onClick={() =>
+                                            setShowPassword((previous) => !previous)
+                                        }
+                                        disabled={loading}
+                                        aria-label={
+                                            showPassword
+                                                ? "Hide password"
+                                                : "Show password"
+                                        }
+                                        aria-pressed={showPassword}
+                                    >
+                                        {showPassword ? (
+                                            <EyeOff size={19} />
+                                        ) : (
+                                            <Eye size={19} />
+                                        )}
+
+                                        <span>
+                                            {showPassword ? "Hide" : "Show"}
+                                        </span>
+                                    </button>
+                                </div>
+
+                                {/* FORGOT PASSWORD */}
+                                <div className="login-forgot-password-row">
+                                    <Link
+                                        to="/forgot-password"
+                                        state={{ email }}
+                                        className="login-forgot-password-link"
+                                    >
+                                        Forgot Password?
+                                    </Link>
+                                </div>
+                            </>
+                        )}
+
+                        {/* OTP LOGIN */}
+                        {loginMethod === "otp" && otpSent && (
+                            <>
+                                <label htmlFor="login-otp">
+                                    Enter OTP
+                                </label>
 
                                 <input
                                     id="login-otp"
@@ -211,16 +450,22 @@ function Login() {
                                     placeholder="Enter the 6-digit OTP"
                                     value={otp}
                                     onChange={(e) =>
-                                        setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                                        setOtp(
+                                            e.target.value
+                                                .replace(/\D/g, "")
+                                                .slice(0, 6)
+                                        )
                                     }
                                     inputMode="numeric"
                                     maxLength={6}
                                     autoComplete="one-time-code"
+                                    disabled={loading}
                                     required
                                 />
                             </>
                         )}
 
+                        {/* SUBMIT BUTTON */}
                         <button
                             type="submit"
                             className="continue-btn"
@@ -228,9 +473,14 @@ function Login() {
                         >
                             {loading ? (
                                 <span className="z-btn-loading">
-                                    <span className="z-inline-spinner" aria-hidden="true" />
+                                    <span
+                                        className="z-inline-spinner"
+                                        aria-hidden="true"
+                                    />
                                     Please wait...
                                 </span>
+                            ) : loginMethod === "password" ? (
+                                "Login with Password"
                             ) : otpSent ? (
                                 "Verify OTP"
                             ) : (
@@ -238,33 +488,38 @@ function Login() {
                             )}
                         </button>
 
-                        {otpSent && (
+                        {/* CHANGE EMAIL */}
+                        {loginMethod === "otp" && otpSent && (
                             <button
                                 type="button"
                                 className="login-back-btn"
+                                disabled={loading}
                                 onClick={() => {
                                     setOtpSent(false);
                                     setOtp("");
-                                    setMessage("");
+                                    showMessage("");
                                 }}
                             >
                                 Change Email Address
                             </button>
                         )}
-
                     </form>
 
+                    {/* GOOGLE LOGIN DIVIDER */}
                     <div className="login-or-divider">
                         <span></span>
                         <p>OR</p>
                         <span></span>
                     </div>
 
+                    {/* GOOGLE LOGIN */}
                     <div className="google-login-wrapper">
                         <GoogleSignInButton
                             onSuccess={handleGoogleSuccess}
                             onError={() =>
-                                setMessage("Google login was unsuccessful.")
+                                showMessage(
+                                    "Google login was unsuccessful."
+                                )
                             }
                             text="continue_with"
                             shape="pill"
@@ -273,9 +528,14 @@ function Login() {
                         />
                     </div>
 
+                    {/* LOGIN MESSAGE */}
                     {message && (
                         <p
-                            className="login-message"
+                            className={`login-message ${
+                                messageType === "success"
+                                    ? "login-message-success"
+                                    : "login-message-error"
+                            }`}
                             role="status"
                             aria-live="polite"
                         >
@@ -283,20 +543,37 @@ function Login() {
                         </p>
                     )}
 
+                    {/* FOOTER */}
                     <div className="auth-footer">
                         By continuing, you agree to ZAYLOPE's
                         <br />
-                        <a href="#terms">Terms of Service</a> and{" "}
-                        <Link to="/privacy-policy">Privacy Policy</Link>.
+
+                        <a href="#terms">
+                            Terms of Service
+                        </a>{" "}
+                        and{" "}
+
+                        <Link to="/privacy-policy">
+                            Privacy Policy
+                        </Link>.
                     </div>
 
                     <p className="auth-switch">
                         <span>Want to start earning?</span>{" "}
-                        <Link to="/register" className="auth-switch-link">
-                            Register Now <span className="switch-arrow" aria-hidden="true">→</span>
+
+                        <Link
+                            to="/register"
+                            className="auth-switch-link"
+                        >
+                            Register Now{" "}
+                            <span
+                                className="switch-arrow"
+                                aria-hidden="true"
+                            >
+                                →
+                            </span>
                         </Link>
                     </p>
-
                 </div>
             </div>
         </div>

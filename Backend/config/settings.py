@@ -234,3 +234,15 @@ ECOMMERCE_SYNC_ONLY_AFFILIATES = os.getenv("ECOMMERCE_SYNC_ONLY_AFFILIATES", "fa
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
+
+# =========================================================
+# PASSWORD RESET CONFIGURATION
+# =========================================================
+
+FRONTEND_URL = os.getenv(
+    "FRONTEND_URL",
+    "https://hyper-test-venu.vercel.app",
+).strip().rstrip("/")
+
+# Reset link expires after 30 minutes.
+PASSWORD_RESET_TIMEOUT = 60 * 30

@@ -50,7 +50,7 @@
   border: 1px solid rgba(212, 245, 120, .18);
   background: linear-gradient(135deg, var(--account-forest) 0%, #095642 100%);
   color: #fff;
-  box-shadow: 0 10px 26px -12px rgba(8, 61, 49, .32);
+  box-shadow: 0 6px 18px -10px rgba(16, 40, 32, .16);
 }
 
 .account-card-header {

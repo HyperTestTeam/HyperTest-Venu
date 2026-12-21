@@ -12,11 +12,19 @@ export const AFFILIATE_LINKS_ENDPOINT = 'registrations/affiliate/links/';
 
 const REFERRAL_ID_PATTERN = /^[A-Za-z0-9]{12}$/;
 
-function getConfiguredReferralOrigin() {
-  return typeof import.meta !== 'undefined' &&
-    import.meta.env?.VITE_AFFILIATE_REFERRAL_ORIGIN
-    ? import.meta.env.VITE_AFFILIATE_REFERRAL_ORIGIN
+export const DEFAULT_REFERRAL_ORIGIN = 'https://zaylope.in';
+
+function taggedError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+export function getConfiguredReferralOrigin() {
+  const configured = typeof import.meta !== 'undefined'
+    ? import.meta.env?.VITE_AFFILIATE_REFERRAL_ORIGIN
     : '';
+  return typeof configured === 'string' && configured.trim()
+    ? configured.trim()
+    : DEFAULT_REFERRAL_ORIGIN;
 }
 
 function normalizeReferralOrigin(value) {
@@ -168,17 +176,17 @@ export function createDjangoAffiliateLinkProvider({
       typeof product === 'string' ? product : product?.id;
 
     if (!isValidProductId(productId)) {
-      throw new Error('Invalid product ID.');
+      throw taggedError('affiliate_product_invalid', 'Invalid product ID.');
     }
 
     if (!isValidMembershipId(membershipId)) {
-      throw new Error('Invalid or missing membership ID.');
+      throw taggedError('affiliate_membership_invalid', 'Invalid or missing membership ID.');
     }
 
     const approvedOrigin = normalizeReferralOrigin(referralOrigin);
 
     if (!approvedOrigin) {
-      throw new Error('Invalid affiliate referral website URL.');
+      throw taggedError('affiliate_origin_invalid', 'Invalid affiliate referral website URL.');
     }
 
     const uniqueId = generateUniqueReferralId();
@@ -215,25 +223,25 @@ export function createDjangoAffiliateLinkProvider({
     const data = response?.data;
 
     if (!data || typeof data !== 'object' || !data.link) {
-      throw new Error('Malformed affiliate link response from backend.');
+      throw taggedError('affiliate_response_invalid', 'Malformed affiliate link response from backend.');
     }
 
     const savedLink = data.link;
 
     if (String(savedLink.product_id) !== String(productId)) {
-      throw new Error('Backend affiliate link response product mismatch.');
+      throw taggedError('affiliate_response_invalid', 'Backend affiliate link response product mismatch.');
     }
 
     if ((normalizeOptionalVariantId(savedLink.variant_id) || '') !== (normalizedVariant || '')) {
-      throw new Error('Backend affiliate link response variant mismatch.');
+      throw taggedError('affiliate_response_invalid', 'Backend affiliate link response variant mismatch.');
     }
 
     if (savedLink.membership_id !== membershipId) {
-      throw new Error('Backend affiliate link membership mismatch.');
+      throw taggedError('affiliate_response_invalid', 'Backend affiliate link membership mismatch.');
     }
 
     if (savedLink.unique_id !== uniqueId) {
-      throw new Error('Backend affiliate link ID mismatch.');
+      throw taggedError('affiliate_response_invalid', 'Backend affiliate link ID mismatch.');
     }
 
     const shortUrl = validateAffiliateResponseUrl(
@@ -245,12 +253,12 @@ export function createDjangoAffiliateLinkProvider({
     );
 
     if (!shortUrl) {
-      throw new Error('Backend returned an invalid affiliate referral URL.');
+      throw taggedError('affiliate_response_invalid', 'Backend returned an invalid affiliate referral URL.');
     }
 
     const currentSession = readStoredAuthSession();
     if (currentSession.token !== sessionAtStart.token || currentSession.email !== sessionAtStart.email) {
-      throw new Error('Active account changed while saving the affiliate link.');
+      throw taggedError('affiliate_session_changed', 'Active account changed while saving the affiliate link.');
     }
     if (sessionAtStart.token && sessionAtStart.email) {
       const hadCollection = savedAffiliateLinksStore.getState(sessionAtStart).hasLoaded;

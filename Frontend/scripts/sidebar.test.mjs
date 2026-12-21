@@ -7,13 +7,22 @@ import { createServer } from 'vite';
 import { navigation, navigationGroups, readSidebarPreference, writeSidebarPreference, SIDEBAR_PREFERENCE_KEY } from '../src/Pages/Dashboard/routes/affiliateNavigation.js';
 let server, Sidebar;
 before(async () => {
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   Sidebar = (await server.ssrLoadModule('/src/Pages/Dashboard/navigation/AffiliateSidebar.jsx')).default;
 });
 after(async () => { await server?.close(); });
 const render = (route, props = {}) => renderToString(React.createElement(MemoryRouter, { initialEntries: [route] }, React.createElement(Sidebar, { name: 'A very long account display name', ...props })));
 test('groups contain every existing destination exactly once in the requested order', () => {
-  assert.deepEqual(navigationGroups.map(group => group.label), ['Workspace', 'Affiliate', 'Discover', 'Account & Support']);
+  assert.deepEqual(
+    navigationGroups.map(group => [group.label, group.items.map(([, label]) => label)]),
+    [
+      ['Workspace', ['Home', 'Zaylo Store']],
+      ['Account', ['My Account']],
+      ['Affiliate', ['My Earnings', 'My Activity']],
+      ['Discover', ['Flash Deals', 'Most Shared Deals', 'Today’s Top Deals']],
+      ['Support', ['Learning Centre', 'Contact Us']],
+    ]
+  );
   const paths = navigationGroups.flatMap(group => group.items.map(([path]) => path));
   assert.equal(new Set(paths).size, navigation.length);
   assert.deepEqual([...paths].sort(), navigation.map(([path]) => path).sort());

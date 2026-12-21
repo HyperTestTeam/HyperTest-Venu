@@ -2,7 +2,7 @@ import { createServer } from 'vite';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter, Routes, Route, Outlet } from 'react-router-dom';
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
 try {
  const { default: Dashboard } = await server.ssrLoadModule('/src/Pages/Dashboard/pages/AffiliateDashboardPage.jsx');
  const context = { isAuthenticated: false, authResolved: true, notifications: [], copyText() {}, notify() {}, setNotifications() {} };

@@ -35,7 +35,8 @@ export default function BackToTop({ scrollContainerRef = null, footerRef = null 
       }
 
       const mobileDashboard = media.matches && scrollContainerRef?.current;
-      const normalBottom = mobileDashboard ? 80 : 24;
+      const safeBottom = parseFloat(getComputedStyle(button).getPropertyValue('--back-to-top-safe-bottom')) || 0;
+      const normalBottom = (mobileDashboard ? 80 : 24) + safeBottom;
       const buttonBounds = button.getBoundingClientRect();
       const buttonWidth = buttonBounds.width || 48;
       const buttonHeight = buttonBounds.height || 48;
@@ -53,14 +54,52 @@ export default function BackToTop({ scrollContainerRef = null, footerRef = null 
       }
 
       const activity = document.querySelector('.af-activity-page');
-      if (activity) {
-        const obstacles = [...activity.querySelectorAll('button, a, summary, select, input, dialog[open], .af-export-menu[open], .zp-pagination-nav, .af-activity-table thead, .af-activity-log-head'), ...document.querySelectorAll('.af-bottom, .footer-bottom')]
-          .filter(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden')
-          .map(node => node.getBoundingClientRect());
-        const position = findFloatingPosition(window.innerWidth, window.innerHeight, buttonWidth, buttonHeight, normalBottom, obstacles);
-        nextBottom = position.bottom;
-        setRightOffset(current => current === position.right ? current : position.right);
-      } else setRightOffset(24);
+      const main = document.querySelector('.af-main');
+      const footerObstacles = [...(footerRef?.current?.querySelectorAll('a, .footer-socials, .footer-bottom') || [])];
+      const headerObstacles = [...document.querySelectorAll('.af-header')];
+      const baseObstacles = [...document.querySelectorAll('.af-bottom'), ...footerObstacles, ...headerObstacles];
+      const isVisibleNode = node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden';
+      const toRects = nodes => nodes.filter(isVisibleNode).map(node => node.getBoundingClientRect());
+      const requiredNodes = activity
+        ? [...activity.querySelectorAll('button, a, summary, select, input, dialog[open], .af-export-menu[open], .zp-pagination-nav, .af-activity-table thead, .af-activity-log-head'), ...baseObstacles]
+        : [
+            ...(main?.querySelectorAll('.zp-card-actions-wrap, .zp-copy-error-note, .zp-link-reason, .zp-manual-copy, .zp-pagination-nav, .zp-ecosystem-link') || []),
+            ...baseObstacles,
+          ];
+      const requiredObstacles = toRects(requiredNodes);
+      const preferredNodes = activity
+        ? requiredNodes
+        : [...requiredNodes, ...(main?.querySelectorAll('.zp-earnings-box, .zp-product-title') || [])];
+      const preferredObstacles = activity ? requiredObstacles : toRects(preferredNodes);
+      const preferredStart = activity ? normalBottom : nextBottom;
+      let position = findFloatingPosition(
+        window.innerWidth,
+        window.innerHeight,
+        buttonWidth,
+        buttonHeight,
+        preferredStart,
+        preferredObstacles,
+      );
+      if (!activity && position.bottom === preferredStart && position.right === 24) {
+        // On very short narrow screens (e.g. 320x568), prioritize clearing actions and error text over secondary content.
+        const preferredHit = preferredObstacles.some(rect => {
+          const left = window.innerWidth - 24 - buttonWidth;
+          const top = window.innerHeight - preferredStart - buttonHeight;
+          return rect.bottom > 0 && rect.top < window.innerHeight && left < rect.right + 12 && left + buttonWidth > rect.left - 12 && top < rect.bottom + 12 && top + buttonHeight > rect.top - 12;
+        });
+        if (preferredHit) {
+          position = findFloatingPosition(
+            window.innerWidth,
+            window.innerHeight,
+            buttonWidth,
+            buttonHeight,
+            preferredStart,
+            requiredObstacles,
+          );
+        }
+      }
+      nextBottom = position.bottom;
+      setRightOffset(current => current === position.right ? current : position.right);
       setBottomOffset(current => current === null || Math.abs(current - nextBottom) > 0.5 ? nextBottom : current);
     };
     const update = () => {
@@ -87,9 +126,11 @@ export default function BackToTop({ scrollContainerRef = null, footerRef = null 
     const legalSection = footerRef?.current?.querySelector('.footer-bottom');
     if (legalSection) observer?.observe(legalSection);
     const activity = document.querySelector('.af-activity-page');
-    if (activity) observer?.observe(activity);
-    const mutations = activity ? new MutationObserver(update) : null;
-    mutations?.observe(activity, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'aria-expanded'] });
+    const main = document.querySelector('.af-main');
+    const observedRoot = activity || main;
+    if (observedRoot) observer?.observe(observedRoot);
+    const mutations = observedRoot ? new MutationObserver(update) : null;
+    mutations?.observe(observedRoot, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'aria-expanded'] });
     return () => {
       mutations?.disconnect();
       owner.removeEventListener('scroll', update);

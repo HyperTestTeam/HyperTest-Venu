@@ -1,0 +1,360 @@
+.zp-ecosystem-section {
+  min-width: 0;
+}
+
+.zp-ecosystem {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  padding: 20px 20px 24px;
+  border: 1px solid var(--af-border, #e3e9e5);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fcfefd 0%, #f4faf6 100%);
+  color: #142820;
+  font-family: var(--zp-font-body, 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif);
+}
+
+/* Supplied SVG has stroke opacity .09; .55 yields ~5% effective subtle texture. */
+.zp-ecosystem-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.zp-ecosystem-subtitle {
+  position: relative;
+  z-index: 1;
+  margin: 0 auto 12px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #385346;
+}
+
+.zp-ecosystem-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 340px;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.zp-ecosystem-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.zp-ecosystem-links path {
+  fill: none;
+  stroke: #008363;
+  stroke-opacity: 0.3;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-opacity 200ms ease, stroke-width 200ms ease;
+}
+
+.zp-ecosystem.is-entered .zp-ecosystem-links path {
+  animation: eco-link-draw 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--eco-delay, 0ms) both;
+}
+
+.zp-ecosystem-links path.is-active {
+  stroke: #007c59;
+  stroke-opacity: 0.9;
+  stroke-width: 2.5;
+}
+
+.zp-ecosystem-links path.is-dimmed {
+  stroke-opacity: 0.12;
+}
+
+@keyframes eco-link-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.zp-ecosystem-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 70px;
+  padding: 14px 24px;
+  border: 1px solid #d9e7df;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(16, 40, 32, 0.06);
+  opacity: 0.7;
+  z-index: 2;
+}
+
+.zp-ecosystem.is-entered .zp-ecosystem-hub {
+  opacity: 1;
+  animation: eco-hub-in 420ms ease both;
+}
+
+@keyframes eco-hub-in {
+  from { opacity: 0.7; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+
+.zp-ecosystem-hub .zp-brand-logo {
+  --brand-width: 144px;
+}
+
+.zp-ecosystem-nodes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.zp-ecosystem-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  opacity: 0.01;
+  z-index: 3;
+}
+
+.zp-ecosystem.is-entered .zp-ecosystem-node {
+  opacity: 1;
+  animation: eco-node-in 440ms cubic-bezier(0.22, 1, 0.36, 1) var(--eco-delay, 0ms) both;
+}
+
+@keyframes eco-node-in {
+  from { opacity: 0.01; scale: 0.92; }
+  to { opacity: 1; scale: 1; }
+}
+
+/* Exact coordinates matching viewBox 0 0 1000 360 connector endpoints */
+.zp-ecosystem-node.is-top-left { left: 22%; top: 16.67%; }
+.zp-ecosystem-node.is-top-right { left: 78%; top: 16.67%; }
+.zp-ecosystem-node.is-mid-left { left: 10%; top: 50%; }
+.zp-ecosystem-node.is-mid-right { left: 90%; top: 50%; }
+.zp-ecosystem-node.is-bottom-left { left: 22%; top: 83.33%; }
+.zp-ecosystem-node.is-bottom-right { left: 78%; top: 83.33%; }
+
+/* Keep illustration circles centered strictly on path endpoints; place labels outward so paths never cross behind text. */
+.zp-ecosystem-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: #142820;
+  text-decoration: none;
+  outline: none;
+}
+
+.zp-ecosystem-art {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid #e1ece5;
+  box-shadow: 0 2px 10px rgba(16, 40, 32, 0.05);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.zp-ecosystem-art img {
+  display: block;
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+
+.zp-ecosystem-label {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #142820;
+  white-space: nowrap;
+  padding: 1px 4px;
+  border-radius: 6px;
+  transition: color 200ms ease;
+}
+
+.zp-ecosystem-node.has-label-above .zp-ecosystem-label {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.zp-ecosystem-link:hover .zp-ecosystem-art,
+.zp-ecosystem-link:focus-visible .zp-ecosystem-art {
+  transform: translateY(-3px) scale(1.04);
+  border-color: #008363;
+  box-shadow: 0 0 0 4px rgba(0, 131, 99, 0.12), 0 6px 14px rgba(16, 40, 32, 0.08);
+}
+
+.zp-ecosystem-link:hover .zp-ecosystem-label,
+.zp-ecosystem-link:focus-visible .zp-ecosystem-label {
+  color: #006644;
+}
+
+.zp-ecosystem-link:focus-visible .zp-ecosystem-art {
+  outline: 3px solid #008f63;
+  outline-offset: 2px;
+}
+
+/* Compact radial based on actual main content width (excluding sidebar) */
+@container (max-width: 880px) {
+  .zp-ecosystem {
+    padding: 18px 16px 22px;
+  }
+  .zp-ecosystem-stage {
+    height: 360px;
+  }
+  .zp-ecosystem-hub {
+    padding: 10px 18px;
+    min-height: 58px;
+  }
+  .zp-ecosystem-hub .zp-brand-logo {
+    --brand-width: 112px;
+  }
+  .zp-ecosystem-art {
+    width: 66px;
+    height: 66px;
+  }
+  .zp-ecosystem-art img {
+    width: 54px;
+    height: 54px;
+  }
+  .zp-ecosystem-label {
+    font-size: 12.5px;
+  }
+}
+
+/* 2x3 responsive grid when content area is narrow */
+@container (max-width: 620px) {
+  .zp-ecosystem {
+    padding: 18px 14px;
+  }
+  .zp-ecosystem-subtitle {
+    margin-bottom: 14px;
+  }
+  .zp-ecosystem-stage {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .zp-ecosystem-links {
+    display: none;
+  }
+  .zp-ecosystem-hub {
+    position: static;
+    transform: none;
+    padding: 10px 18px;
+    min-height: 52px;
+  }
+  .zp-ecosystem-hub .zp-brand-logo {
+    --brand-width: 120px;
+  }
+  .zp-ecosystem-nodes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+  }
+  .zp-ecosystem-node {
+    position: static;
+    transform: none;
+  }
+  .zp-ecosystem-node.is-top-left,
+  .zp-ecosystem-node.is-top-right,
+  .zp-ecosystem-node.is-mid-left,
+  .zp-ecosystem-node.is-mid-right,
+  .zp-ecosystem-node.is-bottom-left,
+  .zp-ecosystem-node.is-bottom-right {
+    left: auto;
+    top: auto;
+  }
+  .zp-ecosystem-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 44px;
+    padding: 12px 8px;
+    border: 1px solid #e1ece5;
+    border-radius: 14px;
+    background: #ffffff;
+    transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+  }
+  .zp-ecosystem-link:hover,
+  .zp-ecosystem-link:focus-visible {
+    border-color: #008363;
+    box-shadow: 0 0 0 3px rgba(0, 131, 99, 0.12);
+    transform: translateY(-2px);
+  }
+  .zp-ecosystem-link:hover .zp-ecosystem-art,
+  .zp-ecosystem-link:focus-visible .zp-ecosystem-art {
+    transform: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .zp-ecosystem-art {
+    width: 64px;
+    height: 64px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .zp-ecosystem-art img {
+    width: 58px;
+    height: 58px;
+  }
+  .zp-ecosystem-label,
+  .zp-ecosystem-node.has-label-above .zp-ecosystem-label {
+    position: static;
+    transform: none;
+    white-space: normal;
+    text-align: center;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zp-ecosystem-links path,
+  .zp-ecosystem-hub,
+  .zp-ecosystem-node,
+  .zp-ecosystem-link,
+  .zp-ecosystem-art,
+  .zp-ecosystem-label {
+    transition: none !important;
+    animation: none !important;
+  }
+  .zp-ecosystem-links path {
+    stroke-dashoffset: 0;
+  }
+  .zp-ecosystem-node,
+  .zp-ecosystem-hub {
+    opacity: 1;
+  }
+}

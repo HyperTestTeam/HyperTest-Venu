@@ -83,6 +83,29 @@
 .zp-coming-soon-retry:hover {
   background: #fdf0ee;
 }
+.zp-coming-soon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid #007c59;
+  background: #007c59;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.zp-coming-soon-action:hover {
+  background: #06664b;
+}
+.zp-coming-soon-action:focus-visible {
+  outline: 3px solid #008f63;
+  outline-offset: 2px;
+}
 
 /* Empty Home collections use one centered card; populated collections keep the carousel. */
 .zp-empty-promo {
@@ -147,7 +170,8 @@
     gap: 12px;
     flex-wrap: wrap;
   }
-  .zp-coming-soon-retry {
+  .zp-coming-soon-retry,
+  .zp-coming-soon-action {
     width: 100%;
   }
   .af-app button.af-view.is-disabled {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 
 test('main request deduplication shares work within an auth generation and isolates account switches', async () => {
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
     const { createInFlightRequest } = await server.ssrLoadModule('/src/Pages/Dashboard/DashboardCompat.jsx');
     const { invalidateRequests } = await server.ssrLoadModule('/src/auth/contract.js');

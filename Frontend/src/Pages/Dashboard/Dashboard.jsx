@@ -8,6 +8,7 @@ import Converter from "../Converter/Converter";
 import MyAccount from "../MyAccount/MyAccount";
 import MyEarnings from "../MyEarnings/MyEarnings";
 import productAPI from "../../Services/productAPI";
+import { extractApiProductImage } from "./services/productCatalogService";
 
 const menuItems = [
     { icon: "⌂", name: "Home" },
@@ -117,31 +118,9 @@ function getProductList(data) {
     return [];
 }
 
-// Get product image from API
+// Get product image from API using authoritative product_images[].image
 function getProductImage(product) {
-    if (typeof product?.images === "string" && product.images.trim()) {
-        return product.images.trim();
-    }
-
-    if (Array.isArray(product?.product_images)) {
-        const firstImage = product.product_images[0];
-
-        if (typeof firstImage === "string") {
-            return firstImage;
-        }
-
-        if (firstImage && typeof firstImage === "object") {
-            return (
-                firstImage.image_url ||
-                firstImage.image ||
-                firstImage.image_file ||
-                firstImage.url ||
-                ""
-            );
-        }
-    }
-
-    return "";
+    return extractApiProductImage(product);
 }
 
 // Format Indian Rupee prices

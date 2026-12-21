@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import AffiliateDialog from '../components/AffiliateDialog';
 import ProductSortMenu from './components/ProductSortMenu';
-import { ProductGridSkeleton } from './components/ProductCardSkeleton';
 import CollectionComingSoon from './components/CollectionComingSoon';
 import ProductPagination from './components/ProductPagination';
 import { productMoney } from './components/productPresentation';
@@ -798,11 +797,12 @@ export default function ProductCatalogPage({
         <div className="zs-heading-row">
           <h1 id="zs-store-title">{config.title}</h1>
           <p className="zs-heading-count" role="status" aria-live="polite">
+            {refreshing && catalog.length > 0 && <MotionArtwork kind="refresh" size={18} />}
             {isInitialLoading
               ? 'Loading products'
               : error && !catalog.length
                 ? 'Products unavailable'
-                : `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}`}
+                : `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}${refreshing && catalog.length > 0 ? ' · Updating' : ''}`}
           </p>
         </div>
         )}
@@ -1106,7 +1106,11 @@ export default function ProductCatalogPage({
       )}
 
       {isInitialLoading ? (
-        <div className="zs-grid-wrap"><ProductGridSkeleton /></div>
+        <LoadingFeedback
+          scope="page"
+          kind={page === 'store' ? 'products' : 'deals'}
+          label={page === 'store' ? 'Loading products…' : 'Loading deals…'}
+        />
       ) : pagedProducts.length > 0 ? (
         <div ref={gridRef} className="af-product-grid zs-grid" aria-busy={refreshing}>
           {pagedProducts.map(p => card(p, config.popular, false, config.showPromotionalBadge))}
@@ -1117,7 +1121,7 @@ export default function ProductCatalogPage({
         (hasResettableFilters || Boolean(queryText.trim()) || (page === 'store' && collectionHasProducts))
           ? (
             <div className="af-empty zs-empty-state" role="status">
-              <Search size={32} aria-hidden="true" />
+              <MotionArtwork kind="noResults" size={64} />
               <h2>No matching products</h2>
               <p>
                 {activeCategory
@@ -1139,7 +1143,10 @@ export default function ProductCatalogPage({
               )}
             </div>
           )
-          : <CollectionComingSoon collection={config.collection} variant="empty" />
+          : <CollectionComingSoon
+              collection={config.collection}
+              variant={page === 'most-shared' && catalog.length > 0 && !catalog.some(p => Number.isFinite(p.shares)) ? 'unsupported' : 'empty'}
+            />
       )}
 
       {!isInitialLoading && showPagination && (
@@ -1471,3 +1478,4 @@ export default function ProductCatalogPage({
     </section>
   );
 }
+import { LoadingFeedback, MotionArtwork } from '../../../Components/Loading/LoadingFeedback';

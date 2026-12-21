@@ -27,3 +27,23 @@ test('floating control clears activity actions, navigation and stacked obstacles
   const mobile = findFloatingPosition(320, 700, 48, 48, 80, [{ left: 0, right: 320, top: 630, bottom: 700, width: 320, height: 70 }]);
   assert.ok(mobile.bottom >= 80);
 });
+
+test('BackToTop clears product card actions, error notes, pagination and sticky header on dashboard pages', async () => {
+  assert.match(component, /\.zp-card-actions-wrap/);
+  assert.match(component, /\.zp-earnings-box/);
+  assert.match(component, /\.zp-copy-error-note/);
+  assert.match(component, /\.zp-link-reason/);
+  assert.match(component, /\.zp-manual-copy/);
+  assert.match(component, /\.af-header/);
+  assert.match(component, /MutationObserver/);
+  const { findFloatingPosition } = await import('../src/Components/floatingControlPosition.js');
+  // Mobile 390x844 with sticky header, bottom nav, and product card action block + error text.
+  const position = findFloatingPosition(390, 844, 48, 48, 80, [
+    { left: 0, right: 390, top: 0, bottom: 108, width: 390, height: 108 },
+    { left: 16, right: 374, top: 620, bottom: 760, width: 358, height: 140 },
+    { left: 0, right: 390, top: 780, bottom: 844, width: 390, height: 64 },
+  ]);
+  const top = 844 - position.bottom - 48;
+  assert.ok(top + 48 <= 620 - 12 || top >= 760 + 12, `expected button clear of card actions (top=${top})`);
+  assert.ok(top >= 108 + 12, `expected button below sticky header (top=${top})`);
+});

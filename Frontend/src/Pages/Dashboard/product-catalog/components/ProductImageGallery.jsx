@@ -291,20 +291,9 @@ export default function ProductImageGallery({
       onKeyDown={handleGalleryKeyDown}
     >
       <div
-        className={`zp-gallery-stage ${!activeSrc ? 'is-empty' : ''}`.trim()}
+        className={`zp-gallery-stage ${!activeSrc ? 'is-empty' : ''} ${hasMultiple ? 'has-multiple' : ''}`.trim()}
         data-orientation={orientation}
       >
-        {hasMultiple && (
-          <button
-            type="button"
-            className="zp-gallery-control zp-gallery-prev"
-            onClick={goPrev}
-            aria-label="Previous product image"
-          >
-            <ChevronLeft size={20} aria-hidden="true" />
-          </button>
-        )}
-
         <div
           className="zp-gallery-frame"
           onPointerDown={handlePointerDown}
@@ -312,6 +301,8 @@ export default function ProductImageGallery({
           onPointerCancel={handlePointerCancel}
         >
           <ProductArtwork
+            preventUpscale
+            retainPrevious
             product={product}
             imageSrc={activeSrc}
             alt={mainAlt}
@@ -329,89 +320,26 @@ export default function ProductImageGallery({
         {hasMultiple && (
           <button
             type="button"
+            className="zp-gallery-control zp-gallery-prev"
+            onClick={goPrev}
+            aria-label="Previous product image"
+          >
+            <span className="zp-gallery-control-face"><ChevronLeft size={18} aria-hidden="true" /></span>
+          </button>
+        )}
+
+        {hasMultiple && (
+          <button
+            type="button"
             className="zp-gallery-control zp-gallery-next"
             onClick={goNext}
             aria-label="Next product image"
           >
-            <ChevronRight size={20} aria-hidden="true" />
+            <span className="zp-gallery-control-face"><ChevronRight size={18} aria-hidden="true" /></span>
           </button>
         )}
-      </div>
 
-      {(hasMultiple || activeSrc) && (
-        <div className={`zp-gallery-toolbar ${hasMultiple ? 'has-multiple' : ''}`.trim()}>
-          {hasMultiple && (
-            <div className="zp-gallery-counter" aria-live="polite" aria-atomic="true">
-              {`${safeIndex + 1} / ${usableImages.length}`}
-            </div>
-          )}
-
-          {hasMultiple && (
-            <div
-              className={`zp-thumbnail-carousel ${thumbnailNavigation.isScrollable ? 'is-scrollable' : ''}`.trim()}
-            >
-              {thumbnailNavigation.isScrollable && (
-                <button
-                  type="button"
-                  className="zp-thumbnail-scroll-btn"
-                  onClick={() => scrollThumbnails(-1)}
-                  disabled={!thumbnailNavigation.canScrollBackward}
-                  aria-label="Scroll thumbnails backward"
-                >
-                  <ChevronLeft size={17} aria-hidden="true" />
-                </button>
-              )}
-              <div
-                ref={thumbnailsRef}
-                className="zp-product-thumbnails"
-                role="group"
-                aria-label="Product image thumbnails"
-                onScroll={syncThumbnailNavigation}
-              >
-                {usableImages.map((image, index) => {
-                  const status = imageStates[`${revision}::${image}`] || 'loading';
-                  const isSelected = index === safeIndex;
-                  return (
-                    <button
-                      type="button"
-                      key={image}
-                      ref={isSelected ? selectedThumbnailRef : null}
-                      className={`zp-thumb-btn ${isSelected ? 'is-selected' : ''}`.trim()}
-                      onClick={() => goTo(index)}
-                      aria-label={`View product image ${index + 1} of ${usableImages.length}`}
-                      aria-pressed={isSelected}
-                    >
-                      {status === 'loading' && <span className="zp-art-skeleton zp-skeleton-block" aria-hidden="true" />}
-                      <img
-                        ref={node => handleThumbRef(node, image)}
-                        src={image}
-                        alt=""
-                        width="60"
-                        height="60"
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        onLoad={event => markLoaded(image, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
-                        onError={() => markError(image)}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-              {thumbnailNavigation.isScrollable && (
-                <button
-                  type="button"
-                  className="zp-thumbnail-scroll-btn"
-                  onClick={() => scrollThumbnails(1)}
-                  disabled={!thumbnailNavigation.canScrollForward}
-                  aria-label="Scroll thumbnails forward"
-                >
-                  <ChevronRight size={17} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          )}
-
+        {activeSrc && (
           <button
             ref={zoomTriggerRef}
             type="button"
@@ -420,8 +348,82 @@ export default function ProductImageGallery({
             onClick={openLightbox}
             aria-label={`Enlarge ${mainAlt}`}
           >
-            <Maximize2 size={18} aria-hidden="true" />
+            <span className="zp-gallery-control-face"><Maximize2 size={18} aria-hidden="true" /></span>
           </button>
+        )}
+
+        {hasMultiple && (
+          <div className="zp-gallery-counter" aria-live="polite" aria-atomic="true">
+            {`${safeIndex + 1} / ${usableImages.length}`}
+          </div>
+        )}
+      </div>
+
+      {hasMultiple && (
+        <div className="zp-gallery-toolbar has-multiple">
+          <div
+            className={`zp-thumbnail-carousel ${thumbnailNavigation.isScrollable ? 'is-scrollable' : ''}`.trim()}
+          >
+            {thumbnailNavigation.isScrollable && (
+              <button
+                type="button"
+                className="zp-thumbnail-scroll-btn"
+                onClick={() => scrollThumbnails(-1)}
+                disabled={!thumbnailNavigation.canScrollBackward}
+                aria-label="Scroll thumbnails backward"
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+            )}
+            <div
+              ref={thumbnailsRef}
+              className="zp-product-thumbnails"
+              role="group"
+              aria-label="Product image thumbnails"
+              onScroll={syncThumbnailNavigation}
+            >
+              {usableImages.map((image, index) => {
+                const status = imageStates[`${revision}::${image}`] || 'loading';
+                const isSelected = index === safeIndex;
+                return (
+                  <button
+                    type="button"
+                    key={image}
+                    ref={isSelected ? selectedThumbnailRef : null}
+                    className={`zp-thumb-btn ${isSelected ? 'is-selected' : ''}`.trim()}
+                    onClick={() => goTo(index)}
+                    aria-label={`View product image ${index + 1} of ${usableImages.length}`}
+                    aria-pressed={isSelected}
+                  >
+                    {status === 'loading' && <span className="zp-art-skeleton zp-skeleton-block" aria-hidden="true" />}
+                    <img
+                      ref={node => handleThumbRef(node, image)}
+                      src={image}
+                      alt=""
+                      width="60"
+                      height="60"
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      onLoad={event => markLoaded(image, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
+                      onError={() => markError(image)}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            {thumbnailNavigation.isScrollable && (
+              <button
+                type="button"
+                className="zp-thumbnail-scroll-btn"
+                onClick={() => scrollThumbnails(1)}
+                disabled={!thumbnailNavigation.canScrollForward}
+                aria-label="Scroll thumbnails forward"
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -495,6 +497,7 @@ export default function ProductImageGallery({
                     className="zp-lightbox-img"
                     decoding="async"
                     draggable={false}
+                    onError={() => markError(activeSrc)}
                   />
                 )}
               </div>

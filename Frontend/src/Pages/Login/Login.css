@@ -576,3 +576,206 @@
         padding: 20px 14px;
     }
 }
+/* LOGIN METHOD SELECTOR */
+.login-method-selector {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    margin: 22px 0;
+    padding: 5px;
+    background: #f3f1fa;
+    border-radius: 12px;
+}
+
+.login-method-btn {
+    flex: 1;
+    padding: 12px 8px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #666078;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.login-method-btn.active {
+    background: #ffffff;
+    color: #6c3bd1;
+    box-shadow: 0 2px 8px rgba(40, 20, 80, 0.10);
+}
+
+.login-method-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* PASSWORD INPUT */
+.login-password-wrapper {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+}
+
+.login-password-wrapper input {
+    width: 100%;
+    padding-right: 65px;
+}
+
+.login-password-toggle {
+    position: absolute;
+    right: 12px;
+    border: none;
+    background: transparent;
+    color: #7043c5;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.login-password-toggle:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* PASSWORD INPUT WRAPPER */
+.login-password-wrapper {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+}
+
+.login-password-wrapper input {
+    width: 100%;
+    padding-right: 100px !important;
+    box-sizing: border-box;
+}
+
+/* EYE ICON AND SHOW/HIDE BUTTON */
+.login-password-toggle {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 4px;
+    margin: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #6650b5;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.login-password-toggle svg {
+    display: block;
+    flex-shrink: 0;
+}
+
+.login-password-toggle:hover {
+    color: #49349b;
+}
+
+.login-password-toggle:focus-visible {
+    outline: 2px solid #6650b5;
+    outline-offset: 3px;
+    border-radius: 5px;
+}
+
+/* FORGOT PASSWORD */
+.login-forgot-password-row {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    margin-top: 10px;
+    margin-bottom: 20px;
+}
+
+.login-forgot-password-link {
+    color: #07865e;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.login-forgot-password-link:hover {
+    color: #045c42;
+    text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+    .login-password-toggle {
+        right: 12px;
+        gap: 4px;
+        font-size: 12px;
+    }
+
+    .login-forgot-password-link {
+        font-size: 13px;
+    }
+}
+
+/* Hide browser's default password reveal icon */
+#login-password::-ms-reveal,
+#login-password::-ms-clear {
+    display: none;
+}
+
+/* Hide browser credential autofill button where supported */
+#login-password::-webkit-credentials-auto-fill-button {
+    visibility: hidden;
+    display: none !important;
+    pointer-events: none;
+}
+
+/* Keep only our custom Show/Hide button */
+.login-password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.login-password-wrapper input {
+    width: 100%;
+    padding-right: 105px !important;
+    box-sizing: border-box;
+}
+
+.login-password-toggle {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: #6650b5;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    z-index: 5;
+}
+
+.login-password-toggle svg {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+}

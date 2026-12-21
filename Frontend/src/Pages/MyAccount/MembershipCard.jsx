@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, Copy, Trash2, Upload, X } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import BrandLogo from '../../Components/BrandLogo/BrandLogo';
 import UserAvatar from '../../Components/UserAvatar/UserAvatar';
+import ProfilePhotoControl, { ProfileArtwork } from '../../Components/UserAvatar/ProfilePhotoControl';
 import { formatProfilePhone } from './profileDisplay';
 
-export default function MembershipCard({ profile, loading, loadError, onRetry, onChangePhoto, photoBusy, hasCustomAvatar, onRemovePhoto }) {
+export default function MembershipCard({ profile, loading, loadError, onRetry }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
-  const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
+
   const timer = useRef();
   const mounted = useRef(false);
-  const photoWrapRef = useRef(null);
-  const photoTriggerRef = useRef(null);
+
+
 
   useEffect(() => {
     mounted.current = true;
@@ -20,28 +21,6 @@ export default function MembershipCard({ profile, loading, loadError, onRetry, o
       clearTimeout(timer.current);
     };
   }, []);
-
-  useEffect(() => {
-    if (!photoMenuOpen) return undefined;
-    const onPointerDown = (event) => {
-      if (photoWrapRef.current && !photoWrapRef.current.contains(event.target)) {
-        setPhotoMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setPhotoMenuOpen(false);
-        photoTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [photoMenuOpen]);
 
   async function copy() {
     try {
@@ -85,73 +64,11 @@ export default function MembershipCard({ profile, loading, loadError, onRetry, o
             </div>
           </dl>
         </div>
-        <div className="account-card-avatar-wrap" ref={photoWrapRef}>
+        <div className="account-card-avatar-wrap">
           <div className="account-card-avatar" role="img" aria-label="Profile avatar">
-            <UserAvatar genderOverride={profile.gender} alt="" />
+            {loading && !profile.membershipId ? <ProfileArtwork name="profile-loading" size={96} /> : <UserAvatar alt="" />}
           </div>
-          <button
-            ref={photoTriggerRef}
-            type="button"
-            className="account-photo-trigger"
-            aria-label="Change profile photo"
-            aria-expanded={photoMenuOpen}
-            aria-haspopup="dialog"
-            disabled={photoBusy}
-            onClick={() => setPhotoMenuOpen(open => !open)}
-          >
-            <span className="account-photo-trigger-badge" aria-hidden="true">
-              <Camera size={15} />
-            </span>
-          </button>
-
-          {photoMenuOpen && (
-            <div className="account-photo-popover" role="dialog" aria-label="Profile photo options">
-              <div className="account-photo-popover-head">
-                <strong>Profile Photo</strong>
-                <button
-                  type="button"
-                  className="account-photo-close"
-                  aria-label="Close photo options"
-                  onClick={() => {
-                    setPhotoMenuOpen(false);
-                    photoTriggerRef.current?.focus();
-                  }}
-                >
-                  <X size={16} aria-hidden="true" />
-                </button>
-              </div>
-              <p className="account-photo-popover-note">
-                {photoBusy
-                  ? 'Updating photo…'
-                  : 'Saved on this device only. Not synced to the server or other devices.'}
-              </p>
-              <div className="account-photo-popover-actions">
-                <button
-                  type="button"
-                  className="account-photo-action-btn is-primary"
-                  disabled={photoBusy}
-                  onClick={onChangePhoto}
-                >
-                  <Upload size={15} aria-hidden="true" />
-                  <span>{hasCustomAvatar ? 'Upload new photo' : 'Upload photo'}</span>
-                </button>
-                {hasCustomAvatar && (
-                  <button
-                    type="button"
-                    className="account-photo-action-btn is-secondary"
-                    disabled={photoBusy}
-                    onClick={() => {
-                      onRemovePhoto();
-                      setPhotoMenuOpen(false);
-                    }}
-                  >
-                    <Trash2 size={15} aria-hidden="true" />
-                    <span>Remove photo</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+          <ProfilePhotoControl disabled={loading || Boolean(loadError)} />
         </div>
       </div>
       <dl className="account-card-contact">

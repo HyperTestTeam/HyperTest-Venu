@@ -25,6 +25,7 @@ import {
   readRecentSearches,
   searchCatalogProducts,
 } from '../services/productSearchService';
+import ProductArtwork from '../product-catalog/components/ProductArtwork';
 import {
   catalogFacetId,
   getCatalogSnapshot,
@@ -49,22 +50,16 @@ function SearchCategoryIcon({ name }) {
 }
 
 function SearchProductThumb({ item }) {
-  const [failedSrc, setFailedSrc] = useState('');
-  const showImage = Boolean(item.image) && failedSrc !== item.image;
+  const thumbProduct = item.product || (item.id ? { id: item.id, name: item.name, image: item.image } : null);
   return (
-    <span className="af-search-thumb">
-      {showImage ? (
-        <img
-          src={item.image}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailedSrc(item.image)}
-        />
-      ) : (
-        <ShoppingBag size={20} strokeWidth={2} aria-hidden="true" />
-      )}
-    </span>
+    <ProductArtwork
+      product={thumbProduct}
+      className="af-search-thumb"
+      alt=""
+      fallbackMessage=""
+      fallbackIcon={ShoppingBag}
+      fallbackIconSize={20}
+    />
   );
 }
 
@@ -578,7 +573,7 @@ export default function ProductSearchBar({
                 )}
               </>
             ) : (isRemoteLoading || isLocalLoading) ? (
-              <p className="af-popover-empty" role="status">Searching Zaylo products…</p>
+              <LoadingFeedback scope="section" kind="search" label="Searching Zaylo products…" />
             ) : activeError ? (
               <div className="af-search-error" role="alert">
                 <AlertCircle size={20} strokeWidth={2} aria-hidden="true" />
@@ -657,3 +652,4 @@ export default function ProductSearchBar({
     </div>
   );
 }
+import { LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';

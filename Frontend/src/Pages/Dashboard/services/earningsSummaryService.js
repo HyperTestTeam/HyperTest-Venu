@@ -12,6 +12,7 @@ export function getInitialEarningsSummary() {
     redeemedPaise: null,
     approvedPaise: null,
     pendingPaise: null,
+    pendingCommissionPaise: null,
     raw: null,
     lastUpdatedAt: null,
   };
@@ -51,6 +52,7 @@ export function mapEarningsApiToSummary(data, { updatedAt = null } = {}) {
     redeemedPaise,
     approvedPaise,
     pendingPaise,
+    pendingCommissionPaise,
     raw: {
       total_earnings: totalPaise === null ? null : data.total_earnings,
       available_balance: approvedPaise === null ? null : data.available_balance,

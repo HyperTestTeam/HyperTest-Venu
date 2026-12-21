@@ -399,18 +399,26 @@ function ActivityContent({
             aria-label="Refresh saved affiliate links"
             aria-busy={Boolean(linksState.refreshing && online)}
           >
-            <RefreshCw size={16} className={linksState.refreshing && online ? 'af-spinning' : undefined} aria-hidden="true" />
+            {linksState.refreshing && online ? <MotionArtwork kind="refresh" size={20} /> : <RefreshCw size={16} aria-hidden="true" />}
             <span>Refresh</span>
           </button>
-          <details className="af-export-menu">
-            <summary className="af-activity-btn" aria-label="Download product link report">
+          <details className={`af-export-menu${canExportCsv ? '' : ' is-disabled'}`} onToggle={event => { if (!canExportCsv && event.currentTarget.open) event.currentTarget.open = false; }}>
+            <summary
+              className="af-activity-btn"
+              aria-label={canExportCsv ? 'Download product link report' : 'Download report unavailable: no exportable links'}
+              aria-disabled={!canExportCsv}
+              tabIndex={canExportCsv ? undefined : -1}
+              onClick={event => { if (!canExportCsv) event.preventDefault(); }}
+            >
               <Download size={16} aria-hidden="true" />
               <span>Download report</span>
               <ChevronDown size={14} aria-hidden="true" />
             </summary>
-            <div className="af-export-options" role="group" aria-label="Export formats">
-              <button type="button" onClick={event => { exportCsv(); event.currentTarget.closest('details').open = false; }} disabled={!canExportCsv}>Download CSV (.csv)</button>
-            </div>
+            {canExportCsv && (
+              <div className="af-export-options" role="group" aria-label="Export formats">
+                <button type="button" onClick={event => { exportCsv(); event.currentTarget.closest('details').open = false; }}>Download CSV (.csv)</button>
+              </div>
+            )}
           </details>
         </div>
       </div>
@@ -457,6 +465,9 @@ function ActivityContent({
         </p>
       )}
 
+      {initialLoading ? (
+        <LoadingFeedback scope="page" kind="activity" label="Loading your activity…" />
+      ) : (<>
       <section className="af-activity-stats" aria-label="Activity summary">
         <ActivityKpiCard
           label="My Product Links"
@@ -598,12 +609,6 @@ function ActivityContent({
             <Activity size={22} aria-hidden="true" />
             <p>Sign in with your affiliate account to view and copy your saved product links.</p>
           </div>
-        ) : initialLoading ? (
-          <div className="af-activity-loading" role="status" aria-label="Loading affiliate links">
-            <Skeleton className="af-table-skeleton" />
-            <Skeleton className="af-table-skeleton" />
-            <Skeleton className="af-table-skeleton" />
-          </div>
         ) : initialError ? (
           <div className="af-activity-error" role="alert">
             <CircleAlert size={20} aria-hidden="true" />
@@ -617,12 +622,12 @@ function ActivityContent({
           </div>
         ) : !online && !linksState.hasLoaded ? (
           <div className="af-activity-empty-table">
-            <WifiOff size={22} aria-hidden="true" />
+            <MotionArtwork kind="offline" size={64} />
             <p>Reconnect to the internet to load your saved affiliate links.</p>
           </div>
         ) : enrichedLinks.length === 0 ? (
           <div className="af-activity-empty-table">
-            <Link2 size={22} aria-hidden="true" />
+            <MotionArtwork kind="noLinks" size={64} />
             <strong>Your first earning link starts here.</strong>
             <p>Explore products, copy a link and share it with others. Your product links will appear here automatically once added to your account.</p>
             <Link to={affiliatePath('store')} className="af-empty-link-btn">
@@ -728,6 +733,8 @@ function ActivityContent({
         )}
         {linksState.hasLoaded && !pagination.totalItems && <p className="af-activity-record-summary" role="status">Showing 0 of 0 links</p>}
       </section>
+      </>)}
     </div>
   );
 }
+import { LoadingFeedback, MotionArtwork } from '../../../Components/Loading/LoadingFeedback';

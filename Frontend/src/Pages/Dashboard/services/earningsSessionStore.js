@@ -37,9 +37,11 @@ export function createEarningsSessionStore({
   let cachedEntry = null; // { data, savedAt, lastUpdatedAt }
   let inFlight = null; // { promise, controller, identity }
   let lastError = '';
+  let revision = 0;
   const listeners = new Set();
 
   function notify() {
+    revision += 1;
     for (const listener of listeners) {
       try {
         listener();
@@ -263,6 +265,7 @@ export function createEarningsSessionStore({
     getEarningsState,
     clearSessionState,
     subscribe,
+    getVersion: () => revision,
   };
 }
 

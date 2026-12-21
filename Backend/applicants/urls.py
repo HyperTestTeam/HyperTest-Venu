@@ -8,6 +8,7 @@ from .views import (
     OTPResendView,
     LoginOTPRequestView,
     LoginOTPVerifyView,
+    PasswordLoginView,
     GoogleLoginView,
     TokenRefreshView,
     LogoutView,
@@ -18,6 +19,8 @@ from .views import (
     MyAccountNotificationView,
     MyAccountChangePasswordView,
     AffiliateMembersExportView,
+    AffiliateAnnouncementReceiveView,
+    AffiliateAnnouncementListView,
 )
 
 urlpatterns = [
@@ -61,7 +64,14 @@ urlpatterns = [
         name='login-otp-verify'
     ),
 
-    # MY ACCOUNT
+    # PASSWORD LOGIN
+    path(
+        'login/password/',
+        PasswordLoginView.as_view(),
+        name='password-login'
+    ),
+
+    # GOOGLE LOGIN
     path(
         'login/google/',
         GoogleLoginView.as_view(),
@@ -93,11 +103,7 @@ urlpatterns = [
         name='auth-session-status'
     ),
 
-    # =====================================================
     # MY ACCOUNT - PROFILE
-    # GET / PATCH
-    # =====================================================
-
     path(
         'my-account/',
         MyAccountProfileView.as_view(),
@@ -110,12 +116,14 @@ urlpatterns = [
         name='my-account-address'
     ),
 
+    # NOTIFICATION PREFERENCES
     path(
         'notifications/',
         MyAccountNotificationView.as_view(),
         name='my-account-notifications'
     ),
 
+    # CHANGE PASSWORD
     path(
         'change-password/',
         MyAccountChangePasswordView.as_view(),
@@ -127,5 +135,25 @@ urlpatterns = [
         'affiliate-members/export/',
         AffiliateMembersExportView.as_view(),
         name='affiliate-members-export'
+    ),
+
+    # RECEIVE ANNOUNCEMENTS FROM ZAYLO E-COMMERCE
+    path(
+        'affiliate-announcements/receive/',
+        AffiliateAnnouncementReceiveView.as_view(),
+        name='affiliate-announcement-receive'
+    ),
+
+    # AFFILIATE ANNOUNCEMENTS
+    path(
+        'affiliate-announcements/',
+        AffiliateAnnouncementListView.as_view(),
+        name='affiliate-announcements'
+    ),
+
+    path(
+        'affiliate-announcements/<int:announcement_id>/',
+        AffiliateAnnouncementListView.as_view(),
+        name='affiliate-announcement-detail'
     ),
 ]

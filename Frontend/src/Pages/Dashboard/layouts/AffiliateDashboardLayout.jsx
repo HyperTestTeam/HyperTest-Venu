@@ -5,7 +5,7 @@ import { routeLoadingKind } from '../../../Components/Loading/motionAssets';
 import CopyLinkNotice, { CopyLinkActivityAction } from '../affiliate-links/CopyLinkNotice';
 import { authSession } from '../../../auth/session.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import AffiliateHeader from '../navigation/AffiliateHeader';
 import AffiliateSidebar from '../navigation/AffiliateSidebar';
 import useSidebarPreference from '../navigation/useSidebarPreference';
@@ -27,7 +27,6 @@ import { earningsSessionStore, prefetchEarningsSession } from '../services/earni
 
 export default function AffiliateDashboardLayout() {
   const navigate = useNavigate(); const location = useLocation();
-  const navigationType = useNavigationType();
   const auth = useSyncExternalStore(authSession.subscribe, authSession.getSnapshot);
   const [accountProfile, setAccountProfile] = useState(() =>
     auth?.token && auth?.email
@@ -63,55 +62,6 @@ export default function AffiliateDashboardLayout() {
     return { name: next, routeKey: next ? panelScope : '' };
   }), [panelScope]);
   const sidebarState = useSidebarPreference(setMenu);
-  const scrollPositions = useRef(new Map());
-  const previousRoute = useRef(null);
-  const capturedRoute = useRef(null);
-  const captureScrollPosition = event => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = event.target.closest?.('a[href]');
-    if (!link || (link.target && link.target !== '_self')) return;
-    const destination = new URL(link.href, window.location.href);
-    if (destination.origin !== window.location.origin || destination.pathname === location.pathname) return;
-    scrollPositions.current.set(location.key, window.scrollY);
-    capturedRoute.current = location.key;
-  };
-  useLayoutEffect(() => {
-    const positions = scrollPositions.current;
-    const scrollOwner = window;
-    const previous = previousRoute.current;
-    let restorationObserver;
-    const restorationEvents = new AbortController();
-    if (previous && previous.pathname !== location.pathname && !location.hash) {
-      const saved = navigationType === 'POP' ? positions.get(location.key) : null;
-      scrollOwner?.scrollTo({ top: saved ?? 0, left: 0, behavior: 'instant' });
-      if (saved > 0 && 'ResizeObserver' in window) {
-        const currentPosition = () => window.scrollY;
-        const stopRestoring = () => {
-          restorationObserver?.disconnect();
-          restorationEvents.abort();
-        };
-        if (currentPosition() < saved) {
-          restorationObserver = new ResizeObserver(() => {
-            scrollOwner?.scrollTo({ top: saved, left: 0, behavior: 'instant' });
-            if (currentPosition() >= saved) stopRestoring();
-          });
-          if (main.current) restorationObserver.observe(main.current);
-          for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
-            window.addEventListener(type, stopRestoring, { signal: restorationEvents.signal, passive: true });
-          }
-        }
-      }
-    }
-    previousRoute.current = { key: location.key, pathname: location.pathname };
-    capturedRoute.current = null;
-    return () => {
-      restorationObserver?.disconnect();
-      restorationEvents.abort();
-      if (capturedRoute.current !== location.key) {
-        positions.set(location.key, window.scrollY);
-      }
-    };
-  }, [location.key, location.pathname, location.hash, navigationType]);
   const error = hasToken && !environment.demoDashboardEnabled
     ? 'Dashboard access is unavailable until the backend provides authenticated profile and membership APIs.'
     : '';
@@ -208,7 +158,7 @@ export default function AffiliateDashboardLayout() {
     },
   };
   return (
-    <div className="af-app af-sidebar-shell" onClickCapture={captureScrollPosition}>
+    <div className="af-app af-sidebar-shell">
       <a className="af-skip" href="#affiliate-main">Skip to content</a>
       <AffiliateHeader
         headerRef={header}

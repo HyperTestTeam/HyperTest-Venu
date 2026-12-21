@@ -1,6 +1,6 @@
 import useCopyLinkNotice from '../affiliate-links/useCopyLinkNotice';
 import { Suspense } from 'react';
-import { LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';
+import { AppLoading, LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';
 import { routeLoadingKind } from '../../../Components/Loading/motionAssets';
 import CopyLinkNotice, { CopyLinkActivityAction } from '../affiliate-links/CopyLinkNotice';
 import { authSession } from '../../../auth/session.js';
@@ -11,7 +11,6 @@ import AffiliateSidebar from '../navigation/AffiliateSidebar';
 import useSidebarPreference from '../navigation/useSidebarPreference';
 import AffiliateFooter from '../navigation/AffiliateFooter';
 import { navigation } from '../routes/affiliateNavigation';
-import BrandLogo from '../DashboardCompat';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
 import useWelcomeController from '../onboarding/useWelcomeController';
@@ -172,7 +171,10 @@ export default function AffiliateDashboardLayout() {
   const welcomeVisible = onboard !== null && onboard.token === auth?.token && onboard.email === auth?.email && onboard.routeKey === routeKey;
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
   const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};
-  if (!auth?.token || !auth?.email) return <div className="af-gate"><BrandLogo/><h1>{error ? 'Dashboard unavailable' : 'Opening your affiliate space…'}</h1><p role="status">{error || 'Checking your sign-in…'}</p><Link to={ROUTES.login}>Back to login</Link></div>;
+  if (!auth?.token || !auth?.email) {
+    if (!error) return <AppLoading label="Opening ZayloPe…" />;
+    return <AppLoading kind="error" label={error} ariaBusy={false}><div className="auth-shell-actions"><Link to={ROUTES.login}>Back to login</Link></div></AppLoading>;
+  }
   const name = (typeof accountProfile?.full_name === 'string' && accountProfile.full_name.trim()) || auth.name || 'Member';
   const email = auth.email; const unread = notificationSnapshot.countStatus === 'ready' || notificationSnapshot.saving ? notificationSnapshot.count : null;
   const membership = (accountProfile?.membership_id || accountProfile?.membership_status || accountProfile?.membership_type)

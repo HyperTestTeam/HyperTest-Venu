@@ -2,19 +2,29 @@
 .zp-motion-art > svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .zp-motion-art[data-motion-asset="startup-indicator"] { width: 80px; height: 36px; }
 .zp-loading-feedback { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; min-width: 0; padding: 24px 16px; color: #385346; font: 400 14px/1.5 "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; text-align: center; }
-.zp-loading-feedback--page { min-height: clamp(240px, calc(100dvh - 240px), 560px); }
+.zp-loading-feedback--page { min-height: clamp(260px, calc(100dvh - 300px), 520px); margin-inline: auto; }
 .zp-loading-feedback--page .zp-motion-art { --motion-size: 96px; }
 .af-main:has(> .af-page-content > .zp-loading-feedback--page) { display: grid; align-self: stretch; }
 .af-page-content:has(> .zp-loading-feedback--page) { display: grid; }
-.af-page-content > .zp-loading-feedback--page { min-height: 240px; }
+.af-page-content > .zp-loading-feedback--page { min-height: clamp(260px, calc(100dvh - 240px), 560px); }
 .zp-loading-feedback--inline { display: inline-flex; flex-direction: row; width: auto; padding: 0; gap: 8px; font: inherit; }
 .zp-loading-feedback--inline .zp-motion-art { --motion-size: 20px; }
 .zp-loading-feedback--startup { padding: 0; }
-.zp-app-loading { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 100svh; padding: 24px; background: #fff; }
+.zp-app-loading { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 100svh; padding: 24px; background: #fff; color: #172b23; font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; text-align: center; }
+.zp-app-loading-message { margin: 0; max-width: 420px; font: 500 15px/1.5 "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; color: #172b23; }
+.zp-app-loading-hint { margin: -6px 0 0; max-width: 420px; font: 400 13px/1.45 "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; color: #52665c; }
+.zp-app-loading .auth-shell-actions { justify-content: center; margin: 8px 0 0; }
+.zp-app-loading button { padding: 10px 18px; border: 1px solid #176c4d; border-radius: 8px; background: #fff; color: #154d3a; cursor: pointer; }
+.zp-app-loading button:focus-visible { outline: 3px solid #176c4d; outline-offset: 3px; }
 .saas-page-enter:has(.auth-session-status), .saas-page-enter:has(.zp-app-loading) { animation: none; opacity: 1; transform: none; }
+@media (max-width: 600px) {
+  .zp-loading-feedback--page { min-height: clamp(200px, calc(100dvh - 340px), 380px); padding: 20px 12px; }
+  .zp-loading-feedback--page .zp-motion-art { --motion-size: 76px; }
+}
 .zp-feedback-art { --motion-size: 64px; }
 .zp-product-art .zp-gallery-previous { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .zp-product-art .zp-gallery-previous img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.zp-product-art .zp-art-loading-svg { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%; pointer-events: none; background: #f5f7f6; }
 .zp-product-art .zp-gallery-previous + .zp-art-skeleton { display: none; }
 .zp-product-art:has(.zp-gallery-previous) > .zp-art-img { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {

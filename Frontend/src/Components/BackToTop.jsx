@@ -63,7 +63,7 @@ export default function BackToTop({ scrollContainerRef = null, footerRef = null 
       const requiredNodes = activity
         ? [...activity.querySelectorAll('button, a, summary, select, input, dialog[open], .af-export-menu[open], .zp-pagination-nav, .af-activity-table thead, .af-activity-log-head'), ...baseObstacles]
         : [
-            ...(main?.querySelectorAll('.zp-card-actions-wrap, .zp-copy-error-note, .zp-link-reason, .zp-manual-copy, .zp-pagination-nav') || []),
+            ...(main?.querySelectorAll('.zp-card-actions-wrap, .zp-copy-error-note, .zp-link-reason, .zp-manual-copy, .zp-pagination-nav, .zp-ecosystem-link') || []),
             ...baseObstacles,
           ];
       const requiredObstacles = toRects(requiredNodes);

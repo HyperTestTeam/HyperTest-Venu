@@ -12,7 +12,7 @@ const p = (id, fields) => normalizeApiProduct(raw(id, fields), { now });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test('verified live snapshot: only two Fashion products qualify, malformed images and unsupported metrics are excluded', async () => {
-  const live = JSON.parse(await fs.readFile(new URL('../docs/home-store-optimization/live-products-2026-12-08.json', import.meta.url), 'utf8'));
+  const live = JSON.parse(await fs.readFile(new URL('./fixtures/live-products-2026-12-08.json', import.meta.url), 'utf8'));
   const catalog = normalizeCollection(live, { now });
   assert.equal(live.length, 19);
   assert.equal(catalog.length, 2);

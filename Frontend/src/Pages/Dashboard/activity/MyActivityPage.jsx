@@ -377,15 +377,23 @@ function ActivityContent({
             {linksState.refreshing && online ? <MotionArtwork kind="refresh" size={20} /> : <RefreshCw size={16} aria-hidden="true" />}
             <span>Refresh</span>
           </button>
-          <details className="af-export-menu">
-            <summary className="af-activity-btn" aria-label="Download product link report">
+          <details className={`af-export-menu${canExportCsv ? '' : ' is-disabled'}`} onToggle={event => { if (!canExportCsv && event.currentTarget.open) event.currentTarget.open = false; }}>
+            <summary
+              className="af-activity-btn"
+              aria-label={canExportCsv ? 'Download product link report' : 'Download report unavailable: no exportable links'}
+              aria-disabled={!canExportCsv}
+              tabIndex={canExportCsv ? undefined : -1}
+              onClick={event => { if (!canExportCsv) event.preventDefault(); }}
+            >
               <Download size={16} aria-hidden="true" />
               <span>Download report</span>
               <ChevronDown size={14} aria-hidden="true" />
             </summary>
-            <div className="af-export-options" role="group" aria-label="Export formats">
-              <button type="button" onClick={event => { exportCsv(); event.currentTarget.closest('details').open = false; }} disabled={!canExportCsv}>Download CSV (.csv)</button>
-            </div>
+            {canExportCsv && (
+              <div className="af-export-options" role="group" aria-label="Export formats">
+                <button type="button" onClick={event => { exportCsv(); event.currentTarget.closest('details').open = false; }}>Download CSV (.csv)</button>
+              </div>
+            )}
           </details>
         </div>
       </div>
@@ -432,6 +440,9 @@ function ActivityContent({
         </p>
       )}
 
+      {initialLoading ? (
+        <LoadingFeedback scope="page" kind="activity" label="Loading your activity…" />
+      ) : (<>
       <section className="af-activity-stats" aria-label="Activity summary">
         <ActivityKpiCard
           label="My Product Links"
@@ -570,12 +581,6 @@ function ActivityContent({
             <Activity size={22} aria-hidden="true" />
             <p>Sign in with your affiliate account to view and copy your saved product links.</p>
           </div>
-        ) : initialLoading ? (
-          <div className="af-activity-loading" role="status" aria-label="Loading affiliate links">
-            <Skeleton className="af-table-skeleton" />
-            <Skeleton className="af-table-skeleton" />
-            <Skeleton className="af-table-skeleton" />
-          </div>
         ) : initialError ? (
           <div className="af-activity-error" role="alert">
             <CircleAlert size={20} aria-hidden="true" />
@@ -696,7 +701,8 @@ function ActivityContent({
         )}
         {linksState.hasLoaded && !pagination.totalItems && <p className="af-activity-record-summary" role="status">Showing 0 of 0 links</p>}
       </section>
+      </>)}
     </div>
   );
 }
-import { MotionArtwork } from '../../../Components/Loading/LoadingFeedback';
+import { LoadingFeedback, MotionArtwork } from '../../../Components/Loading/LoadingFeedback';

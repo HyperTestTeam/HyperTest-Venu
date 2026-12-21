@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import { navigation, navigationGroups, readSidebarPreference, writeSidebarPreference, SIDEBAR_PREFERENCE_KEY } from '../src/Pages/Dashboard/routes/affiliateNavigation.js';
 let server, Sidebar;
 before(async () => {
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   Sidebar = (await server.ssrLoadModule('/src/Pages/Dashboard/navigation/AffiliateSidebar.jsx')).default;
 });
 after(async () => { await server?.close(); });

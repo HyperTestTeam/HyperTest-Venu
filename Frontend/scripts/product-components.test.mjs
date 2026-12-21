@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import { normalizeApiProduct } from '../src/Pages/Dashboard/services/productCatalogService.js';
 let Guidance, ActivityActions, server, Store, Artwork, Gallery, ProductDetailsDialog, ComingSoon, SectionHeader, ProductCard, ProductPagination;
 before(async () => {
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   Guidance = (await server.ssrLoadModule('/src/Pages/Dashboard/activity/ActivityGuidance.jsx')).default;
   ActivityActions = (await server.ssrLoadModule('/src/Pages/Dashboard/activity/MyActivityPage.jsx')).SavedLinkActions;
   Store = (await server.ssrLoadModule('/src/Pages/Dashboard/product-catalog/ProductCatalogPage.jsx')).default;
@@ -27,9 +27,10 @@ function renderStore({catalog=[],filtered=catalog,catalogState={},query=''}={}) 
     card:p=>React.createElement('article',{key:p.id,'data-product-id':p.id},p.name),
   })));
 }
-test('initial Store loading renders six skeletons with controls and no zero count or empty state', () => {
+test('initial Store loading renders contextual products SVG with controls and no zero count or empty state', () => {
   const html=renderStore({catalogState:{loading:true}});
-  assert.equal((html.match(/zp-card-skeleton/g)||[]).length,6);
+  assert.ok(html.includes('data-motion-asset="products-loading"'));
+  assert.ok(html.includes('Loading products…'));
   assert.ok(html.includes('Search Store products'));
   assert.ok(!html.includes('0 products'));
   assert.ok(!html.includes('No matching products'));
@@ -37,8 +38,8 @@ test('initial Store loading renders six skeletons with controls and no zero coun
 });
 test('successful empty, unmatched and failed Store states are exclusive and failures expose Retry', () => {
   const empty=renderStore();
-  assert.ok(empty.includes('Coming Soon'));
-  assert.ok(empty.includes('No products available right now.'));
+  assert.ok(empty.includes('No products available'));
+  assert.ok(!empty.includes('Coming Soon'));
   assert.ok(!empty.includes('No matching products'));
   const unmatched=renderStore({catalog:[product(1)],filtered:[],query:'q=unknown'});
   assert.ok(unmatched.includes('No matching products'));
@@ -138,19 +139,23 @@ test('unsupported sort metrics stay hidden and missing images retain their unava
   assert.ok(!unmatched.includes('<span></span>'));
 });
 
-test('CollectionComingSoon renders section copy and error retry cleanly', () => {
-  for (const [key, copy] of [
-    ['trending', 'No trending products available right now.'],
-    ['flash-deals', 'No qualifying flash deals available right now.'],
-    ['most-shared', 'No sharing data available yet.'],
-    ['top-deals', 'No top deals available today.'],
-    ['store', 'No products available right now.'],
+test('CollectionComingSoon renders section copy, unsupported state, and error retry cleanly', () => {
+  for (const [key, title, expectAction] of [
+    ['trending', 'No trending products right now', true],
+    ['flash-deals', 'No flash deals right now', true],
+    ['most-shared', 'No most shared deals yet', true],
+    ['top-deals', 'No top deals today', true],
+    ['store', 'No products available', false],
   ]) {
-    const html = renderToString(React.createElement(ComingSoon, { collection: key }));
-    assert.ok(html.includes('Coming Soon'));
-    assert.ok(html.includes(copy));
+    const html = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: key })));
+    assert.ok(html.includes(title));
+    assert.ok(!html.includes('Coming Soon'));
+    assert.equal(html.includes('Explore Zaylo Store'), expectAction);
   }
-  const errHtml = renderToString(React.createElement(ComingSoon, { collection: 'flash-deals', variant: 'error', onRetry() {} }));
+  const unsupportedHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: 'most-shared', variant: 'unsupported' })));
+  assert.ok(unsupportedHtml.includes('Sharing rankings unavailable'));
+  assert.ok(unsupportedHtml.includes('Explore Zaylo Store'));
+  const errHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: 'flash-deals', variant: 'error', onRetry() {} })));
   assert.ok(errHtml.includes('Retry'));
   assert.ok(!errHtml.includes('Coming Soon'));
 });

@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
+import { MotionArtwork } from '../../../../Components/Loading/LoadingFeedback';
 import { getProductGalleryImages, resolveProductImage } from '../../services/productCatalogService.js';
 
 const failedImages = new Set();
@@ -113,7 +114,13 @@ export default function ProductArtwork({
               <img src={(isLoaded ? revealed.previous : revealed.current).source} alt="" decoding="async" draggable={false} />
             </span>
           )}
-          {!isLoaded && <span className="zp-art-skeleton zp-skeleton-block" aria-hidden="true" />}
+          {retainPrevious && !isLoaded && !(revealed.current?.source) ? (
+            <span className="zp-art-loading-svg" role="status" aria-label="Loading product image">
+              <MotionArtwork kind="image" size={56} />
+            </span>
+          ) : !isLoaded ? (
+            <span className="zp-art-skeleton zp-skeleton-block" aria-hidden="true" />
+          ) : null}
           <img
             ref={handleImgRef}
             key={imageKey}

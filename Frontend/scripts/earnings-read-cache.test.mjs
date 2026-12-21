@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 test('read-only wallet requests share short-lived snapshots; manual refresh and account changes invalidate them', async () => {
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   const previous = { localStorage: globalThis.localStorage, sessionStorage: globalThis.sessionStorage };
   const memory = () => { const map = new Map(); return { getItem: key => map.get(key) || null, setItem: (key, value) => map.set(key, value), removeItem: key => map.delete(key) }; };
   globalThis.localStorage = memory(); globalThis.sessionStorage = memory();

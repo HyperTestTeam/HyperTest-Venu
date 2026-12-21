@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { MotionArtwork } from '../../Components/Loading/LoadingFeedback';
+import { LoadingFeedback, MotionArtwork } from '../../Components/Loading/LoadingFeedback';
 import { useLocation } from 'react-router-dom';
 import { ChartNoAxesCombined, CircleAlert, CircleCheck, CircleX, Clock3, History, Landmark, ListFilter, ReceiptText, RefreshCw, Ticket, Wallet, WifiOff } from 'lucide-react';
 import { SelectField } from '../../Components/Form';
@@ -298,6 +298,7 @@ function EarningsPage({ token, email, demoMode }) {
     }
   }
 
+  const initialPageLoading = loading && !wallet.data && !coupon.data && !resources.withdrawals.data;
   return <div className="z-my-earnings ep-page">
     <header className="ep-heading">
       <h1>My Earnings</h1>
@@ -312,6 +313,9 @@ function EarningsPage({ token, email, demoMode }) {
     </header>
     {!online && <p className="ep-notice" role="status"><WifiOff size={18} aria-hidden="true" />You’re offline. Balances are hidden and financial actions are unavailable until you reconnect.</p>}
     {(!token || demoMode) && <p className="ep-notice">{demoMode ? 'Preview only. Sign in to view your actual earnings.' : 'Sign in to view your earnings.'}</p>}
+    {initialPageLoading ? (
+      <LoadingFeedback scope="page" kind="earnings" label="Loading your earnings…" />
+    ) : (<>
     <section aria-labelledby="ep-summary" className="ep-summary-section">
       <h2 id="ep-summary" className="ep-sr">Earnings summary</h2>
       <div className="ep-overview">
@@ -381,6 +385,7 @@ function EarningsPage({ token, email, demoMode }) {
       </div>}
     </section>
     <TransactionHistory tab={tab} setTab={setTab} withdrawals={resources.withdrawals} wallet={wallet} load={load} online={online} preview={demoMode || !token} />
+    </>)}
     {couponDialog === 'success' && couponResult && <CouponDialog
       result={couponResult}
       returnFocusRef={couponGenerateButton}

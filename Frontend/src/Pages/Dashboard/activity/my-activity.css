@@ -1070,6 +1070,11 @@
 .af-export-menu {
   position: relative;
 }
+.af-export-menu.is-disabled > summary {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
 
 .af-export-menu > summary {
   list-style: none;

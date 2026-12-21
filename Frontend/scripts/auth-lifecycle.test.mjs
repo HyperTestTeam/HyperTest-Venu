@@ -180,16 +180,37 @@ test('main health warm-up remains single flight, credentialless and throttled', 
   } finally { API.defaults.adapter = previousAdapter; globalThis.sessionStorage = previousStorage; }
 });
 
-test('AuthGate blocks premature /login mount during restoration and shows lightweight startup screen', async () => {
+test('AuthGate blocks premature /login mount during restoration and shows unified startup screen', async () => {
   const { readFile } = await import('node:fs/promises');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const { createServer } = await import('vite');
   const provider = await readFile(new URL('../src/auth/AuthProvider.jsx', import.meta.url), 'utf8');
-  const shell = await readFile(new URL('../src/auth/SessionShell.jsx', import.meta.url), 'utf8');
   assert.match(provider, /isLoginRoute\s*=\s*location\.pathname\s*===\s*'\/login'/);
   assert.match(provider, /!isLoginRoute/);
   assert.match(provider, /\['INITIALIZING',\s*'REFRESHING',\s*'LOGGING_OUT'\]/);
   assert.match(provider, /TEMPORARILY_UNAVAILABLE.*&&\s*!isLoginRoute/);
-  assert.match(shell, /Restoring your session…/);
-  assert.match(shell, /BrandLogo/);
+
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  try {
+    const { default: SessionShell } = await server.ssrLoadModule('/src/auth/SessionShell.jsx');
+    const initializing = renderToString(React.createElement(SessionShell, { status: 'INITIALIZING' }));
+    assert.match(initializing, /aria-busy="true"/);
+    assert.match(initializing, /role="status"/);
+    assert.match(initializing, /Opening ZayloPe…/);
+    assert.match(initializing, /data-motion-asset="startup-indicator"/);
+    assert.match(initializing, /zp-brand-logo/);
+
+    const signingOut = renderToString(React.createElement(SessionShell, { status: 'LOGGING_OUT' }));
+    assert.match(signingOut, /Signing out…/);
+
+    const unavailable = renderToString(React.createElement(SessionShell, { unavailable: true }));
+    assert.match(unavailable, /aria-busy="false"/);
+    assert.match(unavailable, /trouble connecting/);
+    assert.match(unavailable, /data-motion-asset="request-error"/);
+  } finally {
+    await server.close();
+  }
 });
 
 test('API interceptor never replays unsafe POST mutations after a 401 refresh', async () => {

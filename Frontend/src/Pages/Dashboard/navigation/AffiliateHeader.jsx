@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import BrandLogo from '../DashboardCompat';
 import { affiliatePath } from '../DashboardCompat';
-import { getSavedAvatar, subscribeAvatarChange } from '../../../Components/UserAvatar/avatarStorage';
+import UserAvatar from '../../../Components/UserAvatar/UserAvatar';
 import ProductSearchBar from './ProductSearchBar';
 import {
   formatEarningsAmount,
@@ -37,15 +37,6 @@ function FilledBellIcon() {
   );
 }
 
-function FilledUserIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="7.5" r="4.25" />
-      <path d="M4.2 19.6a1.4 1.4 0 0 0 1.4 1.4h12.8a1.4 1.4 0 0 0 1.4-1.4c0-3.7-3.5-6.1-7.8-6.1s-7.8 2.4-7.8 6.1Z" />
-    </svg>
-  );
-}
-
 function MyAccountFilledIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
@@ -68,7 +59,7 @@ function LogoutArrowIcon() {
 
 export default function AffiliateHeader({
   headerRef,
-  email = '',
+  email: _email = '',
   menu,
   setMenu,
   search,
@@ -91,7 +82,6 @@ export default function AffiliateHeader({
   const profilePopup = useRef(null);
   useEarningsPosition(panel === 'earnings', earningsTrigger, earningsPopup);
   useEarningsPosition(panel === 'profile', profileTrigger, profilePopup, { minWidth: 0 });
-  const [customAvatar, setCustomAvatar] = useState(getSavedAvatar);
   const [online, setOnline] = useState(() => navigator.onLine);
 
   useEffect(() => {
@@ -101,11 +91,6 @@ export default function AffiliateHeader({
     return () => { window.removeEventListener('online', sync); window.removeEventListener('offline', sync); };
   }, []);
 
-  useEffect(() => {
-    const syncAvatar = () => setCustomAvatar(getSavedAvatar());
-    syncAvatar();
-    return subscribeAvatarChange(syncAvatar);
-  }, [email]);
 
   const summary = earningsState?.summary || getInitialEarningsSummary();
   const isInitialLoading = Boolean(earningsState?.loading && !earningsState?.hasLoaded);
@@ -180,7 +165,11 @@ export default function AffiliateHeader({
         >
           <EarningsWalletIcon />
           <span className="af-earnings-trigger-label">Earnings</span>
-          <strong className="af-earnings-total">{triggerValueText}</strong>
+          <strong className="af-earnings-total">
+            {isInitialLoading && !hasConfirmedValues && online && !earningsError
+              ? <><span className="af-earnings-skeleton af-earnings-skeleton--trigger" aria-hidden="true" /><span className="af-sr">Loading earnings</span></>
+              : triggerValueText}
+          </strong>
           <HeaderChevron />
         </button>
         <span id={earningsStatusId} className="af-sr" role="status">{earningsStatus}</span>
@@ -222,8 +211,8 @@ export default function AffiliateHeader({
           aria-expanded={panel === 'profile'}
           onClick={(e) => togglePanel('profile', e)}
         >
-          <span className={`af-header-avatar${customAvatar ? ' has-image' : ''}`} aria-hidden="true">
-            {customAvatar ? <img src={customAvatar} alt="" /> : <FilledUserIcon />}
+          <span className="af-header-avatar has-image" aria-hidden="true">
+            <UserAvatar alt="" />
           </span>
           <span className="af-profile-label">Profile</span>
           <HeaderChevron />

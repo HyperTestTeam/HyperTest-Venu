@@ -107,9 +107,7 @@ export default function NotificationsPage() {
       <h2>{group.label}</h2>
       <ul className="nc-list">{group.items.map(item => <NotificationRow key={item.id} item={item} save={save} saving={saving} now={now} />)}</ul>
     </section>)}
-    {loading && !page?.items.length && <div role="status" aria-label="Loading notifications" className="nc-skeletons">
-      {[0, 1, 2].map(index => <div className="nc-skeleton" key={index}><span /><div><span /><span /></div></div>)}
-    </div>}
+    {loading && !page?.items.length && <LoadingFeedback scope="page" kind="notifications" label="Loading notifications…" />}
     {unavailable && <div role="status" className="nc-message"><Bell /><h2>Notifications are unavailable</h2><p>Please check back later for updates.</p></div>}
     {(phase === 'error' || countStatus === 'error') && <div role="alert" className="nc-message">
       <p>{phase === 'error' ? 'Couldn’t load notifications.' : 'Couldn’t load the unread count.'}</p>

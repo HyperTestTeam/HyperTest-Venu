@@ -1,11 +1,15 @@
-
 import "./App.css";
 import { AuthProvider, AuthGate } from "./auth/AuthProvider";
 import DashboardStartup from './auth/DashboardStartup';
 import { LoadingFeedback } from './Components/Loading/LoadingFeedback';
 
 import { Suspense, lazy, useEffect } from "react";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import {
+    BrowserRouter,
+    Routes,
+    Route,
+    useLocation,
+} from "react-router-dom";
 import ScrollToTop from "./Components/ScrollToTop";
 
 // Pages
@@ -13,17 +17,44 @@ import Navbar from "./Components/Navbar/Navbar";
 import Home from "./Pages/Home/Home";
 import Footer from "./Components/Footer/Footer";
 
+// Lazy-loaded pages
 const HomeSections = lazy(() => import("./Pages/Home/HomeSections"));
 const About = lazy(() => import("./Pages/About/About"));
 const MembershipPage = lazy(() => import("./Pages/Membership/MembershipPage"));
 const Login = lazy(() => import("./Pages/Login/Login"));
-const AffiliateDashboardLayout = lazy(() => import("./Pages/Dashboard/layouts/AffiliateDashboardLayout"));
-const AffiliateDashboardPage = lazy(() => import("./Pages/Dashboard/pages/AffiliateDashboardPage"));
-const DashboardPreviewLayout = lazy(() => import("./Pages/Dashboard/layouts/DashboardPreviewLayout"));
+
+const ForgotPassword = lazy(() =>
+    import("./Pages/ForgotPassword/ForgotPassword")
+);
+
+const ResetPassword = lazy(() =>
+    import("./Pages/ResetPassword/ResetPassword")
+);
+
+const AffiliateDashboardLayout = lazy(() =>
+    import("./Pages/Dashboard/layouts/AffiliateDashboardLayout")
+);
+
+const AffiliateDashboardPage = lazy(() =>
+    import("./Pages/Dashboard/pages/AffiliateDashboardPage")
+);
+
+const DashboardPreviewLayout = lazy(() =>
+    import("./Pages/Dashboard/layouts/DashboardPreviewLayout")
+);
+
 const Register = lazy(() => import("./Pages/Register/Register"));
-const PrivacyPolicy = lazy(() => import("./Pages/PrivacyPolicy/PrivacyPolicy"));
-const PublicAffiliateProductPage = lazy(() => import("./Pages/Products/PublicAffiliateProductPage"));
-const HowItWorksPage = lazy(() => import("./Pages/Howitworkspage/Howitworkspage"));
+const PrivacyPolicy = lazy(() =>
+    import("./Pages/PrivacyPolicy/PrivacyPolicy")
+);
+
+const PublicAffiliateProductPage = lazy(() =>
+    import("./Pages/Products/PublicAffiliateProductPage")
+);
+
+const HowItWorksPage = lazy(() =>
+    import("./Pages/Howitworkspage/Howitworkspage")
+);
 
 // Google Client ID from Frontend/.env
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -33,7 +64,11 @@ function HomePage() {
         <>
             <Navbar />
             <Home />
-            <Suspense fallback={<div style={{ minHeight: "40vh" }} aria-hidden="true" />}>
+            <Suspense
+                fallback={
+                    <div style={{ minHeight: "40vh" }} aria-hidden="true" />
+                }
+            >
                 <HomeSections />
             </Suspense>
             <Footer />
@@ -65,7 +100,9 @@ function RegisterRoute() {
     return (
         <>
             <Navbar />
-            <AuthGate><Register /></AuthGate>
+            <AuthGate>
+                <Register />
+            </AuthGate>
         </>
     );
 }
@@ -90,26 +127,34 @@ const GLOBAL_REVEAL_SELECTOR = [
 
 function SaaSMotionShell({ children }) {
     const location = useLocation();
-    const shellKey = location.pathname === "/dashboard" || location.pathname.startsWith("/dashboard/")
-        ? "/dashboard"
-        : location.pathname;
+
+    const shellKey =
+        location.pathname === "/dashboard" ||
+        location.pathname.startsWith("/dashboard/")
+            ? "/dashboard"
+            : location.pathname;
 
     useEffect(() => {
         const targets = Array.from(
             document.querySelectorAll(GLOBAL_REVEAL_SELECTOR)
         );
+
         if (targets.length === 0) return;
 
         targets.forEach((el) => {
             el.classList.add("saas-reveal");
+
             const rect = el.getBoundingClientRect();
+
             if (rect.top < window.innerHeight * 0.92) {
                 el.classList.add("saas-reveal-visible");
             }
         });
 
         if (!("IntersectionObserver" in window)) {
-            targets.forEach((el) => el.classList.add("saas-reveal-visible"));
+            targets.forEach((el) =>
+                el.classList.add("saas-reveal-visible")
+            );
             return;
         }
 
@@ -158,95 +203,130 @@ export default function App() {
     const routes = (
         <BrowserRouter>
             <AuthProvider>
-            <ScrollToTop />
+                <ScrollToTop />
+
                 <SaaSMotionShell>
                     <Suspense fallback={<LoadingFeedback scope="page" label="Loading page…" />}>
                     <Routes>
+                            {import.meta.env.DEV && (
+                                <Route
+                                    path="/dashboard-preview/*"
+                                    element={<DashboardPreviewLayout />}
+                                >
+                                    <Route
+                                        path="*"
+                                        element={<AffiliateDashboardPage />}
+                                    />
+                                </Route>
+                            )}
 
-                    {import.meta.env.DEV && (
-                        <Route
-                            path="/dashboard-preview/*"
-                            element={<DashboardPreviewLayout />}
-                        >
-                            <Route path="*" element={<AffiliateDashboardPage />} />
-                        </Route>
-                    )}
+                            {/* Home */}
+                            <Route
+                                path="/"
+                                element={
+                                    <AuthGate>
+                                        <HomePage />
+                                    </AuthGate>
+                                }
+                            />
 
-                    {/* Home */}
-                    <Route
-                        path="/"
-                        element={<AuthGate><HomePage /></AuthGate>}
-                    />
+                            {/* About */}
+                            <Route
+                                path="/about"
+                                element={<About />}
+                            />
 
-                    {/* About */}
-                    <Route
-                        path="/about"
-                        element={<About />}
-                    />
+                            {/* Login */}
+                            <Route
+                                path="/login"
+                                element={
+                                    <AuthGate>
+                                        <Login />
+                                    </AuthGate>
+                                }
+                            />
 
-                    {/* Login */}
-                    <Route
-                        path="/login"
-                        element={<AuthGate><Login /></AuthGate>}
-                    />
+                            {/* Forgot Password - Public Route */}
+                            <Route
+                                path="/forgot-password"
+                                element={<ForgotPassword />}
+                            />
 
-                    {/* Dashboard */}
-                    <Route
-                        path="/dashboard/*"
-                        element={<DashboardStartup><AffiliateDashboardLayout /></DashboardStartup>}
-                    >
-                        <Route path="*" element={<AffiliateDashboardPage />} />
-                    </Route>
+                            {/* Reset Password - Public Route */}
+                            <Route
+                                path="/reset-password"
+                                element={<ResetPassword />}
+                            />
 
-                    {/* How It Works */}
-                    <Route
-                        path="/how-it-works"
-                        element={<HowItWorksRoute />}
-                    />
+                            {/* Dashboard */}
+                            <Route
+                                path="/dashboard/*"
+                                element={
+                                    <DashboardStartup>
+                                        <AffiliateDashboardLayout />
+                                    </DashboardStartup>
+                                }
+                            >
+                                <Route
+                                    path="*"
+                                    element={<AffiliateDashboardPage />}
+                                />
+                            </Route>
 
-                    {/* Registration */}
-                    <Route
-                        path="/membership"
-                        element={<MembershipRoute />}
-                    />
-                    <Route
-                        path="/register"
-                        element={<RegisterRoute />}
-                    />
+                            {/* How It Works */}
+                            <Route
+                                path="/how-it-works"
+                                element={<HowItWorksRoute />}
+                            />
 
-                    {/* Public Affiliate Product Destination (Demo / Redirect) */}
-                    <Route
-                        path="/r/:membershipId/:uniqueId"
-                        element={<PublicAffiliateProductPage />}
-                    />
-                      <Route
-                        path="/r/:membershipId/:productId/:uniqueId"
-                        element={<PublicAffiliateProductPage />}
-                      />
-                    <Route
-                        path="/r/:uniqueId"
-                        element={<PublicAffiliateProductPage />}
-                    />
-                    <Route
-                        path="/p/:uniqueId"
-                        element={<PublicAffiliateProductPage />}
-                    />
-                    <Route
-                        path="/demo/product"
-                        element={<PublicAffiliateProductPage />}
-                    />
+                            {/* Registration */}
+                            <Route
+                                path="/membership"
+                                element={<MembershipRoute />}
+                            />
 
-                    {/* Privacy Policy */}
-                    <Route
-                        path="/privacy-policy"
-                        element={<PrivacyPolicy />}
-                    />
-                    <Route
-                        path="/privacy"
-                        element={<PrivacyPolicy />}
-                    />
+                            <Route
+                                path="/register"
+                                element={<RegisterRoute />}
+                            />
 
-                    </Routes>
+                            {/* Public Affiliate Product Destination */}
+                            <Route
+                                path="/r/:membershipId/:uniqueId"
+                                element={<PublicAffiliateProductPage />}
+                            />
+
+                            <Route
+                                path="/r/:membershipId/:productId/:uniqueId"
+                                element={<PublicAffiliateProductPage />}
+                            />
+
+                            <Route
+                                path="/r/:uniqueId"
+                                element={<PublicAffiliateProductPage />}
+                            />
+
+                            <Route
+                                path="/p/:uniqueId"
+                                element={<PublicAffiliateProductPage />}
+                            />
+
+                            <Route
+                                path="/demo/product"
+                                element={<PublicAffiliateProductPage />}
+                            />
+
+                            {/* Privacy Policy */}
+                            <Route
+                                path="/privacy-policy"
+                                element={<PrivacyPolicy />}
+                            />
+
+                            <Route
+                                path="/privacy"
+                                element={<PrivacyPolicy />}
+                            />
+                        </Routes>
                     </Suspense>
                 </SaaSMotionShell>
             </AuthProvider>

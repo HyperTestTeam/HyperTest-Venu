@@ -1,4 +1,5 @@
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import hmac
 import json
 import logging
 import re
@@ -7,7 +8,9 @@ import string
 from urllib.parse import parse_qs, urlparse
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models import Count, F, Sum
 from django.utils import timezone
 
 from rest_framework import status
@@ -15,9 +18,10 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from applicants.models import Applicant, ApplicantBankDetails
+from applicants.models import Applicant, ApplicantBankDetails, UserNotification
 
 from .models import (
+    AffiliateCommissionTransaction,
     AffiliateEarningsWallet,
     AffiliateLink,
     AffiliateLinkAction,
@@ -101,7 +105,12 @@ def _is_valid_production_affiliate_url(affiliate_url, membership_id, unique_id, 
     return query.get("product") == [product_id]
 
 
-def _serialize_affiliate_link(link, membership_id):
+def _serialize_affiliate_link(
+    link,
+    membership_id,
+    order_count=0,
+    commission_earned=Decimal("0.00"),
+):
     return {
         "id": link.id,
         "membership_id": membership_id,
@@ -109,6 +118,9 @@ def _serialize_affiliate_link(link, membership_id):
         "variant_id": link.variant_id,
         "unique_id": link.unique_id,
         "affiliate_url": link.affiliate_url,
+        "click_count": int(getattr(link, "click_count", 0) or 0),
+        "order_count": int(order_count or 0),
+        "commission_earned": f"{Decimal(str(commission_earned or 0)):.2f}",
         "created_at": link.created_at,
         "updated_at": link.updated_at,
     }
@@ -139,14 +151,60 @@ class AffiliateLinkView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        links = AffiliateLink.objects.filter(membership=membership).order_by("-created_at")
+        links = list(
+            AffiliateLink.objects.filter(membership=membership).order_by("-created_at")
+        )
+        per_link_rows = (
+            AffiliateCommissionTransaction.objects.filter(
+                applicant=applicant,
+                affiliate_link__isnull=False,
+            )
+            .values("affiliate_link_id")
+            .annotate(
+                order_count=Count("id"),
+                commission_total=Sum("amount"),
+            )
+        )
+        per_link_stats = {
+            row["affiliate_link_id"]: (
+                int(row["order_count"] or 0),
+                row["commission_total"] or Decimal("0.00"),
+            )
+            for row in per_link_rows
+        }
+        overall_stats = AffiliateCommissionTransaction.objects.filter(
+            applicant=applicant
+        ).aggregate(
+            total_orders=Count("id"),
+            total_commission=Sum("amount"),
+        )
+        total_clicks = sum(int(getattr(item, "click_count", 0) or 0) for item in links)
+        total_orders = int(overall_stats.get("total_orders") or 0)
+        total_commission = overall_stats.get("total_commission") or Decimal("0.00")
+
+        serialized_links = []
+        for item in links:
+            order_count, commission_earned = per_link_stats.get(
+                item.id, (0, Decimal("0.00"))
+            )
+            serialized_links.append(
+                _serialize_affiliate_link(
+                    item,
+                    membership.membership_id,
+                    order_count=order_count,
+                    commission_earned=commission_earned,
+                )
+            )
+
         return Response(
             {
                 "success": True,
-                "links": [
-                    _serialize_affiliate_link(item, membership.membership_id)
-                    for item in links
-                ],
+                "links": serialized_links,
+                "summary": {
+                    "total_clicks": total_clicks,
+                    "total_orders": total_orders,
+                    "total_commission": f"{Decimal(str(total_commission)):.2f}",
+                },
             },
             status=status.HTTP_200_OK,
         )
@@ -405,12 +463,22 @@ class PublicAffiliateReferralView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        AffiliateLink.objects.filter(pk=affiliate_link.pk).update(
+            click_count=F("click_count") + 1
+        )
+        AffiliateLinkAction.objects.create(
+            affiliate_link=affiliate_link,
+            action_type="CLICK",
+        )
+        affiliate_link.refresh_from_db(fields=["click_count"])
+
         return Response(
             {
                 "success": True,
                 "membership_id": membership.membership_id,
                 "product_id": affiliate_link.product_id,
                 "unique_id": affiliate_link.unique_id,
+                "click_count": int(affiliate_link.click_count or 0),
             },
             status=status.HTTP_200_OK,
         )
@@ -475,6 +543,11 @@ class GeneratedCouponView(APIView):
             {
                 "id": coupon.id,
                 "coupon_code": coupon.coupon_code,
+                "status": coupon.status,
+                "is_used": coupon.is_used,
+                "used_at": coupon.used_at,
+                "used_order_number": coupon.used_order_number,
+                "coins_deducted": coupon.coins_deducted,
                 "created_at": coupon.created_at,
             }
             for coupon in coupons
@@ -511,6 +584,11 @@ class GeneratedCouponView(APIView):
                         "coupon": {
                             "id": coupon.id,
                             "coupon_code": coupon.coupon_code,
+                            "status": coupon.status,
+                            "is_used": coupon.is_used,
+                            "used_at": coupon.used_at,
+                            "used_order_number": coupon.used_order_number,
+                            "coins_deducted": coupon.coins_deducted,
                             "created_at": coupon.created_at,
                         },
                     },
@@ -525,6 +603,287 @@ class GeneratedCouponView(APIView):
                 "message": "Unable to generate a unique coupon. Please try again.",
             },
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+
+def _compute_coupon_coins_to_deduct(data):
+    raw_coins = data.get("coins_to_deduct")
+    if raw_coins not in (None, ""):
+        try:
+            parsed = int(Decimal(str(raw_coins)))
+            if parsed >= 0:
+                return parsed
+        except (InvalidOperation, TypeError, ValueError):
+            pass
+
+    raw_discount = data.get("discount_amount")
+    if raw_discount not in (None, ""):
+        try:
+            discount_dec = Decimal(str(raw_discount))
+            if discount_dec > Decimal("0"):
+                return max(
+                    1,
+                    int(discount_dec.quantize(Decimal("1"), rounding=ROUND_HALF_UP)),
+                )
+        except (InvalidOperation, TypeError, ValueError):
+            pass
+
+    raw_subtotal = data.get("subtotal")
+    if raw_subtotal not in (None, ""):
+        try:
+            subtotal_dec = Decimal(str(raw_subtotal))
+            if subtotal_dec > Decimal("0"):
+                pct_discount = (subtotal_dec * Decimal("0.15")).quantize(
+                    Decimal("1"), rounding=ROUND_HALF_UP
+                )
+                return max(1, int(pct_discount))
+        except (InvalidOperation, TypeError, ValueError):
+            pass
+
+    return 0
+
+
+class CouponValidateView(APIView):
+    """
+    POST /api/v1/registrations/coupons/validate/
+    Internal sync endpoint called by Ecommerce to check whether a ZayloPe
+    coupon is active, unused, and eligible for the 15% discount.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        expected_key = (getattr(settings, "AFFILIATE_SYNC_API_KEY", "") or "").strip()
+        if not expected_key:
+            return Response(
+                {
+                    "success": False,
+                    "valid": False,
+                    "message": "AFFILIATE_SYNC_API_KEY is not configured.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if not _has_valid_affiliate_sync_key(request):
+            return Response(
+                {
+                    "success": False,
+                    "valid": False,
+                    "message": "Unauthorized coupon validation request.",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        data = request.data if isinstance(request.data, dict) else {}
+        coupon_code = str(data.get("coupon_code") or data.get("code") or "").strip().upper()
+        if not coupon_code:
+            return Response(
+                {"success": False, "valid": False, "message": "Coupon code is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        coupon = (
+            GeneratedCoupon.objects.select_related("applicant")
+            .filter(coupon_code__iexact=coupon_code)
+            .first()
+        )
+        if coupon is None:
+            return Response(
+                {"success": False, "valid": False, "message": "Invalid coupon code."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if coupon.is_used or coupon.status == "EXPIRED":
+            return Response(
+                {
+                    "success": False,
+                    "valid": False,
+                    "expired": True,
+                    "message": "This ZayloPe coupon has expired and cannot be reused.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        wallet = CouponCoinWallet.objects.filter(applicant=coupon.applicant).first()
+        available_coins = int(wallet.balance or 0) if wallet else 0
+        if available_coins <= 0:
+            return Response(
+                {
+                    "success": False,
+                    "valid": False,
+                    "message": "No Coupon Coins remaining for this ZayloPe coupon.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {
+                "success": True,
+                "valid": True,
+                "coupon_code": coupon.coupon_code,
+                "discount_percent": 15,
+                "available_coins": available_coins,
+                "status": coupon.status,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class CouponRedeemView(APIView):
+    """
+    POST /api/v1/registrations/coupons/redeem/
+    Internal sync endpoint called by Ecommerce when a customer completes an order
+    using a ZayloPe coupon: deducts Coupon Coins and expires the coupon.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        expected_key = (getattr(settings, "AFFILIATE_SYNC_API_KEY", "") or "").strip()
+        if not expected_key:
+            return Response(
+                {
+                    "success": False,
+                    "message": "AFFILIATE_SYNC_API_KEY is not configured.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if not _has_valid_affiliate_sync_key(request):
+            return Response(
+                {"success": False, "message": "Unauthorized coupon redeem request."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        data = request.data if isinstance(request.data, dict) else {}
+        coupon_code = str(data.get("coupon_code") or data.get("code") or "").strip().upper()
+        order_number = str(data.get("order_number") or "").strip()[:80]
+        if not coupon_code:
+            return Response(
+                {"success": False, "message": "coupon_code is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        requested_coins = _compute_coupon_coins_to_deduct(data)
+
+        with transaction.atomic():
+            coupon = (
+                GeneratedCoupon.objects.select_for_update()
+                .select_related("applicant")
+                .filter(coupon_code__iexact=coupon_code)
+                .first()
+            )
+            if coupon is None:
+                return Response(
+                    {"success": False, "message": "Invalid ZayloPe coupon code."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            if order_number and coupon.used_order_number == order_number and coupon.is_used:
+                wallet = CouponCoinWallet.objects.filter(applicant=coupon.applicant).first()
+                return Response(
+                    {
+                        "success": True,
+                        "redeemed": True,
+                        "duplicate": True,
+                        "coupon_code": coupon.coupon_code,
+                        "status": coupon.status,
+                        "is_used": coupon.is_used,
+                        "coins_deducted": int(coupon.coins_deducted or 0),
+                        "remaining_coins": int(wallet.balance or 0) if wallet else 0,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            if coupon.is_used or coupon.status == "EXPIRED":
+                return Response(
+                    {
+                        "success": False,
+                        "expired": True,
+                        "message": "This ZayloPe coupon has already expired.",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            wallet, _ = CouponCoinWallet.objects.get_or_create(applicant=coupon.applicant)
+            locked_wallet = CouponCoinWallet.objects.select_for_update().get(pk=wallet.pk)
+            current_balance = int(locked_wallet.balance or 0)
+            if current_balance <= 0:
+                return Response(
+                    {
+                        "success": False,
+                        "message": "No Coupon Coins remaining for this ZayloPe coupon.",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            actual_deduction = min(current_balance, max(1, int(requested_coins or 1)))
+            new_balance = current_balance - actual_deduction
+            locked_wallet.balance = new_balance
+            locked_wallet.save(update_fields=["balance", "updated_at"])
+
+            desc = (
+                f"15% discount coupon {coupon.coupon_code} used on order #{order_number}"
+                if order_number
+                else f"15% discount coupon {coupon.coupon_code} redeemed"
+            )
+            CouponCoinTransaction.objects.create(
+                wallet=locked_wallet,
+                transaction_type="DEBIT",
+                amount=actual_deduction,
+                balance_after=new_balance,
+                description=desc[:255],
+            )
+
+            coupon.is_used = True
+            coupon.status = "EXPIRED"
+            coupon.used_at = timezone.now()
+            coupon.used_order_number = order_number
+            coupon.coins_deducted = actual_deduction
+            coupon.save(
+                update_fields=[
+                    "is_used",
+                    "status",
+                    "used_at",
+                    "used_order_number",
+                    "coins_deducted",
+                ]
+            )
+
+        user_model = get_user_model()
+        recipient_user = (
+            user_model.objects.filter(email__iexact=coupon.applicant.email)
+            .order_by("id")
+            .first()
+        )
+        if recipient_user is not None:
+            UserNotification.objects.create(
+                recipient=recipient_user,
+                title="Coupon Redeemed & Expired",
+                message=(
+                    f"Coupon {coupon.coupon_code} was used for a 15% discount"
+                    + (f" on order #{order_number}" if order_number else "")
+                    + f". {actual_deduction} Coupon Coins were deducted (remaining: {new_balance})."
+                ),
+                category="coupon",
+                action_label="View Coins",
+                action_route="/dashboard/earnings",
+            )
+
+        return Response(
+            {
+                "success": True,
+                "redeemed": True,
+                "duplicate": False,
+                "coupon_code": coupon.coupon_code,
+                "status": coupon.status,
+                "is_used": coupon.is_used,
+                "coins_deducted": actual_deduction,
+                "remaining_coins": new_balance,
+            },
+            status=status.HTTP_200_OK,
         )
 
 
@@ -1001,3 +1360,234 @@ class RazorpayXWebhookView(APIView):
 
         apply_payout_status_to_withdrawal(withdrawal.id, payout_entity)
         return Response({"success": True, "matched": True}, status=status.HTTP_200_OK)
+
+
+# ==========================================
+# AFFILIATE COMMISSION CREDIT API (ECOMMERCE DISPATCH WEBHOOK)
+# ==========================================
+
+def _has_valid_affiliate_sync_key(request):
+    expected_key = (getattr(settings, "AFFILIATE_SYNC_API_KEY", "") or "").strip()
+    supplied_key = (request.headers.get("X-ZayloPe-Affiliate-Key", "") or "").strip()
+    return bool(
+        expected_key
+        and supplied_key
+        and hmac.compare_digest(supplied_key, expected_key)
+    )
+
+
+class AffiliateCommissionCreditView(APIView):
+    """
+    POST /api/v1/registrations/affiliate/commissions/credit/
+    Idempotently credits an affiliate's ZayloPe earnings wallet when an
+    affiliate-referred Ecommerce order is dispatched.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        expected_key = (getattr(settings, "AFFILIATE_SYNC_API_KEY", "") or "").strip()
+        if not expected_key:
+            return Response(
+                {
+                    "success": False,
+                    "message": "AFFILIATE_SYNC_API_KEY is not configured.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if not _has_valid_affiliate_sync_key(request):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Unauthorized affiliate commission request.",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        data = request.data if isinstance(request.data, dict) else {}
+        order_number = str(data.get("order_number") or "").strip()[:80]
+        if not order_number:
+            return Response(
+                {"success": False, "message": "order_number is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_amount = data.get("commission_amount")
+        if raw_amount in (None, ""):
+            raw_amount = data.get("amount")
+
+        try:
+            amount = Decimal(str(raw_amount)).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            return Response(
+                {"success": False, "message": "Invalid commission_amount."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if amount <= Decimal("0.00"):
+            return Response(
+                {
+                    "success": False,
+                    "message": "commission_amount must be greater than 0.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        membership_id = str(data.get("membership_id") or "").strip()
+        unique_id = str(data.get("unique_id") or data.get("ref") or "").strip()
+
+        affiliate_link = None
+        if unique_id:
+            link_qs = AffiliateLink.objects.select_related(
+                "membership", "membership__applicant"
+            ).filter(unique_id__iexact=unique_id)
+            if membership_id:
+                link_qs = link_qs.filter(membership__membership_id__iexact=membership_id)
+            affiliate_link = link_qs.first()
+            if affiliate_link is None and membership_id:
+                affiliate_link = (
+                    AffiliateLink.objects.select_related(
+                        "membership", "membership__applicant"
+                    )
+                    .filter(unique_id__iexact=unique_id)
+                    .first()
+                )
+
+        membership = None
+        if membership_id:
+            membership = (
+                Membership.objects.select_related("applicant")
+                .filter(membership_id__iexact=membership_id)
+                .first()
+            )
+        if membership is None and affiliate_link is not None:
+            membership = affiliate_link.membership
+
+        if membership is None or membership.applicant_id is None:
+            return Response(
+                {"success": False, "message": "Affiliate membership not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            with transaction.atomic():
+                existing = (
+                    AffiliateCommissionTransaction.objects.select_for_update()
+                    .filter(order_number=order_number)
+                    .first()
+                )
+                if existing is not None:
+                    wallet = AffiliateEarningsWallet.objects.filter(
+                        applicant=existing.applicant
+                    ).first()
+                    return Response(
+                        {
+                            "success": True,
+                            "credited": False,
+                            "duplicate": True,
+                            "order_number": order_number,
+                            "membership_id": membership.membership_id,
+                            "amount": f"{existing.amount:.2f}",
+                            "available_balance": (
+                                f"{wallet.available_balance:.2f}" if wallet else "0.00"
+                            ),
+                            "total_earnings": (
+                                f"{wallet.total_earnings:.2f}" if wallet else "0.00"
+                            ),
+                        },
+                        status=status.HTTP_200_OK,
+                    )
+
+                wallet, _ = AffiliateEarningsWallet.objects.get_or_create(
+                    applicant=membership.applicant
+                )
+                locked_wallet = AffiliateEarningsWallet.objects.select_for_update().get(
+                    pk=wallet.pk
+                )
+
+                AffiliateCommissionTransaction.objects.create(
+                    wallet=locked_wallet,
+                    applicant=membership.applicant,
+                    affiliate_link=affiliate_link,
+                    order_number=order_number,
+                    amount=amount,
+                )
+
+                locked_wallet.total_earnings = (
+                    locked_wallet.total_earnings or Decimal("0.00")
+                ) + amount
+                locked_wallet.available_balance = (
+                    locked_wallet.available_balance or Decimal("0.00")
+                ) + amount
+                locked_wallet.save(
+                    update_fields=[
+                        "total_earnings",
+                        "available_balance",
+                        "updated_at",
+                    ]
+                )
+        except IntegrityError:
+            existing = AffiliateCommissionTransaction.objects.filter(
+                order_number=order_number
+            ).first()
+            wallet = (
+                AffiliateEarningsWallet.objects.filter(
+                    applicant=existing.applicant
+                ).first()
+                if existing
+                else None
+            )
+            return Response(
+                {
+                    "success": True,
+                    "credited": False,
+                    "duplicate": True,
+                    "order_number": order_number,
+                    "membership_id": membership.membership_id,
+                    "amount": f"{existing.amount:.2f}" if existing else f"{amount:.2f}",
+                    "available_balance": (
+                        f"{wallet.available_balance:.2f}" if wallet else "0.00"
+                    ),
+                    "total_earnings": (
+                        f"{wallet.total_earnings:.2f}" if wallet else "0.00"
+                    ),
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        user_model = get_user_model()
+        recipient_user = (
+            user_model.objects.filter(email__iexact=membership.applicant.email)
+            .order_by("id")
+            .first()
+        )
+        if recipient_user is not None:
+            UserNotification.objects.create(
+                recipient=recipient_user,
+                title="Affiliate Commission Credited",
+                message=(
+                    f"₹{amount:.2f} commission has been credited to your earnings wallet "
+                    f"for dispatched order #{order_number}."
+                ),
+                category="commission",
+                action_label="View Wallet",
+                action_route="/dashboard/wallet",
+            )
+
+        return Response(
+            {
+                "success": True,
+                "credited": True,
+                "duplicate": False,
+                "order_number": order_number,
+                "membership_id": membership.membership_id,
+                "amount": f"{amount:.2f}",
+                "available_balance": f"{locked_wallet.available_balance:.2f}",
+                "total_earnings": f"{locked_wallet.total_earnings:.2f}",
+            },
+            status=status.HTTP_201_CREATED,
+        )

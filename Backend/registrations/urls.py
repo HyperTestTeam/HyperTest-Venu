@@ -8,7 +8,10 @@ from .views import (
     AffiliateLinkView,
     AffiliateLinkActionView,
     PublicAffiliateReferralView,
+    AffiliateCommissionCreditView,
     GeneratedCouponView,
+    CouponValidateView,
+    CouponRedeemView,
 )
 
 urlpatterns = [
@@ -60,6 +63,13 @@ urlpatterns = [
         name='public-affiliate-referral'
     ),
 
+    # Internal affiliate commission credit after Ecommerce order dispatch
+    path(
+        'affiliate/commissions/credit/',
+        AffiliateCommissionCreditView.as_view(),
+        name='affiliate-commission-credit'
+    ),
+
     path(
         "coupons/",
         GeneratedCouponView.as_view(),
@@ -70,5 +80,17 @@ urlpatterns = [
         "coupons/generate/",
         GeneratedCouponView.as_view(),
         name="generate-coupon"
+    ),
+
+    path(
+        "coupons/validate/",
+        CouponValidateView.as_view(),
+        name="validate-coupon"
+    ),
+
+    path(
+        "coupons/redeem/",
+        CouponRedeemView.as_view(),
+        name="redeem-coupon"
     ),
 ]

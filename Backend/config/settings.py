@@ -217,5 +217,32 @@ AFFILIATE_SYNC_API_KEY = os.getenv(
     "AFFILIATE_SYNC_API_KEY",
     ""
 )
+
+# =========================================================
+# E-COMMERCE ANNOUNCEMENTS SYNC
+# Pulls or receives sent announcements from Ecommerce-final-main
+# =========================================================
+
+ECOMMERCE_API_URL = os.getenv(
+    "ECOMMERCE_API_URL",
+    "https://ecommerce-final-1-lemn.onrender.com",
+).strip().rstrip("/")
+ECOMMERCE_ADMIN_EMAIL = os.getenv("ECOMMERCE_ADMIN_EMAIL", "").strip()
+ECOMMERCE_ADMIN_PASSWORD = os.getenv("ECOMMERCE_ADMIN_PASSWORD", "")
+ECOMMERCE_SYNC_INTERVAL_SECONDS = int(os.getenv("ECOMMERCE_SYNC_INTERVAL_SECONDS") or 10)
+ECOMMERCE_SYNC_ONLY_AFFILIATES = os.getenv("ECOMMERCE_SYNC_ONLY_AFFILIATES", "false").lower() == "true"
+
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
+
+# =========================================================
+# PASSWORD RESET CONFIGURATION
+# =========================================================
+
+FRONTEND_URL = os.getenv(
+    "FRONTEND_URL",
+    "https://hyper-test-venu.vercel.app",
+).strip().rstrip("/")
+
+# Reset link expires after 30 minutes.
+PASSWORD_RESET_TIMEOUT = 60 * 30

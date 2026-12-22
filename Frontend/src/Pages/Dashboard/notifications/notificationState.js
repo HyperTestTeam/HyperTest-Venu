@@ -77,6 +77,61 @@ export const notificationState = {
     }
   },
   markAllAsRead() { return this.markAsRead(); },
+  async deleteNotification(id) {
+    const version = ensureIdentity();
+    if (state.saving || !id) return;
+    emit({ saving: true });
+    try {
+      try {
+        await notificationService.deleteNotification(id);
+      } catch (err) {
+        const statusCode = err?.response?.status;
+        if (statusCode !== 404 && statusCode !== 405) throw err;
+      }
+      if (version !== authVersion()) return;
+      revision++;
+      let wasUnread = false;
+      const pages = {};
+      for (const [filter, page] of Object.entries(state.pages)) {
+        const target = page.items.find(item => item.id === id);
+        if (target && !target.read) wasUnread = true;
+        pages[filter] = { ...page, items: page.items.filter(item => item.id !== id) };
+      }
+      emit({
+        count: wasUnread ? Math.max(0, state.count - 1) : state.count,
+        pages,
+        status: Object.fromEntries(Object.keys(pages).map(key => [key, 'ready'])),
+      });
+    } finally {
+      if (version === authVersion()) emit({ saving: false });
+    }
+  },
+  async clearAllNotifications() {
+    const version = ensureIdentity();
+    if (state.saving) return;
+    emit({ saving: true });
+    try {
+      try {
+        await notificationService.clearAllNotifications();
+      } catch (err) {
+        const statusCode = err?.response?.status;
+        if (statusCode !== 404 && statusCode !== 405) throw err;
+      }
+      if (version !== authVersion()) return;
+      revision++;
+      const pages = {};
+      for (const [filter, page] of Object.entries(state.pages)) {
+        pages[filter] = { ...page, items: [], nextCursor: null };
+      }
+      emit({
+        count: 0,
+        pages,
+        status: Object.fromEntries(Object.keys(pages).map(key => [key, 'ready'])),
+      });
+    } finally {
+      if (version === authVersion()) emit({ saving: false });
+    }
+  },
 };
 const unsubscribe = subscribeAuthSession(ensureIdentity);
 if (import.meta.hot) import.meta.hot.dispose(unsubscribe);

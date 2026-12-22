@@ -34,7 +34,7 @@ test('shared feedback contains no artificial loading duration or business reques
  const app=await fs.readFile(new URL('../src/App.jsx',import.meta.url),'utf8');
  assert.doesNotMatch(app,/Suspense fallback=\{<AppLoading/);
  assert.match(app,/<Suspense fallback=\{<LoadingFeedback scope="page"/);
- assert.match(app,/<DashboardStartup><AffiliateDashboardLayout \/><\/DashboardStartup>/);
+ assert.match(app,/<DashboardStartup>\s*<AffiliateDashboardLayout\s*\/>\s*<\/DashboardStartup>/);
  const startup=await fs.readFile(new URL('../src/auth/DashboardStartup.jsx',import.meta.url),'utf8');
  assert.match(startup,/<AuthGate protectedRoute loadingFallback=\{null\}/);
  assert.match(startup,/<Suspense fallback=\{null\}/);

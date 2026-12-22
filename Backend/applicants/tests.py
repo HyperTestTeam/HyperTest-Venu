@@ -569,3 +569,257 @@ class SessionManagementTests(APITestCase):
         self.assertEqual(self.client.get(self.my_account_url).status_code, status.HTTP_401_UNAUTHORIZED)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {res2.data['access_token']}")
         self.assertEqual(self.client.get(self.my_account_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+@override_settings(
+    ECOMMERCE_API_URL="https://ecommerce-final-1-lemn.onrender.com",
+    AFFILIATE_SYNC_API_KEY="sync-secret-123",
+    ECOMMERCE_SYNC_INTERVAL_SECONDS=10,
+    ECOMMERCE_SYNC_ONLY_AFFILIATES=False,
+)
+class NotificationAndEcommerceSyncTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from .ecommerce_sync import reset_ecommerce_sync_state
+
+        reset_ecommerce_sync_state()
+        User = get_user_model()
+        self.affiliate_user = User.objects.create_user(
+            username="aff@zaylope.test",
+            email="aff@zaylope.test",
+            password="StrongPassword123!",
+        )
+        self.second_affiliate_user = User.objects.create_user(
+            username="aff2@zaylope.test",
+            email="aff2@zaylope.test",
+            password="StrongPassword123!",
+        )
+        self.other_user = User.objects.create_user(
+            username="nonaff@zaylope.test",
+            email="nonaff@zaylope.test",
+            password="StrongPassword123!",
+        )
+        Applicant.objects.create(
+            full_name="Affiliate One",
+            mobile_number="9876543211",
+            email="aff@zaylope.test",
+            role="ZP-Affiliate",
+            email_verified=True,
+        )
+        Applicant.objects.create(
+            full_name="Affiliate Two",
+            mobile_number="9876543212",
+            email="aff2@zaylope.test",
+            role="ZP-Affiliate",
+            email_verified=True,
+        )
+        self.list_url = reverse("notifications-list")
+        self.unread_url = reverse("notifications-unread-count")
+        self.read_all_url = reverse("notifications-read-all")
+        self.sync_url = reverse("notifications-sync-ecommerce")
+        self.push_url = reverse("notifications-ecommerce-push")
+
+    @patch("applicants.ecommerce_sync.requests.get")
+    def test_pull_sync_and_frontend_notification_contract(self, mock_get):
+        from .ecommerce_sync import _compute_batch_key
+        from .models import NotificationBroadcast, UserNotification
+
+        # Pre-seed an accidentally synced legacy customer announcement to verify cleanup
+        stale = NotificationBroadcast.objects.create(
+            title="saadddasnd",
+            message="Legacy customer notice with target_audience=all.",
+            external_source="ecommerce",
+            external_key=_compute_batch_key(
+                "saadddasnd",
+                "Legacy customer notice with target_audience=all.",
+                "2026-12-17T09:29:00Z",
+            ),
+            target_audience="ALL",
+        )
+        UserNotification.objects.create(
+            broadcast=stale,
+            recipient=self.affiliate_user,
+            title=stale.title,
+            message=stale.message,
+        )
+
+        mock_get.return_value = _mock_response(
+            200,
+            {
+                "total": 5,
+                "announcements": [
+                    {
+                        "id": 1,
+                        "title": "Customer Only Promo",
+                        "message": "Should stay in Ecommerce.",
+                        "recipient_email": "shopper@zaylo.test",
+                        "recipient_role": "customer",
+                        "target_audience": "customer",
+                        "image": None,
+                        "created_at": "2026-12-20T00:10:00Z",
+                    },
+                    {
+                        "id": 2,
+                        "title": "saadddasnd",
+                        "message": "Legacy customer notice with target_audience=all.",
+                        "recipient_email": "shopper@zaylo.test",
+                        "recipient_role": "customer",
+                        "target_audience": "all",
+                        "image": None,
+                        "created_at": "2026-12-17T09:29:00Z",
+                    },
+                    {
+                        "id": 3,
+                        "title": "Personal Affiliate Bonus",
+                        "message": "Just for Affiliate One.",
+                        "recipient_email": "aff@zaylope.test",
+                        "recipient_role": "zp-affiliate",
+                        "target_audience": "zp-affiliate",
+                        "image": "https://ecommerce-final-1-lemn.onrender.com/media/notifications/bonus.png",
+                        "created_at": "2026-12-20T00:12:00Z",
+                    },
+                    {
+                        "id": 4,
+                        "title": "Store Holiday Notice",
+                        "message": "For all users.",
+                        "recipient_email": "shopper@zaylo.test",
+                        "recipient_role": "customer",
+                        "target_audience": "all",
+                        "image": None,
+                        "created_at": "2026-12-20T00:15:00Z",
+                    },
+                    {
+                        "id": 5,
+                        "title": "Store Holiday Notice",
+                        "message": "For all users.",
+                        "recipient_email": "aff@zaylope.test",
+                        "recipient_role": "zp-affiliate",
+                        "target_audience": "all",
+                        "image": None,
+                        "created_at": "2026-12-20T00:15:00Z",
+                    },
+                ],
+            },
+        )
+
+        self.client.force_authenticate(user=self.affiliate_user)
+        unread_res = self.client.get(self.unread_url)
+        self.assertEqual(unread_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(unread_res.data["unread_count"], 2)
+
+        list_res = self.client.get(self.list_url)
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        titles = [item["title"] for item in list_res.data["items"]]
+        self.assertEqual(titles, ["Store Holiday Notice", "Personal Affiliate Bonus"])
+        self.assertEqual(
+            list_res.data["items"][1]["image_url"],
+            "https://ecommerce-final-1-lemn.onrender.com/media/notifications/bonus.png",
+        )
+        self.assertEqual(list_res.data["items"][1]["action"]["destination"], "/dashboard/store")
+
+        # Mark one read and then read-all
+        first_id = list_res.data["items"][0]["id"]
+        mark_res = self.client.post(reverse("notifications-mark-read", args=[first_id]))
+        self.assertEqual(mark_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get(self.unread_url).data["unread_count"], 1)
+
+        self.client.post(self.read_all_url)
+        self.assertEqual(self.client.get(self.unread_url).data["unread_count"], 0)
+
+        # Second affiliate only got Store Holiday Notice, not Personal Affiliate Bonus
+        self.client.force_authenticate(user=self.second_affiliate_user)
+        second_titles = [item["title"] for item in self.client.get(self.list_url).data["items"]]
+        self.assertEqual(second_titles, ["Store Holiday Notice"])
+
+        # Non-affiliate user only got Store Holiday Notice
+        self.client.force_authenticate(user=self.other_user)
+        other_titles = [item["title"] for item in self.client.get(self.list_url).data["items"]]
+        self.assertEqual(other_titles, ["Store Holiday Notice"])
+
+    def test_ecommerce_push_endpoint_delivers_immediately_and_deduplicates(self):
+        unauth = self.client.post(
+            self.push_url,
+            {"title": "Hi", "message": "Body", "target_audience": "zp-affiliate"},
+            format="json",
+        )
+        self.assertEqual(unauth.status_code, status.HTTP_403_FORBIDDEN)
+
+        payload = {
+            "title": "Instant Affiliate Payout",
+            "message": "Commission settled.",
+            "target_audience": "zp-affiliate",
+            "recipient_emails": ["aff@zaylope.test"],
+            "created_at": "2026-12-20T00:20:00Z",
+        }
+        res = self.client.post(
+            self.push_url,
+            payload,
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="sync-secret-123",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["synced"], 1)
+
+        # Duplicate push does not create duplicate notifications
+        dup = self.client.post(
+            self.push_url,
+            payload,
+            format="json",
+            HTTP_X_ZAYLOPE_AFFILIATE_KEY="sync-secret-123",
+        )
+        self.assertEqual(dup.status_code, status.HTTP_200_OK)
+        self.assertEqual(dup.data["synced"], 0)
+
+        from .models import UserNotification
+        self.assertEqual(UserNotification.objects.filter(recipient=self.affiliate_user).count(), 1)
+        self.assertEqual(UserNotification.objects.filter(recipient=self.second_affiliate_user).count(), 0)
+        self.assertEqual(UserNotification.objects.filter(recipient=self.other_user).count(), 0)
+
+    def test_reconcile_compares_email_and_role_when_user_logs_in(self):
+        from django.contrib.auth import get_user_model
+        from .models import NotificationBroadcast
+        from .notification_service import reconcile_user_notifications
+
+        User = get_user_model()
+        # Simulate broadcast synced before this user logged into ZayloPe.
+        NotificationBroadcast.objects.create(
+            title="For Late Affiliate Only",
+            message="Email and role must match.",
+            external_source="ecommerce",
+            external_key="late-aff-only",
+            target_audience="AFFILIATES",
+            target_emails="late_aff@zaylope.test",
+        )
+        NotificationBroadcast.objects.create(
+            title="For Other Affiliate",
+            message="Should not appear for late_aff.",
+            external_source="ecommerce",
+            external_key="other-aff-only",
+            target_audience="AFFILIATES",
+            target_emails="aff@zaylope.test",
+        )
+
+        # Applicant initially has no ZP-Affiliate role -> should NOT receive affiliate notice on login.
+        pending_applicant = Applicant.objects.create(
+            full_name="Pending User",
+            mobile_number="9876543299",
+            email="late_aff@zaylope.test",
+            role="",
+            email_verified=True,
+        )
+        late_user = User.objects.create_user(
+            username="late_aff@zaylope.test",
+            email="late_aff@zaylope.test",
+            password="StrongPassword123!",
+        )
+
+        reconcile_user_notifications(late_user, applicant=pending_applicant)
+        self.client.force_authenticate(user=late_user)
+        self.assertEqual(self.client.get(self.list_url).data["items"], [])
+
+        # Once role becomes ZP-Affiliate, comparing email + role shows only their announcement.
+        pending_applicant.role = "ZP-Affiliate"
+        pending_applicant.save(update_fields=["role"])
+        reconcile_user_notifications(late_user, applicant=pending_applicant)
+        items = self.client.get(self.list_url).data["items"]
+        self.assertEqual([item["title"] for item in items], ["For Late Affiliate Only"])

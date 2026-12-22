@@ -329,6 +329,28 @@ function ActivityContent({
     ? '—'
     : periodFilteredLinks.length.toLocaleString('en-IN');
 
+  const hasAllPeriodSummary = activePeriod === 'all' && Boolean(linksState.summary);
+  const linkClicksValue = !isAuthenticated || isPreview || !linksState.hasLoaded
+    ? '—'
+    : (hasAllPeriodSummary
+        ? Number(linksState.summary.total_clicks || 0)
+        : periodFilteredLinks.reduce((sum, item) => sum + Number(item.click_count || 0), 0)
+      ).toLocaleString('en-IN');
+
+  const ordersCountValue = !isAuthenticated || isPreview || !linksState.hasLoaded
+    ? '—'
+    : (hasAllPeriodSummary
+        ? Number(linksState.summary.total_orders || 0)
+        : periodFilteredLinks.reduce((sum, item) => sum + Number(item.order_count || 0), 0)
+      ).toLocaleString('en-IN');
+
+  const commissionEarnedValue = !isAuthenticated || isPreview || !linksState.hasLoaded
+    ? '—'
+    : `₹${(hasAllPeriodSummary
+        ? Number(linksState.summary.total_commission || 0)
+        : periodFilteredLinks.reduce((sum, item) => sum + Number(item.commission_earned || 0), 0)
+      ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
   const maxDateValue = getLocalTodayInputValue();
   const hasFiltersApplied = Boolean(query.trim()) || activePeriod !== 'all';
 
@@ -340,6 +362,9 @@ function ActivityContent({
           <div><dt>Product ID</dt><dd>{detailLink.product_id || 'Unavailable'}</dd></div>
           {detailLink.variant_id && <div><dt>Variant ID</dt><dd>{detailLink.variant_id}</dd></div>}
           <div><dt>Category</dt><dd>{detailLink.productCategory || 'Unavailable'}</dd></div>
+          <div><dt>Link clicks</dt><dd>{Number(detailLink.click_count || 0).toLocaleString('en-IN')}</dd></div>
+          <div><dt>Orders</dt><dd>{Number(detailLink.order_count || 0).toLocaleString('en-IN')}</dd></div>
+          <div><dt>Commission earned</dt><dd>₹{Number(detailLink.commission_earned || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>
           <div><dt>Date added</dt><dd>{formatActivityDateTime(detailLink.created_at)}</dd></div>
           <div><dt>Affiliate URL</dt><dd>{detailLink.affiliate_url}</dd></div>
         </dl>
@@ -456,26 +481,29 @@ function ActivityContent({
           label="Link Clicks"
           icon={MousePointerClick}
           tone="blue"
-          value="—"
-          descriptionId="af-reporting-unavailable"
+          loading={initialLoading}
+          value={linkClicksValue}
+          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Total referral link opens'}
         />
         <ActivityKpiCard
           label="Orders"
           icon={ShoppingBag}
           tone="gold"
-          value="—"
-          descriptionId="af-reporting-unavailable"
+          loading={initialLoading}
+          value={ordersCountValue}
+          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Dispatched referral orders'}
         />
         <ActivityKpiCard
           label="Commission Earned"
           icon={IndianRupee}
           tone="green"
-          value="—"
-          descriptionId="af-reporting-unavailable"
+          loading={initialLoading}
+          value={commissionEarnedValue}
+          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Credited to earnings wallet'}
         />
       </section>
 
-      <p id="af-reporting-unavailable" className="af-reporting-note">Click, order, commission and traffic-source reporting is currently unavailable.</p>
+      <p id="af-reporting-unavailable" className="af-reporting-note">traffic-source reporting is currently unavailable.</p>
 
       {!(isAuthenticated && linksState.hasLoaded && enrichedLinks.length === 0) && <div className="af-activity-analytics-grid">
         <LinksCreatedTrend links={periodFilteredLinks} period={activePeriod} customRange={customRange} loading={initialLoading} error={initialError} />
@@ -626,6 +654,7 @@ function ActivityContent({
                     <th scope="col">Date added</th>
                     <th scope="col">Product</th>
                     <th scope="col">Affiliate link</th>
+                    <th scope="col">Clicks</th>
                     <th scope="col" className="af-actions-col">Actions</th>
                   </tr>
                 </thead>
@@ -669,6 +698,9 @@ function ActivityContent({
                             </span>
                             <button type="button" className="af-details-trigger" aria-haspopup="dialog" aria-expanded={detailLink?.id === link.id} aria-controls={detailLink?.id === link.id ? 'af-link-details-content' : undefined} onClick={() => setDetailLink(link)} aria-label={`View link details for ${link.productLabel}`}><Info size={14} aria-hidden="true" />Link Details</button>
                           </div>
+                        </td>
+                        <td data-label="Clicks" className="af-clicks-cell">
+                          {Number(link.click_count || 0).toLocaleString('en-IN')}
                         </td>
                         <td data-label="Actions" className="af-actions-cell">
                           <SavedLinkActions link={link} userId={email} />

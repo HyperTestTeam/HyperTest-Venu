@@ -383,6 +383,11 @@ class Withdrawal(models.Model):
 
 class GeneratedCoupon(models.Model):
 
+    COUPON_STATUS = [
+        ('ACTIVE', 'Active'),
+        ('EXPIRED', 'Expired'),
+    ]
+
     applicant = models.ForeignKey(
         Applicant,
         on_delete=models.CASCADE,
@@ -394,6 +399,31 @@ class GeneratedCoupon(models.Model):
         unique=True,
         db_index=True
     )
+
+    status = models.CharField(
+        max_length=20,
+        choices=COUPON_STATUS,
+        default='ACTIVE',
+        db_index=True,
+    )
+
+    is_used = models.BooleanField(
+        default=False,
+        db_index=True,
+    )
+
+    used_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    used_order_number = models.CharField(
+        max_length=80,
+        blank=True,
+        default='',
+    )
+
+    coins_deducted = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -434,6 +464,7 @@ class AffiliateLink(models.Model):
     )
 
     affiliate_url = models.TextField()
+    click_count = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -457,6 +488,7 @@ class AffiliateLinkAction(models.Model):
         ('WHATSAPP', 'WhatsApp Share'),
         ('SHARE', 'More Sharing Options'),
         ('COPY', 'Copy Link'),
+        ('CLICK', 'Link Click'),
     ]
 
     affiliate_link = models.ForeignKey(
@@ -483,3 +515,34 @@ class AffiliateLinkAction(models.Model):
 
     def __str__(self):
         return f"{self.affiliate_link_id} - {self.action_type}"
+
+
+class AffiliateCommissionTransaction(models.Model):
+    """Idempotent ledger entry for affiliate commission credited after Ecommerce order dispatch."""
+
+    wallet = models.ForeignKey(
+        AffiliateEarningsWallet,
+        on_delete=models.CASCADE,
+        related_name='commission_transactions',
+    )
+    applicant = models.ForeignKey(
+        Applicant,
+        on_delete=models.CASCADE,
+        related_name='commission_transactions',
+    )
+    affiliate_link = models.ForeignKey(
+        AffiliateLink,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='commission_transactions',
+    )
+    order_number = models.CharField(max_length=80, unique=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.order_number} -> {self.applicant.email} (₹{self.amount})"

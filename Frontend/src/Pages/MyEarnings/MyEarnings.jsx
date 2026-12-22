@@ -454,13 +454,13 @@ function EarningsPage({ token, email, demoMode }) {
       {token && !demoMode && <div className={`ep-coupon-result${(latestCoupon?.coupon_code || (coupon.loading && !coupon.data)) && online ? '' : ' ep-coupon-result-empty'}`} aria-busy={couponPending || couponBusy}>
         {latestCoupon?.coupon_code && online ? <div className="ep-coupon-code">
           <CouponTicketArtwork scanning={couponScanning} revealing={couponRevealing} paused={motionPaused} />
-          <div><span>Latest generated coupon</span><code key={latestCoupon.id} className="ep-value-reveal">{latestCoupon.coupon_code}</code></div>
+          <div><span>Latest generated coupon{latestCoupon.is_used || latestCoupon.status === 'EXPIRED' ? ' (Expired)' : ''}</span><code key={latestCoupon.id} className="ep-value-reveal">{latestCoupon.coupon_code}</code></div>
         </div> : coupon.loading && !coupon.data && online ? <div className="ep-coupon-code">
           <CouponTicketArtwork scanning={showCouponReadScan} paused={motionPaused} />
           <div><span>Latest generated coupon</span><CouponLoadingText>Loading coupon</CouponLoadingText></div>
         </div> : coupon.data && !coupon.error && online ? <p className="ep-coupon-empty">No coupon generated yet</p> : <span />}
         <div className="ep-coupon-buttons">
-          {latestCoupon?.coupon_code && online ? (
+          {latestCoupon?.coupon_code && online && !(latestCoupon.is_used || latestCoupon.status === 'EXPIRED') ? (
             <CouponCopy key={latestCoupon.id} code={latestCoupon.coupon_code} />
           ) : coupon.loading && !coupon.data && online ? (
             <div className="ep-copy">

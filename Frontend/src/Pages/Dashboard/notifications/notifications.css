@@ -460,7 +460,6 @@
 }
 
 .nc-mark-one,
-.nc-open-link,
 .nc-delete-one {
   display: inline-flex;
   align-items: center;
@@ -477,12 +476,6 @@
   background: #e6f6ee !important;
   border: 1px solid #bfe4cf !important;
   color: #006644 !important;
-}
-
-.nc-open-link {
-  background: #f8fbf9;
-  border: 1px solid #dce7df;
-  color: #083d31 !important;
 }
 
 .nc-delete-one {

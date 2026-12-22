@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Bell,
@@ -278,7 +278,6 @@ function NotificationCalendar({ items, selectedDate, onSelectDate }) {
 function NotificationRow({ item, onMarkRead, onDelete, saving, now }) {
   const Icon = ICONS[item.category] || Bell;
   const [broken, setBroken] = useState(false);
-  const path = item.destination?.replace(/^\/dashboard\/?/, '');
   const categoryLabel = CATEGORY_LABELS[item.category] || 'Update';
 
   return (
@@ -331,19 +330,6 @@ function NotificationRow({ item, onMarkRead, onDelete, saving, now }) {
               <Check size={14} aria-hidden="true" />
               <span>Mark as read</span>
             </button>
-          )}
-
-          {item.destination && (
-            <Link
-              className="nc-open-link"
-              to={affiliatePath(path)}
-              onClick={() => {
-                if (!item.read) void onMarkRead(item.id);
-              }}
-            >
-              <span>Open</span>
-              <ChevronRight size={15} aria-hidden="true" />
-            </Link>
           )}
 
           <button

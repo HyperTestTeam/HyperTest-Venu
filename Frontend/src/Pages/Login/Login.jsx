@@ -268,6 +268,43 @@ function Login() {
                         </p>
                     </div>
 
+                    <div className="auth-showcase-visual" aria-hidden="true">
+                        <div className="auth-visual-head">
+                            <span className="auth-visual-live">
+                                <i className="auth-live-dot" />
+                                Partner Overview
+                            </span>
+                            <span className="auth-visual-chip">100+ Brands</span>
+                        </div>
+
+                        <div className="auth-visual-bars">
+                            <span style={{ "--bar-h": "34%", "--bar-d": "0s" }} />
+                            <span style={{ "--bar-h": "52%", "--bar-d": "0.18s" }} />
+                            <span style={{ "--bar-h": "44%", "--bar-d": "0.36s" }} />
+                            <span style={{ "--bar-h": "68%", "--bar-d": "0.54s" }} />
+                            <span style={{ "--bar-h": "58%", "--bar-d": "0.72s" }} />
+                            <span style={{ "--bar-h": "82%", "--bar-d": "0.9s" }} />
+                            <span style={{ "--bar-h": "96%", "--bar-d": "1.08s" }} />
+                        </div>
+
+                        <div className="auth-visual-flow">
+                            <div>
+                                <strong>Share</strong>
+                                <span>1-Tap Links</span>
+                            </div>
+                            <i className="auth-flow-sep" />
+                            <div>
+                                <strong>Track</strong>
+                                <span>Live Clicks</span>
+                            </div>
+                            <i className="auth-flow-sep" />
+                            <div>
+                                <strong>Earn</strong>
+                                <span>Fast Payouts</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="auth-showcase-perks">
                         <div className="auth-perk-card">
                             <span

@@ -24,7 +24,7 @@ test('summary loading keeps the wallet, disabled withdrawal and KPIs visible; re
   const render = () => renderToStaticMarkup(React.createElement(MemoryRouter, { initialEntries: ['/dashboard/earnings'] }, React.createElement(Earnings)));
   const initial = render();assert.match(initial, /aria-label="Loading balance\.\.\."/);assert.equal((initial.match(/data-metric=/g) || []).length, 4);
   assert.match(initial, /ep-withdraw-button[^>]+disabled/);assert.doesNotMatch(initial, /₹0\.00|No withdrawable balance yet|Loading your earnings|Checking your balance/);
-  assert.doesNotMatch(initial, /class="ep-label"><svg/);
+  assert.match(initial, /class="ep-label">Available balance<\/div>/);
   const raw = { total_earnings: '1234.50', available_balance: '200.00', pending_withdrawal: '20.00', withdrawn_balance: '180.00' };
   store.updateEarningsCache(credentials, raw);const loaded = render();assert.match(loaded, /₹200\.00/);assert.match(loaded, /Data unavailable/);assert.doesNotMatch(loaded, /ep-balance-pending|ep-metric is-loading/);
   for (const pending_commission of [undefined, null, '', 'invalid', 0, '0.00']) {

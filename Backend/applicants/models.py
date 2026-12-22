@@ -60,6 +60,13 @@ class Applicant(models.Model):
 
     gst_applicable = models.BooleanField(default=False)
 
+    # Profile image upload
+    profile_image = models.ImageField(
+        upload_to="applicant_profiles/",
+        blank=True,
+        null=True
+    )
+
     # Verification information
     mobile_verified = models.BooleanField(default=False)
     email_verified = models.BooleanField(default=False)
@@ -173,11 +180,13 @@ class UserSession(models.Model):
     """Server-side persistent authentication session with expiring access and refresh tokens."""
 
     session_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="auth_sessions",
     )
+
     applicant = models.ForeignKey(
         Applicant,
         on_delete=models.CASCADE,
@@ -185,6 +194,7 @@ class UserSession(models.Model):
         blank=True,
         related_name="auth_sessions",
     )
+
     access_token_hash = models.CharField(max_length=64, unique=True, db_index=True)
     refresh_token_hash = models.CharField(max_length=64, unique=True, db_index=True)
     expires_at = models.DateTimeField(db_index=True)
@@ -238,6 +248,7 @@ class NotificationBroadcast(models.Model):
     external_key = models.CharField(max_length=80, blank=True, default="", db_index=True)
     target_audience = models.CharField(max_length=20, choices=AUDIENCE_CHOICES, default="ALL")
     target_emails = models.TextField(blank=True, default="")
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -245,6 +256,7 @@ class NotificationBroadcast(models.Model):
         blank=True,
         related_name="created_notification_broadcasts",
     )
+
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
@@ -264,11 +276,13 @@ class UserNotification(models.Model):
         blank=True,
         related_name="deliveries",
     )
+
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="notifications",
     )
+
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -276,6 +290,7 @@ class UserNotification(models.Model):
         blank=True,
         related_name="sent_user_notifications",
     )
+
     title = models.CharField(max_length=200)
     message = models.TextField()
     category = models.CharField(max_length=40, default="system")

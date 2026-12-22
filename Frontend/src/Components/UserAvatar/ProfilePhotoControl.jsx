@@ -286,7 +286,7 @@ function PhotoDialog({ mode, photoState, onClose, onComplete, restoreFocusTo }) 
               : <ProfileArtwork name={candidate ? 'photo-preview' : 'upload-photo'} size={92} />}
           </div>
           {!viewing && <>
-            <input ref={input} className="profile-photo-file-input" hidden tabIndex={-1} aria-hidden="true" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
+            <input ref={input} className="profile-photo-file-input" hidden tabIndex={-1} aria-hidden="true" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={e => {
               const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
               const invalid = validatePhotoFile(file);
               setError(invalid);
@@ -297,7 +297,7 @@ function PhotoDialog({ mode, photoState, onClose, onComplete, restoreFocusTo }) 
               {selection ? 'Change photo' : 'Choose photo'}
             </button>
             {selection?.file?.name && <p className="profile-photo-filename" title={selection.file.name}>{selection.file.name}</p>}
-            <p className="profile-photo-guidance">JPG, PNG or WebP · Maximum 5 MB</p>
+            <p className="profile-photo-guidance">JPG or PNG · Maximum 5 MB</p>
             {isLocal && <p className="profile-photo-local-note">Your photo is saved on this browser only.</p>}
             {needsMigration && !selection && <div className="profile-photo-sync-note">
               <p>A photo is saved on this browser. Sync it to your account?</p>

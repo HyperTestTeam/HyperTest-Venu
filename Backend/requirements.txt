@@ -10,3 +10,4 @@ razorpay
 requests
 google-auth
 cryptography
+Pillow==13.0.0

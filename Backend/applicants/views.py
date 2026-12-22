@@ -1,3 +1,4 @@
+
 from datetime import timedelta
 import logging
 import hmac
@@ -23,6 +24,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.parsers import (
+    MultiPartParser,
+    FormParser,
+    JSONParser,
+)
 
 from .authentication import ExpiringSessionTokenAuthentication
 
@@ -1023,11 +1029,18 @@ def get_authenticated_applicant(user):
 # =========================================================
 # MY ACCOUNT - PROFILE
 # GET / PATCH
+# Supports JSON and multipart/form-data image uploads.
 # =========================================================
 
 class MyAccountProfileView(APIView):
 
     permission_classes = [IsAuthenticated]
+
+    parser_classes = [
+        MultiPartParser,
+        FormParser,
+        JSONParser,
+    ]
 
     def get(self, request):
         applicant = get_authenticated_applicant(request.user)
@@ -1038,7 +1051,10 @@ class MyAccountProfileView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        serializer = ApplicantProfileSerializer(applicant)
+        serializer = ApplicantProfileSerializer(
+            applicant,
+            context={"request": request},
+        )
 
         membership = Membership.objects.filter(
             applicant=applicant
@@ -1056,9 +1072,15 @@ class MyAccountProfileView(APIView):
         profile_data = dict(serializer.data)
         profile_data["membership_id"] = membership_id
 
-        logger.info("MY ACCOUNT PROFILE API DATA: %s", profile_data)
+        logger.info(
+            "MY ACCOUNT PROFILE API DATA: %s",
+            profile_data,
+        )
 
-        return Response(profile_data)
+        return Response(
+            profile_data,
+            status=status.HTTP_200_OK,
+        )
 
     def patch(self, request):
         applicant = get_authenticated_applicant(request.user)
@@ -1073,6 +1095,7 @@ class MyAccountProfileView(APIView):
             applicant,
             data=request.data,
             partial=True,
+            context={"request": request},
         )
 
         serializer.is_valid(raise_exception=True)
@@ -1099,7 +1122,8 @@ class MyAccountProfileView(APIView):
             {
                 "message": "Profile updated successfully.",
                 "profile": profile_data,
-            }
+            },
+            status=status.HTTP_200_OK,
         )
 
 
@@ -1631,10 +1655,6 @@ class ForgotPasswordView(APIView):
             request.data.get("email") or ""
         ).strip().lower()
 
-        # -----------------------------------------
-        # VALIDATE EMAIL
-        # -----------------------------------------
-
         if not email:
             return Response(
                 {"error": "Email address is required."},
@@ -1650,10 +1670,6 @@ class ForgotPasswordView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # -----------------------------------------
-        # FIND VERIFIED APPLICANT AND ACTIVE USER
-        # -----------------------------------------
-
         applicant = Applicant.objects.filter(
             email__iexact=email,
             email_verified=True,
@@ -1664,10 +1680,6 @@ class ForgotPasswordView(APIView):
             is_active=True,
         ).first()
 
-        # -----------------------------------------
-        # EMAIL NOT REGISTERED
-        # -----------------------------------------
-
         if not applicant or not user:
             return Response(
                 {
@@ -1675,10 +1687,6 @@ class ForgotPasswordView(APIView):
                 },
                 status=status.HTTP_404_NOT_FOUND,
             )
-
-        # -----------------------------------------
-        # GENERATE PASSWORD RESET TOKEN
-        # -----------------------------------------
 
         uid = urlsafe_base64_encode(
             force_bytes(user.pk)
@@ -1692,10 +1700,6 @@ class ForgotPasswordView(APIView):
             f"{frontend_url}/reset-password"
             f"?uid={uid}&token={token}"
         )
-
-        # -----------------------------------------
-        # PREPARE RESET EMAIL
-        # -----------------------------------------
 
         email_subject = "ZayloPe Password Reset"
 
@@ -1711,10 +1715,6 @@ class ForgotPasswordView(APIView):
             "Regards,\n"
             "ZayloPe Team"
         )
-
-        # -----------------------------------------
-        # SEND RESET EMAIL
-        # -----------------------------------------
 
         try:
             sent_count = send_otp_email(
@@ -1776,10 +1776,6 @@ class ForgotPasswordView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
-        # -----------------------------------------
-        # SUCCESS RESPONSE
-        # -----------------------------------------
-
         return Response(
             {
                 "message": (
@@ -1818,10 +1814,6 @@ class ResetPasswordView(APIView):
             request.data.get("confirm_password") or ""
         )
 
-        # -----------------------------------------
-        # VALIDATE RESET LINK
-        # -----------------------------------------
-
         if not uid or not token:
             return Response(
                 {
@@ -1832,10 +1824,6 @@ class ResetPasswordView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # -----------------------------------------
-        # VALIDATE PASSWORD FIELDS
-        # -----------------------------------------
 
         if not new_password or not confirm_password:
             return Response(
@@ -1853,10 +1841,6 @@ class ResetPasswordView(APIView):
                 {"error": "Passwords do not match."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # -----------------------------------------
-        # DECODE USER ID
-        # -----------------------------------------
 
         try:
             user_id = force_str(
@@ -1883,10 +1867,6 @@ class ResetPasswordView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # -----------------------------------------
-        # VERIFY TOKEN AND UPDATE PASSWORD
-        # -----------------------------------------
 
         with transaction.atomic():
             user = User.objects.select_for_update().filter(
@@ -1926,10 +1906,6 @@ class ResetPasswordView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # -----------------------------------------
-            # DJANGO PASSWORD VALIDATION
-            # -----------------------------------------
-
             try:
                 validate_password(
                     new_password,
@@ -1942,14 +1918,9 @@ class ResetPasswordView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # -----------------------------------------
-            # SAVE NEW PASSWORD
-            # -----------------------------------------
-
             user.set_password(new_password)
             user.save(update_fields=["password"])
 
-            # Revoke existing sessions after reset.
             revoke_all_user_sessions(user)
 
         return Response(

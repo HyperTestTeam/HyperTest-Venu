@@ -15,6 +15,7 @@ import {
 } from '../services/earningsSummaryService';
 import { ApprovedIcon, EarningsWalletIcon, PendingCommissionIcon, WithdrawnIcon } from './EarningsIcons';
 import useEarningsPosition from './useEarningsPosition';
+import '../../../Components/Loading/loading-feedback.css';
 
 const DEFAULT_EARNINGS_STATE = {
   summary: getInitialEarningsSummary(),
@@ -107,7 +108,7 @@ export default function AffiliateHeader({
 
   const totalEarningsFormatted = formatEarningsAmount(summary);
   const hasConfirmedValues = Boolean(earningsState?.hasLoaded && summary.status === 'available');
-  const triggerValueText = hasConfirmedValues ? totalEarningsFormatted : !online ? 'Offline' : earningsError ? 'Unavailable' : isInitialLoading ? 'Loading…' : totalEarningsFormatted;
+  const triggerValueText = hasConfirmedValues ? totalEarningsFormatted : earningsError ? 'Unavailable' : !online ? 'Offline' : isInitialLoading ? 'Loading...' : totalEarningsFormatted;
   const earningsStatus = !online
     ? hasConfirmedValues ? 'Offline. Showing last confirmed earnings.' : 'Offline. Earnings unavailable.'
     : earningsError
@@ -167,7 +168,7 @@ export default function AffiliateHeader({
           <span className="af-earnings-trigger-label">Earnings</span>
           <strong className="af-earnings-total">
             {isInitialLoading && !hasConfirmedValues && online && !earningsError
-              ? <><span className="af-earnings-skeleton af-earnings-skeleton--trigger" aria-hidden="true" /><span className="af-sr">Loading earnings</span></>
+              ? <span className="af-earnings-loading" aria-hidden="true">Loading<span className="zp-app-loading-ellipsis"><i>.</i><i>.</i><i>.</i></span></span>
               : triggerValueText}
           </strong>
           <HeaderChevron />

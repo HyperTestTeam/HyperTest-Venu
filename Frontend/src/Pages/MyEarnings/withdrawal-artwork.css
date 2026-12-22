@@ -1,0 +1,47 @@
+.zp-withdrawal-artwork-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  margin-inline: auto;
+}
+
+.zp-withdrawal-artwork {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 112px;
+  height: 112px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.zp-withdrawal-ripple {
+  position: absolute;
+  inset: 10px;
+  z-index: 0;
+  border: 2px solid #008660;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: zp-withdrawal-ripple-once 650ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+@keyframes zp-withdrawal-ripple-once {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zp-withdrawal-ripple {
+    display: none;
+    animation: none;
+  }
+}

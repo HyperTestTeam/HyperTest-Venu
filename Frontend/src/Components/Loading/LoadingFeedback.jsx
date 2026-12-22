@@ -20,18 +20,20 @@ export function LoadingFeedback({ kind = 'spinner', label = 'Loading…', scope 
 }
 
 export function AppLoading({
-  label = 'Opening ZayloPe…',
+  label = 'Preparing your workspace...',
   kind = 'startup',
   messageRef = null,
   hint = '',
   ariaBusy = true,
   children = null,
 }) {
+  const animated = kind === 'startup' && ariaBusy;
+  const message = animated ? label.replace(/(?:…|\.{3})$/, '') : label;
   return <main className="zp-app-loading" aria-busy={ariaBusy}>
     <BrandLogo linked={false} width={196} />
-    <MotionArtwork kind={kind} />
-    <p ref={messageRef} tabIndex={messageRef ? -1 : undefined} className="zp-app-loading-message" role="status" aria-live="polite">
-      {label}
+    {animated ? <span className="zp-app-loading-dots" aria-hidden="true"><i /><i /><i /></span> : <MotionArtwork kind={kind} />}
+    <p ref={messageRef} tabIndex={messageRef ? -1 : undefined} className="zp-app-loading-message" role="status" aria-live="polite" aria-atomic="true" aria-label={animated ? `${message}...` : undefined}>
+      {animated ? <span aria-hidden="true">{message}<span className="zp-app-loading-ellipsis"><i>.</i><i>.</i><i>.</i></span></span> : label}
     </p>
     {hint && <p className="zp-app-loading-hint">{hint}</p>}
     {children}

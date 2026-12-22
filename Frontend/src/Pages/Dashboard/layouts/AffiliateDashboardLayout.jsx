@@ -122,7 +122,7 @@ export default function AffiliateDashboardLayout() {
   const togglePanel = (name, event) => { panelButton.current = event.currentTarget; setPanel(panel === name ? '' : name); };
   const go = () => {setMenu(false);setPanel('');setSearch(''); requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));};
   if (!auth?.token || !auth?.email) {
-    if (!error) return <AppLoading label="Opening ZayloPe…" />;
+    if (!error) return <AppLoading />;
     return <AppLoading kind="error" label={error} ariaBusy={false}><div className="auth-shell-actions"><Link to={ROUTES.login}>Back to login</Link></div></AppLoading>;
   }
   const name = (typeof accountProfile?.full_name === 'string' && accountProfile.full_name.trim()) || auth.name || 'Member';

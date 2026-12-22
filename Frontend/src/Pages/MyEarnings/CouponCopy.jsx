@@ -32,7 +32,7 @@ export default function CouponCopy({ code, label = 'Copy coupon code' }) {
   return <div className="ep-copy">
     <button className={`ep-button${copied ? ' ep-is-copied' : ''}`} type="button" onClick={copy} aria-label={copied ? `Copied coupon ${code}` : label}>
       <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-      {copied ? 'Copied' : 'Copy'}
+      {copied ? 'Copied!' : 'Copy'}
     </button>
     <div className={feedback && !copied ? 'ep-small' : 'ep-sr'} role="status">
       {copied ? 'Coupon code copied to clipboard.' : feedback}

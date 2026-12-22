@@ -4,6 +4,52 @@ import { getPaginationItems, paginateItems } from '../src/Pages/Dashboard/produc
 import { mergeConfirmedCoupons } from '../src/Pages/Dashboard/services/couponHistoryCache.js';
 import { COUPON_HISTORY_PAGE_SIZE, newestFirst } from '../src/Pages/MyEarnings/earningsUtils.js';
 
+test('existing coupon contract generates once without eligibility metadata and refreshes only after confirmed success', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { runInNewContext } = await import('node:vm');
+  const { couponGenerationAllowed } = await import('../src/Pages/MyEarnings/earningsUtils.js');
+  const source = await readFile(new URL('../src/Pages/MyEarnings/MyEarnings.jsx', import.meta.url), 'utf8');
+  const handlerStart = source.indexOf('  async function generateCoupon() {');
+  const handler = source.slice(handlerStart, source.indexOf('  useEffect(() => {', handlerStart));
+  let resolve, posts = 0, busy = false, result = null, reads = [];
+  let resources = { coupons: { data: { success: true, coupons: [{ id: 1, coupon_code: 'EXISTING' }] } } };
+  const noop = () => {};
+  const context = {
+    couponFlight: { current: false }, current: () => true,
+    canGenerate: couponGenerationAllowed(resources.coupons.data.generation), navigator: { onLine: true },
+    wallet: { data: { balance: 2000 } }, isCoinCount: Number.isSafeInteger,
+    setCouponBusy: value => { busy = value; }, setCouponError: noop, setCouponRevealing: noop,
+    window: { clearTimeout: noop, setTimeout: () => 1 }, revealTimerRef: { current: 0 },
+    getCouponRequest: () => 'mock-request', email: 'fixture@example.test',
+    API: { post: async (url, data, options) => {
+      posts++; assert.equal(url, 'registrations/coupons/generate/');
+      assert.equal(data.idempotency_key, 'mock-request'); assert.equal(options.timeout, 25000);
+      return new Promise(done => { resolve = done; });
+    } },
+    clearCouponRequest: noop, rememberGeneratedCoupon: noop, couponRevision: { current: 0 },
+    couponCelebrationSeq: { current: 0 }, postGenBalanceRef: { current: null }, setHistoryRevision: noop,
+    setCouponResult: value => { result = value; }, EARNINGS_LOADING_TIMINGS: { couponRevealMs: 420 },
+    setCouponDialog: noop, setResources: update => { resources = update(resources); },
+    flights: { current: new Map() }, load: async (kind, force) => { assert.equal(force, true); reads.push(kind); },
+    errorMessage: () => 'Mocked backend rejection',
+  };
+  const generate = runInNewContext(`(${handler.trim()})`, context);
+  const pending = generate(); await generate();
+  assert.equal(posts, 1); assert.equal(busy, true); assert.equal(result, null);
+  const coupon = { id: 2, coupon_code: 'MOCK-ONLY' };
+  resolve({ data: { success: true, coupon } }); await pending;
+  assert.equal(busy, false); assert.equal(context.couponFlight.current, false);
+  assert.equal(result.coupon, coupon); assert.equal(resources.coupons.data.coupons.length, 2);
+  assert.deepEqual(reads.sort(), ['coupons', 'wallet']);
+
+  context.canGenerate = couponGenerationAllowed({ eligible: false });
+  await generate(); assert.equal(posts, 1);
+  context.canGenerate = true; result = null; reads = [];
+  context.API.post = async () => { posts++; throw Object.assign(new Error('Rejected'), { response: { status: 403 } }); };
+  await generate();
+  assert.equal(posts, 2); assert.equal(busy, false); assert.equal(result, null); assert.deepEqual(reads, []);
+});
+
 function coupons(count) {
   return Array.from({ length: count }, (_, index) => ({
     id: count - index,

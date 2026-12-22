@@ -22,6 +22,22 @@ test('StrictMode initialization is single flight and hides profile until backend
   assert.equal(calls, 1); assert.equal(f.store.getSnapshot().status, 'AUTHENTICATED');
   await f.store.restore(); assert.equal(calls, 1);
 });
+
+test('startup and successful sign-in select distinct loading contexts without delaying readiness', async () => {
+  let resolve, calls = 0;
+  const f = fixture(() => { calls++; return new Promise(done => { resolve = done; }); });
+  assert.equal(f.store.getSnapshot().initializationReason, undefined);
+  const startup = f.store.restore();
+  assert.equal(f.store.getSnapshot().initializationReason, undefined);
+  await Promise.resolve(); resolve(profile); await startup;
+  const login = f.store.signIn({ token: 'new-token', email: profile.email });
+  assert.equal(f.store.getSnapshot().status, 'INITIALIZING');
+  assert.equal(f.store.getSnapshot().initializationReason, 'sign-in');
+  await Promise.resolve(); resolve(profile); await login;
+  assert.equal(f.store.getSnapshot().status, 'AUTHENTICATED');
+  assert.equal(f.store.getSnapshot().initializationReason, undefined);
+  assert.equal(calls, 2);
+});
 test('refresh restores from credentials without registration, payments or welcome side effects', async () => {
   const f = fixture(); await f.store.restore();
   assert.equal(f.store.getSnapshot().profile, profile);
@@ -197,12 +213,16 @@ test('AuthGate blocks premature /login mount during restoration and shows unifie
     const initializing = renderToString(React.createElement(SessionShell, { status: 'INITIALIZING' }));
     assert.match(initializing, /aria-busy="true"/);
     assert.match(initializing, /role="status"/);
-    assert.match(initializing, /Opening ZayloPe…/);
-    assert.match(initializing, /data-motion-asset="startup-indicator"/);
+    assert.match(initializing, /aria-label="Preparing your workspace\.\.\."/);
+    assert.doesNotMatch(initializing, /Opening ZayloPe|Still connecting|zp-app-loading-hint/);
+    assert.match(initializing, /zp-app-loading-dots/);
     assert.match(initializing, /zp-brand-logo/);
 
+    const signingIn = renderToString(React.createElement(SessionShell, { initializationReason: 'sign-in' }));
+    assert.match(signingIn, /aria-label="Preparing your workspace\.\.\."/);
+
     const signingOut = renderToString(React.createElement(SessionShell, { status: 'LOGGING_OUT' }));
-    assert.match(signingOut, /Signing out…/);
+    assert.match(signingOut, /aria-label="Signing out\.\.\."/);
 
     const unavailable = renderToString(React.createElement(SessionShell, { unavailable: true }));
     assert.match(unavailable, /aria-busy="false"/);

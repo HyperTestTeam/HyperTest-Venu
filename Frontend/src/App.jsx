@@ -1,6 +1,7 @@
 import "./App.css";
 import { AuthProvider, AuthGate } from "./auth/AuthProvider";
-import { AppLoading } from "./Components/Loading/LoadingFeedback";
+import DashboardStartup from './auth/DashboardStartup';
+import { LoadingFeedback } from './Components/Loading/LoadingFeedback';
 
 import { Suspense, lazy, useEffect } from "react";
 import {
@@ -205,8 +206,8 @@ export default function App() {
                 <ScrollToTop />
 
                 <SaaSMotionShell>
-                    <Suspense fallback={<AppLoading />}>
-                        <Routes>
+                    <Suspense fallback={<LoadingFeedback scope="page" label="Loading page…" />}>
+                    <Routes>
                             {import.meta.env.DEV && (
                                 <Route
                                     path="/dashboard-preview/*"
@@ -261,9 +262,9 @@ export default function App() {
                             <Route
                                 path="/dashboard/*"
                                 element={
-                                    <AuthGate protectedRoute>
+                                    <DashboardStartup>
                                         <AffiliateDashboardLayout />
-                                    </AuthGate>
+                                    </DashboardStartup>
                                 }
                             >
                                 <Route

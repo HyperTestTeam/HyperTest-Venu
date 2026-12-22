@@ -1,0 +1,25 @@
+.ep-available .ep-amount { display: flex; align-items: center; justify-content: center; min-height: 65px; }
+.ep-balance-pending { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 65px; max-width: 100%; color: #d6ede2; }
+.ep-balance-pending > svg { display: block; width: 36px; height: 36px; flex: none; }
+.ep-balance-pending .ep-coupon-loading-text, .ep-metric .ep-coupon-loading-text { font: 500 14px/1.5 var(--zp-font-body, "Plus Jakarta Sans", sans-serif); color: #52665c; }
+.ep-balance-pending .ep-coupon-loading-text { color: #d6ede2; }
+.ep-metric dd { min-height: 32px; }
+.ep-wallet-coin { animation: ep-wallet-collect 1800ms ease-in-out infinite; }
+.ep-wallet-coin--1 { animation-delay: 900ms; }
+@keyframes ep-wallet-collect { 0% { opacity: 0; transform: translateY(-6px); } 8% { opacity: 1; transform: translateY(0); } 35% { opacity: 1; transform: translateY(13px); } 43%, 100% { opacity: 0; transform: translateY(18px); } }
+.ep-metric.is-loading[data-metric="total_earnings"] .ep-icon-tile svg path:not(:nth-child(4)) { transform-box: fill-box; transform-origin: center bottom; animation: ep-kpi-grow 1800ms ease-in-out infinite; }
+.ep-metric.is-loading[data-metric="total_earnings"] .ep-icon-tile svg path:nth-child(6) { animation-delay: 120ms; }
+.ep-metric.is-loading[data-metric="total_earnings"] .ep-icon-tile svg path:nth-child(1) { animation-delay: 240ms; }
+.ep-metric.is-loading[data-metric="total_earnings"] .ep-icon-tile svg path:nth-child(2) { animation-delay: 360ms; }
+.ep-metric.is-loading[data-metric="total_earnings"] .ep-icon-tile svg path:nth-child(3) { animation-delay: 480ms; }
+.ep-metric.is-loading[data-metric="pending_commission"] .ep-icon-tile svg path { transform-origin: 12px 12px; animation: ep-kpi-clock 1800ms linear infinite; }
+.ep-metric.is-loading[data-metric="pending_withdrawal"] .ep-icon-tile svg { animation: ep-kpi-transfer 1800ms ease-in-out infinite; }
+.ep-metric.is-loading[data-metric="withdrawn_balance"] .ep-icon-tile svg { transform-origin: center; animation: ep-kpi-pulse 1800ms ease-in-out infinite; }
+@keyframes ep-kpi-grow { 0%, 100% { transform: scaleY(.65); opacity: .65; } 50% { transform: scaleY(1); opacity: 1; } }
+@keyframes ep-kpi-clock { to { transform: rotate(360deg); } }
+@keyframes ep-kpi-transfer { 0%, 100% { transform: translateX(-1px); opacity: .7; } 50% { transform: translateX(1px); opacity: 1; } }
+@keyframes ep-kpi-pulse { 0%, 100% { transform: scale(.96); opacity: .65; } 50% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ep-balance-pending *, .ep-metric.is-loading .ep-icon-tile svg, .ep-metric.is-loading .ep-icon-tile svg * { animation: none !important; transform: none; opacity: 1; }
+  .ep-wallet-coin { display: none; }
+}

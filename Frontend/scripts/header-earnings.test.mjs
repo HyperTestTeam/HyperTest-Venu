@@ -3,6 +3,38 @@ import assert from 'node:assert/strict';
 import { formatInrFromPaise, mapEarningsApiToSummary } from '../src/Pages/Dashboard/services/earningsSummaryService.js';
 import { createEarningsSessionStore } from '../src/Pages/Dashboard/services/earningsSessionStore.js';
 
+test('navbar loading uses shared ellipsis, settles to real amounts, and retains cached earnings on refresh failure', async () => {
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { createServer } = await import('vite');
+  const previousOnline = Object.getOwnPropertyDescriptor(navigator, 'onLine');
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  try {
+    const { default: Header } = await server.ssrLoadModule('/src/Pages/Dashboard/navigation/AffiliateHeader.jsx');
+    const { MemoryRouter } = await import('react-router-dom');
+    const render = earningsState => renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(Header, { search: '', earningsState })));
+    const pending = render({ loading: true, hasLoaded: false });
+    assert.match(pending, /Total earnings: Loading\.\.\./);
+    assert.match(pending, /af-earnings-loading/);
+    assert.match(pending, /zp-app-loading-ellipsis/);
+    assert.doesNotMatch(pending, /af-earnings-skeleton--trigger|₹0\.00/);
+    const summary = mapEarningsApiToSummary({ total_earnings: '174.14' });
+    for (const state of [{}, { refreshing: true }, { refreshing: false, error: 'Controlled refresh failure' }]) {
+      const confirmed = render({ summary, hasLoaded: true, ...state });
+      assert.match(confirmed, /Total earnings: ₹174\.14/);
+      assert.doesNotMatch(confirmed, /af-earnings-loading/);
+    }
+    const failed = render({ loading: false, hasLoaded: false, error: 'Controlled failure' });
+    assert.match(failed, /Total earnings: Unavailable/);
+    assert.doesNotMatch(failed, /af-earnings-loading|₹0\.00/);
+  } finally {
+    await server.close();
+    if (previousOnline) Object.defineProperty(navigator, 'onLine', previousOnline);
+    else delete navigator.onLine;
+  }
+});
+
 test('external-store revision snapshots catch prefetch loading and ignore unsubscribed listeners', async () => {
   let resolve;
   const store = createEarningsSessionStore({ getStorage: () => null, apiGet: () => new Promise(done => { resolve = done; }) });

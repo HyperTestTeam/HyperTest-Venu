@@ -503,7 +503,7 @@ function ActivityContent({
         />
       </section>
 
-      <p id="af-reporting-unavailable" className="af-reporting-note">Traffic-source reporting is currently unavailable.</p>
+      <p id="af-reporting-unavailable" className="af-reporting-note">traffic-source reporting is currently unavailable.</p>
 
       {!(isAuthenticated && linksState.hasLoaded && enrichedLinks.length === 0) && <div className="af-activity-analytics-grid">
         <LinksCreatedTrend links={periodFilteredLinks} period={activePeriod} customRange={customRange} loading={initialLoading} error={initialError} />

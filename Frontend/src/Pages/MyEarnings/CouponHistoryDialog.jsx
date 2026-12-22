@@ -1,13 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, History, LoaderCircle, RefreshCw, X } from 'lucide-react';
-import { Skeleton } from '../../Components/Loading/SectionSkeleton';
+import TransactionHistoryLoading from './TransactionHistoryLoading';
 import AffiliateDialog from '../Dashboard/components/AffiliateDialog';
 import { getPaginationItems, paginateItems } from '../Dashboard/product-catalog/paginationHelpers';
 import { COUPON_HISTORY_PAGE_SIZE, formatDate } from './earningsUtils';
 import CouponCopy from './CouponCopy';
 import goldenCoupon from '../../assets/icons/zaylope-golden-coupon-v2.svg';
-
-const LOADING_ROWS = Array.from({ length: 5 }, (_, index) => index);
 
 export default function CouponHistoryDialog({ resource, coupons, revision, online, onRetry, onClose }) {
   const [selection, setSelection] = useState({ page: 1, revision });
@@ -18,7 +16,7 @@ export default function CouponHistoryDialog({ resource, coupons, revision, onlin
     paginateItems(coupons, requestedPage, COUPON_HISTORY_PAGE_SIZE);
   const hasSnapshot = Array.isArray(resource.data?.coupons);
   const hasRows = coupons.length > 0;
-  const initialLoading = online && resource.loading && (!hasSnapshot || !hasRows);
+  const initialLoading = online && resource.loading && !hasSnapshot && !hasRows;
   const initialFailure = !hasRows && !initialLoading && (!online || Boolean(resource.error) || (!hasSnapshot && !resource.loading));
   const backgroundIssue = hasRows && (!online || Boolean(resource.error));
   const showCount = hasSnapshot && !initialLoading;
@@ -53,10 +51,10 @@ export default function CouponHistoryDialog({ resource, coupons, revision, onlin
           <h2 id={titleId} ref={title} tabIndex={-1}>Coupon History</h2>
           <p className="ep-coupon-count">{showCount && `${totalItems.toLocaleString('en-IN')} ${totalItems === 1 ? 'coupon' : 'coupons'} generated`}</p>
         </div>
-        {online && resource.loading && <LoaderCircle className="ep-spinning ep-history-loader" size={20} strokeWidth={1.75} aria-hidden="true" />}
+        {online && resource.loading && !initialLoading && <LoaderCircle className="ep-spinning ep-history-loader" size={20} strokeWidth={1.75} aria-hidden="true" />}
       </header>
       <div className="ep-sr" role="status" aria-live="polite">
-        {online && resource.loading ? 'Loading coupon history' : ''}
+        {online && resource.loading && !initialLoading ? 'Loading coupon history' : ''}
       </div>
       <div className="ep-coupon-history-scroll" ref={scrollRegion} role="region" aria-label="Generated coupons" tabIndex={0} aria-busy={online && resource.loading}>
         {backgroundIssue && <div className="ep-history-refresh-issue" role={resource.error ? 'alert' : 'status'}>
@@ -70,13 +68,7 @@ export default function CouponHistoryDialog({ resource, coupons, revision, onlin
           <button className="ep-button" type="button" disabled={!online} onClick={retry}>
             <RefreshCw size={20} strokeWidth={1.75} aria-hidden="true" />Retry
           </button>
-        </div> : initialLoading ? <ul className="ep-coupon-history-list" aria-hidden="true">
-          {LOADING_ROWS.map(row => <li key={row} className="ep-coupon-history-row">
-            <Skeleton className="ep-history-icon-skeleton" />
-            <div className="ep-coupon-history-info"><Skeleton /><Skeleton /></div>
-            <Skeleton className="ep-history-copy-skeleton" />
-          </li>)}
-        </ul> : !items.length ? <div className="ep-coupon-history-state">
+        </div> : initialLoading ? <TransactionHistoryLoading coupon /> : !items.length ? <div className="ep-coupon-history-state">
           <MotionArtwork kind="noCoupons" size={64} />
           <h3>No coupons generated yet</h3>
           <p>Coupons you generate will appear here.</p>

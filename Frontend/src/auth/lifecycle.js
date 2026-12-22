@@ -19,7 +19,7 @@ export function createAuthLifecycle({ read, write, clear, validate, resetCaches 
     publish({ status, profile: null });
     if (broadcast) changed('logout');
   }
-  function restore({ force = false, background, minimumAgeMs = 0 } = {}) {
+  function restore({ force = false, background, minimumAgeMs = 0, initializationReason = state.initializationReason } = {}) {
     if (pending) return pending;
     if (!force && state.status !== 'INITIALIZING') return Promise.resolve(state);
     const credentials = read();
@@ -34,7 +34,7 @@ export function createAuthLifecycle({ read, write, clear, validate, resetCaches 
     const activeController = new AbortController();
     controller = activeController;
     let deadline;
-    if (!keepMounted) publish({ status: 'INITIALIZING', profile: null });
+    if (!keepMounted) publish({ status: 'INITIALIZING', profile: null, initializationReason });
     const timeout = new Promise((_, reject) => {
       deadline = setTimeout(() => { reject(new Error('Session validation timed out. Please retry.')); activeController.abort(); }, validationTimeoutMs);
     });
@@ -53,7 +53,7 @@ export function createAuthLifecycle({ read, write, clear, validate, resetCaches 
       if (id !== generation) return state;
       if (error?.response?.status === 401) end('UNAUTHENTICATED');
       else if (keepMounted) publish({ ...state, status: 'AUTHENTICATED', validationError: error.message || 'Session validation is temporarily unavailable.' });
-      else publish({ status: 'TEMPORARILY_UNAVAILABLE', profile: null });
+      else publish({ status: 'TEMPORARILY_UNAVAILABLE', profile: null, initializationReason });
       return state;
     }).finally(() => { clearTimeout(deadline); if (pending === work) pending = null; if (controller === activeController) controller = null; });
     pending = work;
@@ -66,7 +66,7 @@ export function createAuthLifecycle({ read, write, clear, validate, resetCaches 
       name: data.user?.full_name || data.user?.first_name || '' }); }
     catch (error) { end('UNAUTHENTICATED', false); throw error; }
     beforeValidation();
-    return restore({ force: true });
+    return restore({ force: true, initializationReason: 'sign-in' });
   }
   return { getSnapshot: () => state, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     restore, signIn, end,

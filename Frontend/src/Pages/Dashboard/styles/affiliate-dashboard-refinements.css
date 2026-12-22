@@ -2280,6 +2280,9 @@
 .af-header .af-earnings-wallet { width: 24px; height: 24px; flex: 0 0 24px; color: var(--zp-emerald, #008f63); }
 .af-header .af-earnings-trigger-label { display: inline; font-size: 15px; font-weight: 600; color: #4b5563; }
 .af-header .af-earnings-total { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; font-size: 16px; font-weight: 500; color: #202525; font-variant-numeric: tabular-nums; }
+.af-header .af-earnings-loading { font-size: 14px; font-weight: 500; color: #52665c; white-space: nowrap; }
+.af-earnings-loading .zp-app-loading-ellipsis { width: 1em; }
+.af-earnings-loading .zp-app-loading-ellipsis > i { width: calc(1em / 3); }
 .af-header .af-earnings-trigger .af-chevron { color: #202525; }
 .af-app .af-header-action .af-popover.af-popover-earnings {
   --earnings-safe-left: env(safe-area-inset-left, 0px);

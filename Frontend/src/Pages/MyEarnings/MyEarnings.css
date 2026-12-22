@@ -50,10 +50,78 @@
 .ep-coin-overview { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ep-coin-overview > div { min-width: 0; }
 .ep-golden-coins { width: 64px; height: 64px; object-fit: contain; flex: none; }
+.ep-coin-visual {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  overflow: hidden;
+}
+/* The original large Z coin stays still; only the SVG stack groups settle. */
+.ep-coin-stack-base, .ep-coin-stack-base > svg { display: block; width: 64px; height: 64px; }
+.ep-coin-stack-layer { animation: ep-coin-stack-bounce 1600ms ease-in-out infinite; }
+.ep-incoming-coin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  margin-top: -9px;
+  pointer-events: none;
+  opacity: 0;
+}
+.ep-incoming-coin svg { display: block; width: 100%; height: 100%; }
+.ep-incoming-coin--left { animation: ep-coin-arrive-left 1600ms ease-in-out infinite; }
+.ep-incoming-coin--right { animation: ep-coin-arrive-right 1600ms ease-in-out infinite; }
+.ep-coin-sparkle { animation: ep-coin-sparkle 1600ms ease-in-out infinite; }
+.ep-coin-visual[data-motion-paused=true] :is(.ep-coin-stack-layer, .ep-incoming-coin, .ep-coin-sparkle) { animation-play-state: paused; }
+@keyframes ep-coin-arrive-left {
+  0% { opacity: 0; transform: translate(-22px, -32px) scale(.75); }
+  6% { opacity: 1; transform: translate(-21px, -29px) scale(.8); }
+  28.75% { opacity: 1; transform: translate(-16px, -12px) scale(.85); }
+  35%, 100% { opacity: 0; transform: translate(-16px, -9px) scale(.35); }
+}
+@keyframes ep-coin-arrive-right {
+  0% { opacity: 0; transform: translate(-10px, -32px) scale(.75); }
+  6% { opacity: 1; transform: translate(-11px, -29px) scale(.8); }
+  28.75% { opacity: 1; transform: translate(-16px, -12px) scale(.85); }
+  35%, 100% { opacity: 0; transform: translate(-16px, -9px) scale(.35); }
+}
+/* Landings at 460ms and 1260ms; each gentle bounce settles within 150ms. */
+@keyframes ep-coin-stack-bounce {
+  0%, 28.75%, 38.125%, 78.75%, 88.125%, 100% { transform: translateY(0); }
+  32%, 82% { transform: translateY(1.5px); }
+  35%, 85% { transform: translateY(-.5px); }
+}
+@keyframes ep-coin-sparkle {
+  0%, 28.75%, 41.25%, 78.75%, 91.25%, 100% { opacity: .6; }
+  32.5%, 82.5% { opacity: 1; }
+}
+.ep-btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, .35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  flex: none;
+  animation: ep-spin 700ms linear infinite;
+}
+.ep-value-reveal {
+  animation: ep-value-fade-in 180ms ease-out both;
+}
+@keyframes ep-value-fade-in {
+  from { opacity: .2; }
+  to { opacity: 1; }
+}
 .ep-page .ep-balance-status { display: flex; align-items: center; gap: 4px; margin: 4px 0 0; color: #765016; font-size: 12px; line-height: 1.4; }
 .ep-balance-status svg { flex: none; }
 .ep-coin-amount { display: block; font-size: 36px; line-height: 1.25; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .ep-coin-amount span { font-size: 14px; font-weight: 400; color: #52665c; }
+.ep-coin-amount .ep-coin-num { font-size: inherit; font-weight: inherit; color: inherit; }
 .ep-coupon-action { justify-self: end; }
 .ep-coins .ep-coupon-action .ep-button, .ep-coins .ep-coupon-buttons .ep-button { min-height: 44px; }
 .ep-coupon-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
@@ -63,6 +131,104 @@
 .ep-coupon-code { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ep-golden-coupon { display: block; width: 44px; height: auto; flex-shrink: 0; object-fit: contain; }
 .ep-coupon-code > .ep-golden-coupon { width: 40px; }
+.ep-coupon-visual {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  flex-shrink: 0;
+}
+.ep-coupon-visual > .ep-golden-coupon {
+  width: 40px;
+  height: auto;
+}
+.ep-coupon-visual.is-scanning {
+  animation: ep-coupon-ticket-settle 1800ms ease-in-out infinite;
+}
+.ep-coupon-scan-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ep-coupon-scan-beam {
+  animation: ep-coupon-scan-sweep 1800ms ease-in-out infinite;
+}
+.ep-coupon-specular {
+  opacity: 0;
+  animation: ep-coupon-specular-pass 1800ms ease-in-out infinite;
+}
+.ep-coupon-visual.is-revealing {
+  animation: ep-coupon-print-reveal 420ms cubic-bezier(.22, 1, .36, 1) 1 both;
+}
+.ep-coupon-success-ripple {
+  position: absolute;
+  inset: -2px;
+  border: 1.5px solid #e9b43d;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  animation: ep-coupon-ripple-once 420ms ease-out 1 both;
+}
+.ep-coupon-success-badge {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #007c59;
+  color: #fff;
+  pointer-events: none;
+  animation: ep-coupon-badge-pop 420ms cubic-bezier(.22, 1, .36, 1) 1 both;
+}
+.ep-coupon-visual[data-motion-paused=true] :is(.ep-coupon-scan-beam, .ep-coupon-specular),
+.ep-coupon-visual[data-motion-paused=true].is-scanning {
+  animation-play-state: paused;
+}
+@keyframes ep-coupon-scan-sweep {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(114px); }
+}
+@keyframes ep-coupon-specular-pass {
+  0%, 100% { opacity: 0; }
+  45% { opacity: .65; }
+}
+@keyframes ep-coupon-ticket-settle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+}
+@keyframes ep-coupon-print-reveal {
+  0% { transform: scale(.96); opacity: .75; }
+  55% { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes ep-coupon-ripple-once {
+  0% { opacity: .65; transform: scale(.92); }
+  100% { opacity: 0; transform: scale(1.18); }
+}
+@keyframes ep-coupon-badge-pop {
+  0% { opacity: 0; transform: scale(.5); }
+  45% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.ep-coins .ep-copy .ep-button { min-width: 96px; white-space: nowrap; }
+.ep-coin-amount { min-height: 45px; }
+.ep-coins .ep-coupon-loading-text { display: inline-block; font: 500 14px/1.5 var(--zp-font-body, "Plus Jakarta Sans", sans-serif); color: #52665c; }
+.ep-coupon-loading-text span { font: inherit; color: inherit; }
+.ep-coupon-loading-ellipsis { display: inline-block; width: 1em; white-space: nowrap; text-align: left; }
+.ep-coupon-loading-ellipsis > i { display: inline; font-style: normal; animation: ep-coupon-loading-period 1400ms ease-in-out infinite; }
+.ep-coupon-loading-ellipsis > i:nth-child(2) { animation-delay: 160ms; }
+.ep-coupon-loading-ellipsis > i:nth-child(3) { animation-delay: 320ms; }
+@keyframes ep-coupon-loading-period { 0%, 60%, 100% { opacity: .8; } 30% { opacity: 1; } }
+.ep-coins .ep-generate-coupon { display: grid; }
+.ep-generate-coupon > span { grid-area: 1 / 1; }
+.ep-generate-size { visibility: hidden; }
+.ep-generate-content { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .ep-coupon-code > div { min-width: 0; }
 .ep-coupon-code > div > span { display: block; font-size: 12px; color: #52665c; }
 .ep-coupon-result code { display: block; font: 600 15px/1.4 ui-monospace, Consolas, monospace; color: #142820; overflow-wrap: anywhere; user-select: all; }
@@ -127,6 +293,21 @@
 .ep-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 16px; border-top: 1px solid #e3e9e5; font-size: 12px; }
 .ep-pagination > span:first-child { margin-right: auto; }
 .ep-skeleton { display: block; width: min(160px, 100%); height: 36px; border-radius: 6px; }
+.ep-skeleton-shimmer,
+.ep-history-dialog .zp-loading-block {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #e5eee8 25%, #f2f7f3 50%, #e5eee8 75%);
+  background-size: 200% 100%;
+  animation: ep-shimmer-slide 1.25s linear infinite;
+}
+.ep-row-skeleton { width: 92px; height: 14px; border-radius: 5px; }
+.ep-row-skeleton-wide { width: min(180px, 100%); }
+.ep-row-skeleton-short { width: 64px; margin-inline-start: auto; }
+@keyframes ep-shimmer-slide {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
 .ep-history-skeleton { width: 100%; height: 44px; }
 .ep-table :is(th, td):nth-child(3), .ep-table-coins :is(th, td):nth-child(4) { text-align: right; font-variant-numeric: tabular-nums; }
 .ep-history .ep-label svg { color: #006644; }
@@ -321,18 +502,525 @@
   .af-dialog.ep-history-dialog { padding-block: 14px; }
 }
 .ep-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.ep-withdraw-dialog { width: min(480px, calc(100% - 24px)); border-radius: 16px; padding: 24px; max-height: calc(100dvh - 24px); overscroll-behavior: contain; }
-.ep-withdraw-dialog h3 { font-size: 18px; margin: 20px 0 12px; font-weight: 600; }
-.af-dialog.ep-withdraw-dialog .af-close { position: absolute; width: 44px; min-height: 44px; top: 8px; right: 8px; }
-.ep-withdraw-dialog label { font-size: 14px; }
-.ep-withdraw-dialog input:not([type=radio]) { min-height: 48px; font: inherit; }
-.ep-small { font-size: 13px; color: #52665c; }
-.ep-withdraw-dialog fieldset { border: 0; margin: 0; padding: 0; }
-.ep-withdraw-dialog .ep-method { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; }
-.ep-withdraw-dialog .ep-method input { width: 18px; height: 18px; margin: 0; accent-color: #006644; }
-.ep-dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 12px; margin-top: 24px; }
-.ep-review, .ep-receipt dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 20px 0; }
-.ep-review dd, .ep-receipt dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; text-align: right; }
+/* Centered withdrawal dialog: restores margin: auto over the global * { margin: 0 } reset. */
+.af-dialog.ep-withdraw-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(500px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  border: 1px solid #dce7de;
+  border-radius: 20px;
+  background: #fff;
+  color: #142820;
+  box-shadow: 0 18px 48px rgb(8 61 49 / 16%);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-family: var(--zp-font-body, 'Plus Jakarta Sans', 'Segoe UI', sans-serif);
+  z-index: 1000;
+}
+.af-dialog.ep-withdraw-dialog::backdrop {
+  background: rgb(15 35 28 / 45%);
+  backdrop-filter: none;
+}
+.af-dialog.ep-withdraw-dialog > .af-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #385346;
+}
+.af-dialog.ep-withdraw-dialog > .af-close:hover {
+  background: #edf5ef;
+  color: #006644;
+}
+.af-dialog.ep-withdraw-dialog.is-submitting > .af-close {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ep-withdraw-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.ep-withdraw-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 44px;
+  min-width: 0;
+}
+.ep-withdraw-header-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #eaf4ee;
+  color: #006644;
+}
+.ep-withdraw-header-copy {
+  min-width: 0;
+}
+.af-dialog.ep-withdraw-dialog h2 {
+  margin: 0;
+  max-width: none;
+  font-family: var(--zp-font-heading, 'Outfit', sans-serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #142820;
+}
+.ep-withdraw-header-copy p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #52665c;
+}
+.ep-withdraw-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ep-withdraw-stepper li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #6b7d73;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.ep-withdraw-step-dot {
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #c6d6cd;
+  border-radius: 50%;
+  background: #fff;
+  color: #52665c;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ep-withdraw-step-label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.ep-withdraw-step-line {
+  flex: 1 1 auto;
+  height: 1.5px;
+  min-width: 0;
+  background: #dce7de;
+}
+.ep-withdraw-stepper li.is-current {
+  color: #006644;
+  font-weight: 600;
+}
+.ep-withdraw-stepper li.is-current .ep-withdraw-step-dot {
+  border-color: #006644;
+  background: #006644;
+  color: #fff;
+}
+.ep-withdraw-stepper li.is-complete {
+  color: #142820;
+}
+.ep-withdraw-stepper li.is-complete .ep-withdraw-step-dot {
+  border-color: #006644;
+  background: #eaf4ee;
+  color: #006644;
+}
+.ep-withdraw-stepper li.is-complete .ep-withdraw-step-line {
+  background: #006644;
+}
+.ep-withdraw-step {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ep-withdraw-balance-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #cce3d6;
+  border-radius: 14px;
+  background: #f2faf5;
+}
+.ep-withdraw-balance-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #385346;
+}
+.ep-withdraw-balance-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #006644;
+  font-variant-numeric: tabular-nums;
+}
+.af-dialog.ep-withdraw-dialog .ep-withdraw-all {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #b5d6c3;
+  border-radius: 8px;
+  background: #fff;
+  color: #006644;
+  font: 600 12.5px/1.2 var(--zp-font-body, sans-serif);
+  cursor: pointer;
+}
+.af-dialog.ep-withdraw-dialog .ep-withdraw-all:hover {
+  background: #eaf4ee;
+  border-color: #006644;
+}
+.ep-withdraw-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.af-dialog.ep-withdraw-dialog .ep-withdraw-field label {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #142820;
+}
+.ep-withdraw-amount-wrap {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border: 1px solid #b9ccc1;
+  border-radius: 12px;
+  background: #f9fbf9;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.ep-withdraw-amount-wrap:focus-within {
+  border-color: #006644;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgb(0 102 68 / 12%);
+}
+.ep-withdraw-amount-wrap.is-invalid,
+.af-dialog.ep-withdraw-dialog input.is-invalid {
+  border-color: #b42318;
+}
+.ep-withdraw-currency {
+  padding-left: 14px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #385346;
+}
+.af-dialog.ep-withdraw-dialog .ep-withdraw-amount-wrap input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px 10px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #142820;
+  outline: none;
+}
+.af-dialog.ep-withdraw-dialog #ep-upi {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #b9ccc1;
+  border-radius: 12px;
+  background: #f9fbf9;
+  font-size: 15px;
+  color: #142820;
+}
+.af-dialog.ep-withdraw-dialog #ep-upi:focus {
+  border-color: #006644;
+  background: #fff;
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(0 102 68 / 12%);
+}
+.ep-withdraw-methods {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.ep-withdraw-methods legend {
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #142820;
+}
+.af-dialog.ep-withdraw-dialog .ep-method-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1.5px solid #dce7de;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.af-dialog.ep-withdraw-dialog .ep-method-card.is-selected {
+  border-color: #006644;
+  background: #f2faf5;
+}
+.af-dialog.ep-withdraw-dialog .ep-method-card.is-disabled {
+  background: #f7f9f8;
+  border-color: #e4ebe7;
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+.ep-method-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #eaf4ee;
+  color: #006644;
+}
+.ep-method-card.is-disabled .ep-method-icon {
+  background: #edf0ed;
+  color: #59675f;
+}
+.ep-method-copy {
+  display: grid;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ep-method-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #142820;
+}
+.ep-method-copy span {
+  font-size: 12.5px;
+  color: #52665c;
+}
+.ep-method-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #006644;
+  color: #fff;
+}
+.ep-withdraw-review {
+  align-items: stretch;
+  text-align: center;
+}
+.ep-withdraw-review-amount {
+  display: grid;
+  gap: 2px;
+}
+.ep-withdraw-review-amount span {
+  font-size: 12.5px;
+  color: #52665c;
+}
+.ep-withdraw-review-amount strong {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #142820;
+  font-variant-numeric: tabular-nums;
+}
+.ep-withdraw-transit {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  font-size: 12.5px;
+  color: #385346;
+}
+.ep-withdraw-transit-track {
+  position: relative;
+  width: min(220px, 100%);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e1ece5;
+}
+.ep-withdraw-transit-track span {
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  border-radius: 999px;
+  background: #007c59;
+  animation: ep-withdraw-transit-move 1500ms ease-in-out infinite;
+}
+@keyframes ep-withdraw-transit-move {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.ep-withdraw-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #e2ebe5;
+  border-radius: 14px;
+  background: #f8fbf9;
+  text-align: left;
+  font-size: 13.5px;
+}
+.ep-withdraw-summary dt {
+  color: #52665c;
+}
+.ep-withdraw-summary dd {
+  margin: 0;
+  font-weight: 600;
+  color: #142820;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ep-withdraw-summary-amount {
+  font-size: 15px;
+  color: #006644;
+}
+.ep-withdraw-review-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: #52665c;
+}
+.ep-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+.af-dialog.ep-withdraw-dialog .ep-receipt h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #142820;
+}
+.ep-withdraw-result-message {
+  margin: 0 auto;
+  max-width: 38ch;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #52665c;
+}
+.ep-withdraw-result-status {
+  display: flex;
+  justify-content: center;
+}
+.ep-withdraw-result-error {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: #fff0f1;
+  color: #b42318;
+}
+.ep-withdraw-error {
+  margin-top: 12px;
+}
+.ep-small { font-size: 12.5px; color: #52665c; margin: 0; }
+.ep-dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin-top: 20px; }
+.ep-withdraw-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.ep-withdraw-actions .ep-button,
+.ep-withdraw-result-actions .ep-button {
+  min-height: 46px;
+}
+.af-dialog.ep-withdraw-dialog .ep-primary:disabled[aria-busy=true] {
+  color: #fff;
+  background: #006644;
+  border-color: #006644;
+  opacity: 0.92;
+  cursor: wait;
+}
+.ep-withdraw-result-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+@media (max-width: 600px) {
+  .af-dialog.ep-withdraw-dialog {
+    inset: 0;
+    margin: auto;
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: 20px 16px;
+    border-radius: 20px;
+  }
+  .ep-withdraw-stepper {
+    gap: 4px;
+  }
+  .ep-withdraw-step-label {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 420px) {
+  .ep-withdraw-result-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ep-withdraw-result-actions .ep-primary {
+    order: -1;
+  }
+}
+@media (max-width: 360px) {
+  .af-dialog.ep-withdraw-dialog h2 {
+    font-size: 18px;
+  }
+  .ep-withdraw-step-line {
+    display: none;
+  }
+  .ep-withdraw-stepper li {
+    justify-content: center;
+    gap: 5px;
+  }
+  .ep-withdraw-balance-card {
+    flex-wrap: wrap;
+  }
+  .ep-withdraw-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @container (max-width: 580px) {
   .ep-heading { margin-bottom: 16px; gap: 12px; }
   .ep-panel { padding: 16px; }
@@ -346,13 +1034,16 @@
   .ep-coins h2 { font-size: 16px; }
   .ep-coin-overview { gap: 8px; }
   .ep-coin-amount { font-size: 32px; }
-  .ep-golden-coins { width: 56px; height: 56px; }
+  .ep-golden-coins,
+  .ep-coin-visual { width: 56px; height: 56px; }
+  .ep-coin-stack-base { width: 56px; height: 56px; }
   .ep-coupon-action .ep-button { padding-inline: 10px; font-size: 13px; }
   .ep-table, .ep-table tbody { display: block; }
   .ep-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ep-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 16px 0; border-bottom: 1px solid #e3e9e5; }
   .ep-table td { display: block; border: 0; padding: 0; }
   .ep-table td:nth-child(3), .ep-table-coins td:nth-child(4) { text-align: left; }
+  .ep-row-skeleton-short { margin-inline-start: 0; }
   .ep-table td::before { content: attr(data-label); display: block; color: #52665c; font-size: 12px; margin-bottom: 4px; }
   .ep-pagination { gap: 8px; }
 }
@@ -363,8 +1054,18 @@
   .ep-coins { grid-template-columns: minmax(0, 1fr); }
   .ep-coupon-action { justify-self: start; text-align: left; }
 }
-@media (max-width: 600px) { .ep-withdraw-dialog { margin: auto 0 0; width: 100%; max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 12px); padding: 24px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; } }
-@media (prefers-reduced-motion: reduce) { .ep-page *, :is(.ep-withdraw-dialog, .ep-coupon-dialog) * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+/* Keep centered withdrawal modal across all mobile widths (do not anchor to bottom-left). */
+@media (prefers-reduced-motion: reduce) {
+  .ep-page *, :is(.ep-withdraw-dialog, .ep-coupon-dialog) * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .ep-incoming-coin,
+  .ep-coin-impact-ripple,
+  .ep-coupon-scan-overlay,
+  .ep-coupon-success-ripple { display: none !important; }
+  .ep-coin-sparkle { opacity: 1; }
+  .ep-skeleton-shimmer,
+  .ep-history-dialog .zp-loading-block { background: #e5eee8; }
+  .ep-withdraw-transit-track span { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .af-dialog.ep-coupon-success-dialog[open],
   .af-dialog.ep-coupon-success-dialog.is-closing,

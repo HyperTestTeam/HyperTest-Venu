@@ -146,7 +146,6 @@ export function SavedLinkActions({ link, userId }) {
       productName={link.productLabel}
       className="af-activity-copy"
       showReason={false}
-      showManualFallback={false}
       iconSize={16}
     />
     {safeHref ? <a href={safeHref} target="_blank" rel="noopener noreferrer" className="af-action-btn af-open-action" aria-label={`Open affiliate link for ${link.productLabel} in new tab`}><ExternalLink size={16} aria-hidden="true" /><span>Open Link</span></a>

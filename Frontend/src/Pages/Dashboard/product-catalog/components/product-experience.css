@@ -452,7 +452,7 @@
   justify-content: center;
   gap: 7px;
   cursor: pointer;
-  transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
 }
 
 .zp-copy-btn svg {
@@ -488,8 +488,48 @@
   opacity: 1;
 }
 
-.zp-copy-btn.zp-copy-preparing {
-  cursor: wait;
+.zp-card-actions-wrap .zp-share-grid > :disabled,
+.zp-card-actions-wrap .zp-copy-btn:disabled {
+  opacity: 1;
+}
+
+.zp-share-grid .af-whatsapp-share.is-action-locked:disabled,
+.zp-share-grid .af-whatsapp-share.is-action-loading:disabled {
+  background: #007c59;
+  border-color: #007c59;
+  color: #ffffff;
+}
+
+.zp-share-grid .zp-share-btn.is-action-locked:disabled,
+.zp-share-grid .zp-share-btn.is-action-loading:disabled {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.zp-copy-btn.is-action-locked:disabled:not(.zp-copy-unavailable) {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.zp-copy-btn.zp-copy-preparing:disabled {
+  background-color: #effaf5;
+  border-color: #9bc9b6;
+  color: #007c59;
+}
+
+.zp-action-spinner {
+  width: 18px !important;
+  height: 18px !important;
+  flex: none;
+  color: #007c59;
+}
+
+.zp-share-grid .af-whatsapp-share.is-action-loading svg {
+  width: 18px;
+  height: 18px;
+  color: #ffffff;
 }
 
 .zp-spin {
@@ -500,33 +540,6 @@
   to {
     transform: rotate(360deg);
   }
-}
-
-.zp-manual-copy {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #f8faf9;
-  border: 1px solid #d5e2da;
-}
-
-.zp-manual-copy-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  font-size: 11px;
-  color: #465b50;
-}
-
-.zp-manual-copy-label input {
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 8px;
-  font-size: 11px;
-  border: 1px solid #b9cbbf;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #142820;
 }
 
 /* Product details dialog */
@@ -1544,24 +1557,6 @@ dialog.zp-gallery-lightbox::backdrop {
   min-width: 0;
   width: 100%;
   text-align: left;
-}
-
-.zp-copy-success-note {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #b6e0cf;
-  background: #edf7f3;
-  color: #084b3d;
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
-.zp-copy-success-note strong {
-  font-weight: 600;
-  font-size: 13px;
 }
 
 .zp-details-action-stack {
@@ -2802,6 +2797,7 @@ dialog.zp-gallery-lightbox::backdrop {
 
 .af-product.zp-product-card .zp-copy-btn {
   width: 100%;
+  height: 44px;
   min-height: 44px;
   padding: 8px 12px;
   border-radius: 9px;
@@ -2810,6 +2806,8 @@ dialog.zp-gallery-lightbox::backdrop {
   color: #1e293b;
   font-size: 13.5px;
   font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
 }
 
 .af-product.zp-product-card .zp-copy-btn.zp-copy-copied {
@@ -2829,6 +2827,33 @@ dialog.zp-gallery-lightbox::backdrop {
   background-color: #f8fafc;
   border-color: #e2e8f0;
   color: #94a3b8;
+  opacity: 1;
+}
+
+.af-product.zp-product-card .zp-share-grid .af-whatsapp-share.is-action-locked:disabled,
+.af-product.zp-product-card .zp-share-grid .af-whatsapp-share.is-action-loading:disabled {
+  background: #047857;
+  border-color: #047857;
+  color: #ffffff;
+}
+
+.af-product.zp-product-card .zp-share-grid .zp-share-btn.is-action-locked:disabled,
+.af-product.zp-product-card .zp-share-grid .zp-share-btn.is-action-loading:disabled {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.af-product.zp-product-card .zp-copy-btn.is-action-locked:disabled:not(.zp-copy-unavailable) {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.af-product.zp-product-card .zp-copy-btn.zp-copy-preparing:disabled {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #047857;
 }
 
 @media (hover: hover) and (pointer: fine) {

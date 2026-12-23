@@ -1,7 +1,8 @@
 import "./App.css";
 import { AuthProvider, AuthGate } from "./auth/AuthProvider";
 import DashboardStartup from './auth/DashboardStartup';
-import { LoadingFeedback } from './Components/Loading/LoadingFeedback';
+import ZayloPeLoader from './Components/ZayloPeLoader';
+import getRouteLoadingMessage from './Components/Loading/routeLoadingMessage';
 
 import { Suspense, lazy, useEffect } from "react";
 import {
@@ -74,6 +75,11 @@ function HomePage() {
             <Footer />
         </>
     );
+}
+
+function RouteLoadingFallback() {
+    const location = useLocation();
+    return <ZayloPeLoader scope="viewport" label={getRouteLoadingMessage(location.pathname)} />;
 }
 
 function HowItWorksRoute() {
@@ -206,7 +212,7 @@ export default function App() {
                 <ScrollToTop />
 
                 <SaaSMotionShell>
-                    <Suspense fallback={<LoadingFeedback scope="page" label="Loading page…" />}>
+                    <Suspense fallback={<RouteLoadingFallback />}>
                     <Routes>
                             {import.meta.env.DEV && (
                                 <Route

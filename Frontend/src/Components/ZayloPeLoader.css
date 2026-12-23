@@ -1,0 +1,85 @@
+.zp-brand-loader {
+  box-sizing: border-box;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  color: var(--zp-forest, #07563e);
+  font-family: var(--zp-font-body, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  text-align: center;
+}
+
+.zp-brand-loader--viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #f7faf5;
+}
+
+.zp-brand-loader--content {
+  width: 100%;
+  min-height: clamp(260px, calc(100dvh - 280px), 540px);
+}
+
+.zp-brand-loader-mark {
+  position: relative;
+  display: grid;
+  width: 96px;
+  height: 96px;
+  flex: 0 0 96px;
+  place-items: center;
+}
+
+.zp-brand-loader-ring {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.zp-brand-loader-ring::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg, var(--zp-forest, #083d31), var(--zp-emerald, #008f63) 40%, var(--zp-lime, #d4f578) 75%, var(--zp-forest, #083d31));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3.5px));
+  content: "";
+  animation: zp-brand-loader-rotate 1.3s linear infinite;
+}
+
+.zp-brand-loader-icon {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.zp-brand-loader-message {
+  max-width: min(100%, 360px);
+  color: #07563e;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.af-page-content:has(> .zp-brand-loader--content) { display: grid; }
+.af-page-content > .zp-brand-loader--content { align-self: stretch; }
+.saas-page-enter:has(.zp-brand-loader--viewport) { animation: none; opacity: 1; transform: none; }
+
+@keyframes zp-brand-loader-rotate { to { transform: rotate(1turn); } }
+
+@media (max-width: 600px) {
+  .zp-brand-loader--content { min-height: clamp(220px, 44vh, 380px); padding: 20px 12px; }
+  .zp-brand-loader--viewport { padding: 20px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zp-brand-loader-ring::before { animation: none; }
+}

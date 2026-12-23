@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { INTERACTIVE_LETTER_COLORS, interactiveLetterColorAt } from '../src/Components/InteractiveBrandText/interactiveBrandPalette.js';
+import {
+  INTERACTIVE_LETTER_COLORS,
+  nextInteractiveLetterColor,
+} from '../src/Components/InteractiveBrandText/interactiveBrandPalette.js';
 
 const componentPath = new URL('../src/Components/InteractiveBrandText/InteractiveBrandText.jsx', import.meta.url);
 const cssPath = new URL('../src/Components/InteractiveBrandText/InteractiveBrandText.css', import.meta.url);
@@ -22,73 +25,60 @@ function contrastRatio(first, second) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
-test('interactive brand text component exposes an accessible heading and character spans', async () => {
+test('interactive brand text preserves the exact copy and exposes accessible letter spans', async () => {
   const source = await readFile(componentPath, 'utf8');
+  assert.match(source, /eyebrow = "THE ZAYLOPE WAY"/);
+  assert.match(source, /heading = "Discover\. Share\. Earn\."/);
+  assert.match(source, /description = "Share what you love\. Earn rewards on eligible purchases\."/);
   assert.match(source, /aria-label=\{heading\}/);
   assert.match(source, /aria-hidden="true"/);
   assert.match(source, /Intl\.Segmenter/);
-  assert.match(source, /IntersectionObserver/);
-  assert.match(source, /threshold: 0\.4/);
-});
-
-test('interactive brand text uses one-shot reveal and independent pointer/touch animation', async () => {
-  const source = await readFile(componentPath, 'utf8');
-  assert.match(source, /animatedOnceRef/);
   assert.match(source, /onPointerEnter/);
   assert.match(source, /onPointerLeave/);
-  assert.match(source, /onPointerUp/);
-  assert.match(source, /onPointerCancel/);
-  assert.match(source, /interactive-brand-glyph/);
-  assert.match(source, /duration: 300/);
-  assert.match(source, /800/);
-  assert.doesNotMatch(source, /duration: 400/);
-  assert.doesNotMatch(source, /}, 650\)/);
-  assert.match(source, /prefers-reduced-motion/);
-  assert.match(source, /observer\.disconnect/);
-  assert.match(source, /timers\.forEach/);
 });
 
-test('each character receives a distinct accessible palette color used by active CSS states', async () => {
-  const [componentSource, cssSource] = await Promise.all([
-    readFile(componentPath, 'utf8'),
-    readFile(cssPath, 'utf8'),
-  ]);
-  const assignedColors = Array.from({ length: 20 }, (_, index) =>
-    interactiveLetterColorAt(index)
-  );
-
+test('each pointer entry chooses a different accessible accent for that letter', async () => {
+  const source = await readFile(componentPath, 'utf8');
   assert.deepEqual(INTERACTIVE_LETTER_COLORS, [
-    '#C1121F',
-    '#2563EB',
-    '#007A50',
-    '#B45309',
-    '#7C3AED',
-    '#0369A1',
-    '#BE185D',
-    '#527A10',
+    '#006644',
+    '#006D77',
+    '#1D4ED8',
+    '#805500',
   ]);
-  assert.equal(new Set(assignedColors).size, 8);
-  assert.equal(interactiveLetterColorAt(8), interactiveLetterColorAt(0));
-  assert.notEqual(interactiveLetterColorAt(0), restingColor);
-  assert.match(componentSource, /currentIndex = wordCharacterStarts\[wordIndex\] \+ characterOffset/);
-  assert.match(componentSource, /"--letter-color": interactiveLetterColorAt\(currentIndex\)/);
-  assert.match(cssSource, /\.interactive-brand-char--seq,\s*\.interactive-brand-char--hover\s*\{\s*color: var\(--letter-color\);/);
-  assert.match(cssSource, /\.interactive-brand-glyph\s*\{[^}]*pointer-events:\s*none;/);
-  assert.match(cssSource, /\.interactive-brand-char--hover\s*\{[^}]*transition-duration:\s*80ms;/);
-  assert.ok(INTERACTIVE_LETTER_COLORS.every((color) => contrastRatio(color, sectionBackground) >= 4.5));
+  assert.equal(new Set(INTERACTIVE_LETTER_COLORS).size, 4);
+
+  for (const previousColor of INTERACTIVE_LETTER_COLORS) {
+    const color = nextInteractiveLetterColor(previousColor, () => 0);
+    assert.ok(INTERACTIVE_LETTER_COLORS.includes(color));
+    assert.notEqual(color, previousColor);
+  }
+  assert.equal(nextInteractiveLetterColor(undefined, () => 0), INTERACTIVE_LETTER_COLORS[0]);
+  assert.ok(INTERACTIVE_LETTER_COLORS.every(
+    (color) => contrastRatio(color, sectionBackground) >= 4.5
+  ));
+  assert.match(source, /previousColorsRef = useRef\(new Map\(\)\)/);
+  assert.match(source, /previousColorsRef\.current\.set\(letter, color\)/);
+  assert.match(source, /letter\.classList\.add\("is-hovered"\)/);
+  assert.match(source, /classList\.remove\("is-hovered"\)/);
+  assert.match(source, /event\.pointerType !== "mouse"/);
 });
 
-test('interactive brand section is inserted after Connected Commerce', async () => {
-  const [homeSource, cssSource] = await Promise.all([
-    readFile(homePath, 'utf8'),
-    readFile(cssPath, 'utf8'),
-  ]);
+test('interactive brand typography uses natural spacing and the responsive display scale', async () => {
+  const css = await readFile(cssPath, 'utf8');
+  assert.match(css, /font-size: clamp\(36px, 7vw, 104px\)/);
+  assert.match(css, /font-weight: 600/);
+  assert.match(css, /letter-spacing: -0\.02em/);
+  assert.match(css, /line-height: 1\.08/);
+  assert.match(css, /margin: 0 0 22px/);
+  assert.match(css, /margin: 22px auto 0/);
+  assert.match(css, /\.interactive-brand-word\s*\{\s*white-space: nowrap;/);
+  assert.doesNotMatch(css, /\.interactive-brand-word\s*\{[^}]*gap:/);
+  assert.doesNotMatch(css, /\.interactive-brand-char\s*\{[^}]*margin:|\.interactive-brand-char\s*\{[^}]*padding:/);
+  assert.doesNotMatch(css, /(?:^|[\s;])(?:min-height|height|overflow)\s*:/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+});
+
+test('interactive brand section remains after the partner section', async () => {
+  const homeSource = await readFile(homePath, 'utf8');
   assert.match(homeSource, /<OurPartners \/>[\s\S]*<InteractiveBrandText \/>[\s\S]*<FinalMembershipCTA \/>/);
-  assert.match(cssSource, /h2\.interactive-brand-heading/);
-  assert.match(cssSource, /gap: 0\.045em/);
-  assert.match(cssSource, /gap: 0\.035em/);
-  assert.match(cssSource, /gap: 0\.025em/);
-  assert.match(cssSource, /font-size: clamp\(100px, 7vw, 140px\)/);
-  assert.match(cssSource, /max-width: 280px/);
-  assert.match(cssSource, /prefers-reduced-motion: reduce/);
 });

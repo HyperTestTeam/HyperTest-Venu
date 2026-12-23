@@ -1,6 +1,9 @@
+import useLandingNavigation from "./useLandingNavigation";
 import BrandLogo from '../BrandLogo/BrandLogo';
+import JoinZayloPeLabel from '../JoinZayloPeLabel';
+import { LogIn } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import "./Navbar.css";
 
 const NAV_ITEMS = [
@@ -31,10 +34,11 @@ export default function Navbar() {
         );
     };
 
+    useLandingNavigation(location, navbarRef);
     const activeIndex = NAV_ITEMS.findIndex((item) =>
         item.end
             ? location.pathname === item.to
-            : location.pathname.startsWith(item.to)
+            : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
     );
 
     const syncActiveDot = useCallback((index) => {
@@ -55,7 +59,7 @@ export default function Navbar() {
         syncActiveDot(activeIndex);
 
         const handleResize = () => {
-            if (window.innerWidth > 768) {
+            if (window.innerWidth > 1080) {
                 closeMenu();
             }
             syncActiveDot(activeIndex);
@@ -130,19 +134,22 @@ export default function Navbar() {
                         />
 
                         {NAV_ITEMS.map((item, index) => (
-                            <NavLink
+                            <Link
                                 key={item.to}
                                 to={item.to}
-                                end={item.end}
                                 ref={(el) => {
                                     itemRefs.current[index] = el;
                                 }}
-                                className={({ isActive }) =>
-                                    isActive
-                                        ? "nav-link pill-nav-item active-nav-link"
-                                        : "nav-link pill-nav-item"
-                                }
-                                onClick={closeMenu}
+                                aria-current={activeIndex === index ? "page" : undefined}
+                                className={`nav-link pill-nav-item${activeIndex === index ? " active-nav-link" : ""}`}
+                                onClick={(event) => {
+                                    closeMenu();
+                                    if (index === 0 && location.pathname === "/") {
+                                        event.preventDefault();
+                                        navigate("/");
+                                        window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+                                    }
+                                }}
                             >
                                 <span className="pill-circle" aria-hidden="true" />
                                 <span className="pill-label-stack">
@@ -156,21 +163,20 @@ export default function Navbar() {
                                         {item.label}
                                     </span>
                                 </span>
-                            </NavLink>
+                            </Link>
                         ))}
                     </div>
 
                     <div className="nav-actions">
                         <button
                             type="button"
-                            className="register-nav-btn"
+                            className="register-nav-btn join-zaylope-action"
                             onClick={() => {
                                 closeMenu();
                                 navigate("/register");
                             }}
                         >
-                            <span>Get Started</span>
-                            <span className="btn-arrow" aria-hidden="true">↗</span>
+                            <JoinZayloPeLabel />
                         </button>
 
                         <button
@@ -181,7 +187,8 @@ export default function Navbar() {
                                 navigate("/login");
                             }}
                         >
-                            Login
+                            <LogIn className="login-nav-icon" size={18} strokeWidth={2.5} aria-hidden="true" />
+                            <span>Log in</span>
                         </button>
                     </div>
                 </div>

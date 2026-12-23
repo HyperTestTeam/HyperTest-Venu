@@ -10,12 +10,33 @@ test('BackToTop owns the actual scroll container and replaces the footer-only im
   assert.match(component, /scrollContainerRef/);
   assert.match(component, /footerRef/);
   assert.match(component, /ResizeObserver/);
-  assert.match(component, /back-to-top-bottom/);
+  assert.match(component, /button\.style\.bottom/);
   assert.match(component, /owner\.scrollTo\(\{ top: 0/);
   assert.doesNotMatch(footer, /footer-back-top/);
   assert.match(footer, /<BackToTop/);
   assert.match(styles, /width:\s*48px/);
   assert.match(styles, /prefers-reduced-motion/);
+});
+
+test('document progress handles each quarter, dynamic height, overscroll and short pages', async () => {
+  const { documentScrollProgress } = await import('../src/Components/floatingControlPosition.js');
+  for (const fraction of [0, .25, .5, .75, 1]) {
+    assert.equal(documentScrollProgress(2400 * fraction, 3200, 800), fraction);
+  }
+  assert.equal(documentScrollProgress(1200, 5600, 800), .25);
+  assert.equal(documentScrollProgress(-20, 3200, 800), 0);
+  assert.equal(documentScrollProgress(4000, 3200, 800), 1);
+  assert.equal(documentScrollProgress(0, 800, 800), 0);
+  assert.equal(documentScrollProgress(0, 400, 800), 0);
+});
+
+test('mobile positions honor safe-area edges and clear footer controls', async () => {
+  const { findFloatingPosition } = await import('../src/Components/floatingControlPosition.js');
+  assert.deepEqual(findFloatingPosition(390, 844, 44, 44, 16, [], 16), { bottom: 16, right: 16 });
+  assert.deepEqual(findFloatingPosition(390, 844, 44, 44, 50, [], 24), { bottom: 50, right: 24 });
+  const footer = { left: 0, right: 390, top: 700, bottom: 844, width: 390, height: 144 };
+  const position = findFloatingPosition(390, 844, 44, 44, 16, [footer], 16);
+  assert.ok(844 - position.bottom <= footer.top - 12);
 });
 
 test('floating control clears activity actions, navigation and stacked obstacles', async () => {
@@ -33,7 +54,7 @@ test('BackToTop clears product card actions, error notes, pagination and sticky 
   assert.match(component, /\.zp-earnings-box/);
   assert.match(component, /\.zp-copy-error-note/);
   assert.match(component, /\.zp-link-reason/);
-  assert.match(component, /\.zp-manual-copy/);
+  assert.match(component, /\.zp-copy-manual-dialog\[open\]/);
   assert.match(component, /\.af-header/);
   assert.match(component, /MutationObserver/);
   const { findFloatingPosition } = await import('../src/Components/floatingControlPosition.js');

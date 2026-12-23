@@ -13,7 +13,8 @@
   justify-content: space-between;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 14px 4%;
+  min-height: 80px;
+  padding: 12px 4%;
   width: 100%;
   box-sizing: border-box;
   position: relative;
@@ -64,6 +65,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  height: 48px;
+  box-sizing: border-box;
   gap: 6px;
   margin: 0 auto;
   padding: 4px;
@@ -97,9 +100,9 @@
   overflow: hidden;
   color: #374151;
   text-decoration: none;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  padding: 8px 16px;
+  padding: 8px 20px;
   border-radius: 999px;
   white-space: nowrap;
   z-index: 1;
@@ -167,33 +170,32 @@
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
 }
 
-/* Get Started Button - Dark Green Primary CTA */
+/* Registration CTA - Dark Green Primary */
 .register-nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 170px;
+  min-height: 46px;
+  height: 46px;
+  box-sizing: border-box;
   background: #044e37;
   color: #ffffff;
   border: 1px solid #044e37;
-  padding: 11px 20px;
+  padding: 0 14px;
   border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--zp-public-font-family, inherit);
+  font-size: 15px;
+  font-weight: var(--zp-public-weight-button, 600);
   line-height: 1.2;
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   white-space: nowrap;
-}
-
-.register-nav-btn .btn-arrow {
-  color: #6ee7b7;
-  font-size: 14px;
-  line-height: 1;
 }
 
 .register-nav-btn:hover {
@@ -208,24 +210,52 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  min-width: 116px;
+  min-height: 46px;
+  height: 46px;
+  box-sizing: border-box;
   background: #ffffff;
-  color: #1f2937;
-  border: 1px solid #e5e7eb;
-  padding: 11px 20px;
+  color: #044e37;
+  border: 1.5px solid #c9ddd2;
+  padding: 0 14px;
   border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--zp-public-font-family, inherit);
+  font-size: 15px;
+  font-weight: var(--zp-public-weight-button, 600);
   line-height: 1.2;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease, transform 250ms ease;
   white-space: nowrap;
 }
 
+.login-nav-icon {
+  flex: 0 0 18px;
+  transition: transform 250ms ease;
+}
+
+.navbar-wrapper .join-zaylope-label {
+  gap: 8px;
+}
+
+.navbar-wrapper .join-zaylope-label > .join-zaylope-icon {
+  width: 18px;
+  height: 18px;
+  flex-basis: 18px;
+}
+
 .login-nav-btn:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
-  color: #111827;
-  transform: translateY(-1px);
+  background: #eff7f2;
+  border-color: #008a5c;
+  color: #044e37;
+}
+
+.login-nav-btn:hover .login-nav-icon {
+  transform: translateX(3px);
+}
+
+.login-nav-btn:active {
+  transform: scale(0.98);
 }
 
 .register-nav-btn:focus-visible,
@@ -241,31 +271,11 @@
   display: none;
 }
 
-/* Tablet Adjustments */
-@media (max-width: 1024px) {
-  .navbar {
-    padding: 12px 3.5%;
-  }
-
-  .nav-links {
-    margin-left: 20px;
-  }
-
-  .nav-menu-group {
-    gap: 20px;
-  }
-
-  .register-nav-btn,
-  .login-nav-btn {
-    padding: 10px 16px;
-    font-size: 13.5px;
-  }
-}
-
 /* Mobile Responsive */
-@media (max-width: 768px) {
+@media (max-width: 1080px) {
   .navbar {
-    padding: 12px 18px;
+    padding: 12px 16px;
+    min-height: 0;
   }
 
   .brand {
@@ -347,6 +357,7 @@
   .nav-menu-group {
     flex-direction: column;
     align-items: stretch;
+    height: auto;
     gap: 4px;
     margin: 0;
     padding: 0;
@@ -389,7 +400,7 @@
   .nav-actions {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 12px;
     margin-top: 8px;
     padding-top: 12px;
     border-top: 1px solid #f0f2f1;
@@ -399,7 +410,8 @@
   .login-nav-btn {
     width: 100%;
     min-height: 46px;
-    padding: 12px 16px;
+    height: 46px;
+    padding: 0 16px;
     font-size: 15px;
     text-align: center;
     justify-content: center;
@@ -409,7 +421,7 @@
 /* Small Mobile Screens */
 @media (max-width: 480px) {
   .navbar {
-    padding: 10px 14px;
+    padding: 10px 16px;
   }
 
   .brand {
@@ -430,4 +442,24 @@
   .nav-links {
     padding: 12px 14px 16px;
   }
+}
+
+@media (max-width: 360px) {
+  .navbar .zp-brand-logo { --brand-width: 120px; }
+  .menu-toggle { width: 42px; height: 42px; }
+  .menu-toggle span { width: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar-wrapper .pill-active-dot,
+  .navbar-wrapper .pill-circle,
+  .navbar-wrapper .pill-label-default,
+  .navbar-wrapper .pill-label-hover,
+  .navbar-wrapper .pill-nav-item { transition: none; }
+
+  .navbar-wrapper .login-nav-btn,
+  .navbar-wrapper .login-nav-icon { transition: none; }
+
+  .navbar-wrapper .login-nav-btn:hover .login-nav-icon,
+  .navbar-wrapper .login-nav-btn:active { transform: none; }
 }

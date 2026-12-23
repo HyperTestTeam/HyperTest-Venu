@@ -18,4 +18,3 @@ export default function FinalAboutCta() {
     </div>
   </section>;
 }
-

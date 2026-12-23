@@ -10,7 +10,7 @@
 .who-card-community { flex-direction: column; justify-content: space-between; background: linear-gradient(145deg,#f0f7ec,var(--zp-mint)); }
 .about-page .who-artwork { display: block; width: 100%; height: auto; flex-shrink: 0; }
 .who-card-community .who-artwork { max-width: 470px; align-self: center; margin: 6px 0 20px; }
-.who-card h3 { font-size: var(--about-card-title-size); font-weight: 700; line-height: 1.3; margin-bottom: 12px; }
+.who-card h3 { font-size: var(--about-card-title-size); font-weight: var(--zp-public-weight-card); line-height: 1.3; letter-spacing: normal; margin-bottom: 12px; }
 .who-card .who-card-label { margin-bottom: 12px; color: var(--zp-accent-text); font: 700 15px/1.4 var(--zp-font-heading); letter-spacing: 0.5px; text-transform: none; }
 .who-card-copy > p:last-child { font-size: var(--about-body-size); line-height: var(--about-body-leading); max-width: 480px; }
 .who-card-discover, .who-card-share { display: grid; grid-template-columns: 1fr .7fr; align-items: center; gap: 12px; }

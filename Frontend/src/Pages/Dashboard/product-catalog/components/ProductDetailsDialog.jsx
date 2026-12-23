@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowRight,
   Check,
@@ -164,7 +164,6 @@ export function DemoProductLink({ product, linkState, userId = '', onEnsurePrepa
           productId={product?.id || ''}
           productName={product?.name || 'product'}
           userId={userId}
-          showManualFallback={false}
           iconSize={20}
           className="zp-dialog-copy-btn"
         />
@@ -195,7 +194,6 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
   const [specsExpanded, setSpecsExpanded] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
   const [idCopyFailed, setIdCopyFailed] = useState(false);
-  const [copyFeedback, setCopyFeedback] = useState({ status: 'idle', confirmed: false });
   const sharingRef = useRef(false);
   const copyIdTimerRef = useRef(null);
   const descriptionId = useId();
@@ -269,13 +267,6 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
         ? 'Preview links do not track purchases or generate actual commissions.'
         : '';
 
-  const handleCopyFeedbackChange = useCallback((status, activeLink) => {
-    setCopyFeedback({
-      status,
-      confirmed: Boolean(status === 'copied' && activeLink && !activeLink.isDemo && activeLink.linkId),
-    });
-  }, []);
-
   const handleCopyProductId = async () => {
     if (!productIdText) return;
     try {
@@ -309,13 +300,6 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
 
   const sharingBlock = (
     <div className="zp-details-share-controls">
-      {copyFeedback.status === 'copied' && (
-        <div className="zp-copy-success-note" role="status" aria-live="polite">
-          <strong>Link copied successfully!</strong>
-          {copyFeedback.confirmed && <span>Your link is available in My Activity.</span>}
-        </div>
-      )}
-
       <div className="zp-details-action-stack">
         <CopyLinkButton
           linkState={linkState}
@@ -323,12 +307,9 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
           productName={product?.name || 'product'}
           userId={authContext.userId || ''}
           onEnsurePrepared={ensurePrepared}
-          showManualFallback
           showReason={false}
           iconSize={19}
           className="zp-modal-copy-wrap"
-          onFeedbackChange={handleCopyFeedbackChange}
-          notifyGlobal={false}
         />
 
         <div className="zp-details-secondary-actions">

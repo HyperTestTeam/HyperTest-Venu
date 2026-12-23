@@ -18,6 +18,7 @@ import {
   isValidCustomDateRange,
   sortSavedLinks,
 } from '../src/Pages/Dashboard/activity/activityLinksUtils.js';
+import { reportAffiliateCopySuccess } from '../src/Pages/Dashboard/affiliate-links/affiliateCopyEvents.js';
 import { createSavedAffiliateLinksStore } from '../src/Pages/Dashboard/services/savedAffiliateLinksStore.js';
 import { paginateItems } from '../src/Pages/Dashboard/product-catalog/paginationHelpers.js';
 
@@ -286,55 +287,56 @@ test('adaptive trend retains old timestamps and bounds multi-decade histories', 
   assert.equal(buildLinksCreatedTrend([], 'all').totalDatedLinks, 0);
 });
 
-test('shared Copy Link confirms clipboard success, deduplicates pending copies and ignores unmounted completion', async () => {
-  const source = await readFile(new URL('../src/Pages/Dashboard/affiliate-links/CopyLinkButton.jsx', import.meta.url), 'utf8');
-  const body = source.slice(source.indexOf('  const resolvedUrl'), source.indexOf('  let label ='));
-  function harness(writeText, linkState = { status: 'ready', url: 'https://example.test/?ref=original', linkId: 7 }, prepare) {
-    let state;
-    const cleanups = [];
-    const timers = [];
-    const tracked = [];
-    const feedbackCalls = [];
-    const make = new Function('useState', 'useRef', 'useEffect', 'navigator', 'savedAffiliateLinksStore', 'setTimeout', 'clearTimeout', 'COPIED_RESET_MS', 'linkState', 'productId', 'productName', 'userId', 'onEnsurePrepared', 'copyTextOverride', 'onFeedbackChange', 'notifyGlobal', body + '; return handleCopy;');
-    const handle = make(initial => [initial, next => { if (next?.status) state = next; }], value => ({ current: value }), effect => { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); }, { clipboard: { writeText } }, { recordLinkAction: async (...args) => { tracked.push(args); } }, (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, () => {}, 2000, linkState, 'P1', 'Product', 'member', prepare, null, status => feedbackCalls.push(status));
-    return { handle, timers, tracked, feedbackCalls, unmount: () => cleanups.forEach(fn => fn()), state: () => state };
-  }
-  const success = harness(async url => assert.equal(url, 'https://example.test/?ref=original'));
-  await success.handle();
-  assert.equal(success.state().status, 'copied');
-  assert.deepEqual(success.feedbackCalls, ['copied']);
-  assert.deepEqual(success.tracked, [[7, 'COPY']]);
-  assert.equal(success.timers[0].ms, 2000);
-  success.timers[0].fn();
-  assert.equal(success.state().status, 'idle');
-  assert.deepEqual(success.feedbackCalls, ['copied', 'idle']);
-  await success.handle();
-  assert.equal(success.tracked.length, 2);
-  const failure = harness(async () => { throw new Error('Denied'); });
-  await failure.handle();
-  assert.equal(failure.state().status, 'failed');
-  assert.deepEqual(failure.feedbackCalls, ['failed']);
-  assert.equal(failure.tracked.length, 0);
-  let resolve;
-  let writes = 0;
-  const stale = harness(() => { writes++; return new Promise(done => { resolve = done; }); });
-  const pending = stale.handle();
-  await stale.handle();
-  assert.equal(writes, 1);
-  stale.unmount(); resolve(); await pending;
-  assert.equal(stale.state(), undefined);
-  assert.equal(stale.tracked.length, 0);
-  let prepared = 0;
-  const idle = harness(async () => {}, { status: 'idle' }, async () => { prepared++; return { status: 'ready', url: 'https://example.test/prepared', linkId: 8 }; });
-  await idle.handle();
-  assert.equal(prepared, 1);
-  assert.equal(idle.state().status, 'copied');
-  assert.deepEqual(idle.tracked, [[8, 'COPY']]);
-  const prepareFailed = harness(async () => assert.fail('Must not copy without a confirmed URL'), { status: 'idle' }, async () => ({ status: 'unavailable' }));
-  await prepareFailed.handle();
-  assert.equal(prepareFailed.state().status, 'prepare-failed');
-  assert.deepEqual(prepareFailed.feedbackCalls, ['prepare-failed']);
-  assert.deepEqual(prepareFailed.tracked, []);
+test('successful affiliate copy records activity only after persistence succeeds', async () => {
+  const events = [];
+  const tracked = [];
+  const dispatchEvent = (type, detail) => events.push({ type, detail });
+  const recordLinkAction = async (...args) => {
+    tracked.push(args);
+    return { ok: true };
+  };
+  reportAffiliateCopySuccess({
+    linkState: { linkId: 19, isDemo: false },
+    notifyGlobal: true,
+    dispatchEvent,
+    recordLinkAction,
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(tracked, [[19, 'COPY']]);
+  assert.equal(events[0].type, 'zaylope:link-copied');
+  assert.equal(events[0].detail.confirmed, false);
+  assert.equal(events[1].type, 'zaylope:link-copy-persisted');
+  assert.equal(events[1].detail.id, events[0].detail.id);
+
+  const persistenceFailureEvents = [];
+  reportAffiliateCopySuccess({
+    linkState: { linkId: 20, isDemo: false },
+    notifyGlobal: true,
+    dispatchEvent: (type, detail) => persistenceFailureEvents.push({ type, detail }),
+    recordLinkAction: async () => ({ ok: false }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(persistenceFailureEvents.map(event => event.type), ['zaylope:link-copied']);
+
+  const demoEvents = [];
+  reportAffiliateCopySuccess({
+    linkState: { linkId: 21, isDemo: true },
+    notifyGlobal: true,
+    dispatchEvent: (type, detail) => demoEvents.push({ type, detail }),
+    recordLinkAction,
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(demoEvents[0].detail.isDemo, true);
+  assert.equal(demoEvents.length, 1);
+
+  const captionEvents = [];
+  reportAffiliateCopySuccess({
+    linkState: { linkId: 22, isDemo: false },
+    isAffiliateLinkCopy: false,
+    dispatchEvent: (type, detail) => captionEvents.push({ type, detail }),
+    recordLinkAction,
+  });
+  assert.deepEqual(captionEvents, []);
 });
 
 test('trend scale has evenly spaced integer ticks including five individual counts', async () => {

@@ -1,4 +1,5 @@
 import BrandLogo from '../BrandLogo/BrandLogo';
+import ZayloPeLoader from '../ZayloPeLoader';
 import { motionKinds } from './motionAssets';
 import './loading-feedback.css';
 
@@ -28,7 +29,8 @@ export function AppLoading({
   children = null,
 }) {
   const animated = kind === 'startup' && ariaBusy;
-  const message = animated ? label.replace(/(?:…|\.{3})$/, '') : label;
+  if (animated) return <ZayloPeLoader scope="viewport" label={label} />;
+  const message = label;
   return <main className="zp-app-loading" aria-busy={ariaBusy}>
     <BrandLogo linked={false} width={196} />
     {animated ? <span className="zp-app-loading-dots" aria-hidden="true"><i /><i /><i /></span> : <MotionArtwork kind={kind} />}

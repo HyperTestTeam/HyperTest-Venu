@@ -32,7 +32,7 @@ function EcosystemArtwork({ active, prefix }) {
       <ellipse cx="78" cy="108" rx="70" ry="10" fill="#083d31" opacity=".06"/>
       <rect className="different-node-surface" x="0" y="0" width="156" height="114" rx="18" fill={`url(#${prefix}-tile)`} stroke="#bbd2c2"/>
       <g className="different-object" transform="translate(42 5) scale(.72)"><CommerceObject kind={kind}/></g>
-      <text x="78" y="101" textAnchor="middle" fill="#083d31" fontFamily="Inter,Arial,sans-serif" fontSize="11" fontWeight="600">{label}</text>
+      <text x="78" y="101" textAnchor="middle" fill="#083d31" fontFamily="Plus Jakarta Sans,Arial,sans-serif" fontSize="11" fontWeight="600">{label}</text>
       <circle className="different-node-indicator" cx="141" cy="15" r="4" fill="#008f63"/>
     </g>)}
   </svg>;

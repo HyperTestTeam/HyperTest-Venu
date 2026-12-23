@@ -11,60 +11,110 @@ export default function ProductShareActions({
   onEnsurePrepared,
   className = '',
 }) {
-  const [sharingPending, setSharingPending] = useState(false);
-  const sharingRef = useRef(false);
+  const [activeAction, setActiveAction] = useState(null);
+  const activeActionRef = useRef(null);
 
   const isReady = linkState?.status === 'ready' && Boolean(linkState?.url);
   const isIdle = linkState?.status === 'idle';
-  const isPreparing = linkState?.status === 'preparing' || sharingPending;
-  const isUnavailable = !isReady && !isIdle && !isPreparing && !linkState?.canRetry;
+  const isLinkRequestPending = linkState?.status === 'preparing';
+  const isUnavailable = !isReady && !isIdle && !isLinkRequestPending && !linkState?.canRetry;
   const affiliateUrl = isReady ? linkState.url : '';
 
-  const handleShare = async () => {
-    if (sharingRef.current || isPreparing || isUnavailable) return;
+  const beginAction = action => {
+    if (activeActionRef.current) return false;
+    activeActionRef.current = action;
+    setActiveAction(action);
+    return true;
+  };
 
-    if (isReady) {
-      onShare?.(product, linkState);
-      return;
-    }
+  const finishAction = action => {
+    if (activeActionRef.current !== action) return;
+    activeActionRef.current = null;
+    setActiveAction(null);
+  };
 
-    if (typeof onEnsurePrepared !== 'function') return;
-    sharingRef.current = true;
-    setSharingPending(true);
+  const prepareWhatsAppLink = async () => {
+    if (typeof onEnsurePrepared !== 'function' || !beginAction('whatsapp')) return null;
     try {
-      const resolved = await onEnsurePrepared();
-      if (resolved?.status === 'ready' && resolved?.url) {
-        onShare?.(product, resolved);
-      }
+      return await onEnsurePrepared();
     } finally {
-      setSharingPending(false);
-      sharingRef.current = false;
+      finishAction('whatsapp');
     }
   };
 
+  const handleWhatsAppFallback = async (...args) => {
+    if (!beginAction('whatsapp')) return;
+    try {
+      return await onShare?.(...args);
+    } finally {
+      finishAction('whatsapp');
+    }
+  };
+
+  const handleShare = async () => {
+    if (
+      activeActionRef.current
+      || isLinkRequestPending
+      || isUnavailable
+      || (!isReady && typeof onEnsurePrepared !== 'function')
+      || !beginAction('share')
+    ) return;
+
+    try {
+      if (isReady) {
+        await onShare?.(product, linkState);
+      } else {
+        const resolved = await onEnsurePrepared();
+        if (resolved?.status === 'ready' && resolved?.url) {
+          await onShare?.(product, resolved);
+        }
+      }
+    } finally {
+      finishAction('share');
+    }
+  };
+
+  const copyActionBlocked = isLinkRequestPending
+    ? activeAction !== 'copy'
+    : Boolean(activeAction && activeAction !== 'copy');
+  const whatsappActionLocked = !isUnavailable && (
+    (isLinkRequestPending && activeAction !== 'whatsapp')
+    || Boolean(activeAction && activeAction !== 'whatsapp')
+  );
+  const shareActionLocked = !isUnavailable && (
+    (isLinkRequestPending && activeAction !== 'share')
+    || Boolean(activeAction && activeAction !== 'share')
+  );
+  const whatsappBlocked = isUnavailable || whatsappActionLocked;
+  const shareBlocked = isUnavailable || shareActionLocked;
+
   return (
-    <div className={`zp-card-actions-wrap ${className}`.trim()}>
+    <div className={`zp-card-actions-wrap ${className}`.trim()} data-active-action={activeAction || undefined}>
       <div className="zp-share-grid">
         <WhatsAppShareButton
           product={product}
           affiliateUrl={affiliateUrl}
           isDemo={Boolean(linkState?.isDemo)}
-          linkStatus={linkState?.status || 'unavailable'}
-          preparing={isPreparing}
-          disabled={isUnavailable}
-          onEnsurePrepared={onEnsurePrepared}
-          onFallbackShare={onShare}
+          linkStatus={
+            isLinkRequestPending && activeAction !== 'whatsapp'
+              ? 'idle'
+              : linkState?.status || 'unavailable'
+          }
+          preparing={activeAction === 'whatsapp'}
+          disabled={whatsappBlocked}
+          onEnsurePrepared={prepareWhatsAppLink}
+          onFallbackShare={handleWhatsAppFallback}
           label="WhatsApp"
-          className="zp-whatsapp-btn"
+          className={`zp-whatsapp-btn${activeAction === 'whatsapp' ? ' is-action-loading' : ''}${whatsappActionLocked ? ' is-action-locked' : ''}`}
         />
         <button
           type="button"
-          className="zp-share-btn"
+          className={`zp-share-btn${activeAction === 'share' ? ' is-action-loading' : ''}${shareActionLocked ? ' is-action-locked' : ''}`}
           onClick={handleShare}
-          disabled={isUnavailable || isPreparing}
-          aria-busy={isPreparing}
+          disabled={shareBlocked}
+          aria-busy={activeAction === 'share'}
           aria-label={
-            isPreparing
+            activeAction === 'share'
               ? `Preparing share link for ${product?.name || 'product'}`
               : isUnavailable
                 ? `Share unavailable for ${product?.name || 'product'}`
@@ -72,10 +122,10 @@ export default function ProductShareActions({
           }
           title={isUnavailable && linkState?.reason ? linkState.reason : undefined}
         >
-          {isPreparing
-            ? <Loader2 size={18} aria-hidden="true" className="zp-spin" />
+          {activeAction === 'share'
+            ? <Loader2 size={18} aria-hidden="true" className="zp-spin zp-action-spinner" />
             : <Share2 size={18} aria-hidden="true" />}
-          <span>{isPreparing ? 'Preparing...' : 'Share'}</span>
+          <span>{activeAction === 'share' ? 'Preparing...' : 'Share'}</span>
         </button>
       </div>
       <CopyLinkButton
@@ -84,6 +134,10 @@ export default function ProductShareActions({
         productName={product?.name || 'product'}
         userId={userId}
         onEnsurePrepared={onEnsurePrepared}
+        activeAction={activeAction}
+        actionBlocked={copyActionBlocked}
+        onActionStart={() => beginAction('copy')}
+        onActionEnd={() => finishAction('copy')}
       />
     </div>
   );

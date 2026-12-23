@@ -1,3 +1,15 @@
+:root {
+    --zp-public-font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+    --zp-public-weight-hero: 700;
+    --zp-public-spacing-hero: -.02em;
+    --zp-public-weight-section: 700;
+    --zp-public-spacing-section: -.01em;
+    --zp-public-weight-card: 600;
+    --zp-public-weight-value: 700;
+    --zp-public-weight-body: 400;
+    --zp-public-weight-button: 600;
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -5,12 +17,12 @@
 }
 
 body {
-    font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+    font-family: var(--zp-public-font-family);
     background-color: #ffffff;
 }
 
 /* =====================================
-   GLOBAL FUSE BUTTON ANIMATION
+   PUBLIC CTA FUSE ANIMATION
    (Inspired by ReactBits Fuse Button)
 ===================================== */
 
@@ -29,7 +41,6 @@ body {
     }
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:where(.ep-page button, .ep-withdraw-dialog button)),
 .hero-btn {
     position: relative;
     isolation: isolate;
@@ -41,7 +52,6 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.a
         filter 0.22s ease;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):not(:where(.ep-page button, .ep-withdraw-dialog button))::before,
 .hero-btn::before {
     content: "";
     position: absolute;
@@ -69,15 +79,12 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.a
     z-index: 2;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):not(:where(.ep-page button, .ep-withdraw-dialog button)):hover::before,
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):not(:where(.ep-page button, .ep-withdraw-dialog button)):focus-visible::before,
 .hero-btn:hover::before,
 .hero-btn:focus-visible::before {
     opacity: 1;
     animation: fuseRimBurn 1.4s linear infinite;
 }
 
-button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):not(:where(.ep-page button, .ep-withdraw-dialog button)):active,
 .hero-btn:active {
     transform: translateY(0) scale(0.975);
 }
@@ -121,7 +128,6 @@ button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.a
 }
 
 @media (prefers-reduced-motion: reduce) {
-    button:not(.menu-toggle):not(.login-back-btn):not(.login-password-toggle):not(.account-password-toggle):not(:disabled):hover::before,
     .hero-btn:hover::before {
         animation: none;
     }

@@ -18,7 +18,8 @@
 
 .zaylope-how-header h2 {
   font-size: 36px;
-  font-weight: 700;
+  font-weight: var(--zp-public-weight-section, 700);
+  letter-spacing: var(--zp-public-spacing-section, -.01em);
   margin-bottom: 12px;
 }
 
@@ -124,6 +125,8 @@
 
 .zaylope-how-card h3 {
   font-size: 16px;
+  font-weight: var(--zp-public-weight-card, 600);
+  letter-spacing: normal;
   margin: 15px 0;
   line-height: 1.4;
   overflow-wrap: break-word;
@@ -150,7 +153,7 @@
   padding: 14px 32px;
   border-radius: 10px;
   text-decoration: none;
-  font-weight: 700;
+  font-weight: var(--zp-public-weight-button, 600);
   box-shadow: 0 10px 24px rgba(4, 78, 55, 0.14);
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, box-shadow 0.25s ease;
 }

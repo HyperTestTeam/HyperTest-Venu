@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useViewportObserver } from '../../motion/index.js';
 import Icon from './HomeIcon';
 import HomeHowItWorksSection from './HomeHowItWorksSection';
+import JoinZayloPeLabel from '../../Components/JoinZayloPeLabel';
 import { currency, membershipBenefits as benefits } from './HomeData';
 import InteractiveBrandText from '../../Components/InteractiveBrandText/InteractiveBrandText';
 import './HomeSections.css';
@@ -87,7 +88,7 @@ function FinalMembershipCTA() {
       </div></div></div>
       <div className="zp-final-content"><span className="zp-eyebrow">Your Journey Starts Here</span><h2 id="final-title">Shop. Share. Grow.<br/><span>With ZayloPe.</span></h2><p className="zp-final-description">Review membership terms, then continue through the existing registration flow.</p>
         <ul className="zp-final-benefits">{[[currency(benefits.fee), 'Membership fee'], ['OTP', 'Verification'], ['Eligible', 'Commissions']].map(([amount,label]) => <li key={label}><strong>{amount}</strong><span>{label}</span></li>)}</ul>
-        <div className="zp-final-actions"><Link className="zp-button zp-lime" to={'/register'}>Get Started <Icon name="arrow"/></Link><Link className="zp-button zp-final-secondary" to={'/membership'}>Explore Membership <Icon name="arrow"/></Link></div>
+        <div className="zp-final-actions"><Link className="zp-button zp-lime join-zaylope-action" to={'/register'}><JoinZayloPeLabel /></Link><Link className="zp-button zp-final-secondary" to={'/membership'}>Explore Membership <Icon name="arrow"/></Link></div>
         <small className="zp-final-disclosure">No wallet or coupon amounts are included. Earnings are subject to programme eligibility and approval.</small>
       </div>
       <div className="zp-final-decoration zp-final-decoration-right" aria-hidden="true"><div className="zp-final-parallax"><div className="zp-final-float">

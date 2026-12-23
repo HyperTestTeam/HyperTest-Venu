@@ -17,7 +17,7 @@ try {
   sessionStorage.setItem('zaylopeToken', 'controlled-startup-fixture');sessionStorage.setItem('zaylopeEmail', 'startup@example.test');
   window.startupCheck = { mounts: 0, genericOutsideShell: false };
   const seen = new WeakSet();new MutationObserver(() => {
-   const loader = document.querySelector('.zp-app-loading');
+   const loader = document.querySelector('.zp-brand-loader--viewport');
    if (loader && !seen.has(loader)) { seen.add(loader);window.startupCheck.mounts++;window.startupLoader ??= loader; }
    if ([...document.querySelectorAll('.zp-loading-feedback')].some(e => !e.closest('.af-main'))) window.startupCheck.genericOutsideShell = true;
   }).observe(document, { subtree: true, childList: true });
@@ -44,18 +44,18 @@ try {
   try { await route.fulfill({ body: await fs.readFile(file), contentType: { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' }[path.extname(file)] || 'text/html' }); }
   catch { await route.fulfill({ status: 404, body: '' }); }
  });
- await page.goto('https://startup.test/dashboard', { waitUntil: 'domcontentloaded' });await page.locator('.zp-app-loading').waitFor();
+ await page.goto('https://startup.test/dashboard', { waitUntil: 'domcontentloaded' });await page.locator('.zp-brand-loader--viewport').waitFor();
  assert.equal(await page.locator('.af-header').count(), 0);profile.release();
- await page.waitForFunction(() => document.querySelector('.zp-app-loading') === window.startupLoader);
+ await page.waitForFunction(() => document.querySelector('.zp-brand-loader--viewport') === window.startupLoader);
  // Wait for the authenticated lazy shell request without advancing any application timer.
  await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => e.name.includes('/api/v1/')));
  const waitFor = async condition => { for (let i = 0; i < 100 && !condition(); i++) await page.evaluate(() => new Promise(done => requestAnimationFrame(done)));assert.ok(condition()); };
- await waitFor(() => layoutRequested);assert.equal(await page.evaluate(() => document.querySelector('.zp-app-loading') === window.startupLoader), true);
- layout.release();await page.locator('.af-header').waitFor();await page.locator('.zp-app-loading').waitFor({ state: 'detached' });
- await waitFor(() => pageRequested);assert.equal(await page.locator('.af-main .zp-loading-feedback').count(), 1);
- pageChunk.release();await page.locator('.af-main .zp-loading-feedback').waitFor({ state: 'detached' });
+ await waitFor(() => layoutRequested);assert.equal(await page.evaluate(() => document.querySelector('.zp-brand-loader--viewport') === window.startupLoader), true);
+ layout.release();await page.locator('.af-header').waitFor();await page.locator('.zp-brand-loader--viewport').waitFor({ state: 'detached' });
+ await waitFor(() => pageRequested);assert.equal(await page.locator('.af-main .zp-brand-loader--content').count(), 1);
+ pageChunk.release();await page.locator('.af-main .zp-brand-loader--content').waitFor({ state: 'detached' });
  await page.evaluate(() => { window.originalHeader = document.querySelector('.af-header');window.originalSidebar = document.querySelector('.af-sidebar');history.pushState({}, '', '/dashboard/earnings');dispatchEvent(new PopStateEvent('popstate')); });
- await waitFor(() => earningsRequested);assert.equal(await page.locator('.zp-app-loading').count(), 0);
+ await waitFor(() => earningsRequested);assert.equal(await page.locator('.zp-brand-loader--viewport').count(), 0);
  assert.equal(await page.evaluate(() => document.querySelector('.af-header') === window.originalHeader && document.querySelector('.af-sidebar') === window.originalSidebar), true);
  await page.locator('.af-main .zp-section-skeleton').waitFor();earningsChunk.release();await page.getByRole('heading', { name: 'Coupon Coins', exact: true }).waitFor();
  const observed = await page.evaluate(() => window.startupCheck);assert.equal(observed.mounts, 1);assert.equal(observed.genericOutsideShell, false);assert.equal(profileReads, 1);assert.equal(mutations, 0);assert.deepEqual(errors, []);

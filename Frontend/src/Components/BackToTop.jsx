@@ -1,172 +1,154 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUp } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import './BackToTop.css';
-import { findFloatingPosition } from './floatingControlPosition.js';
+import { documentScrollProgress, findFloatingPosition } from './floatingControlPosition.js';
 
 const SHOW_AFTER = 400;
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
+const OBSTACLES = [
+  'main a', 'main button', 'main input', 'main select', 'main summary', '[role="button"]',
+  '.home-below a', '.home-below button', '.home-below input', '.home-below select',
+  '.home .connected-hero-primary', '.home .connected-hero-secondary', '.home .hero-link-control',
+  '.home .hero-brand-badges', '.home .connected-hero-features', '.home-below .partner-logo',
+  '.zp-registration-cta-content', '.zp-registration-cta-actions', '.zp-registration-cta-disclosure',
+  '.how-next-copy', '.how-next-actions', '.how-next-disclosure', '.member-pass',
+  '.zp-card-actions-wrap', '.zp-copy-manual-dialog[open]', '.zp-copy-error-note', '.zp-link-reason',
+  '.zp-pagination-nav', '.zp-earnings-box', '.zp-product-title', '.zp-ecosystem-link',
+  '.zp-ecosystem-hub', '.zp-ecosystem-start', '.zp-ecosystem-card', '.zp-ecosystem-completion',
+  '.af-activity-table thead', '.af-activity-log-head', '.af-bottom', '.af-header', '.navbar-wrapper',
+  'footer a', 'footer button', '.footer-socials', '.footer-bottom',
+].join(',');
+const BLOCKERS = 'dialog[open], [aria-modal="true"]:not(dialog), .nav-links.show-menu, .af-drawer, .z-sidebar-overlay';
 
 export default function BackToTop({ scrollContainerRef = null, footerRef = null }) {
   const location = useLocation();
   const buttonRef = useRef(null);
-  const [visible, setVisible] = useState(false);
-  const [bottomOffset, setBottomOffset] = useState(null);
-  const [rightOffset, setRightOffset] = useState(24);
+  const scrolling = useRef(false);
+  const gradientId = `back-to-top-${useId().replace(/:/g, '')}`;
 
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 600px)');
-    const getOwner = () => window;
-    let owner = getOwner();
+    const button = buttonRef.current;
+    const ring = button.querySelector('.back-to-top-progress');
+    const owner = window; // Sidebar scrolling must never affect document progress.
+    const root = document.scrollingElement || document.documentElement;
     let frame = 0;
+    let dirty = true;
+    let staticRects = [];
+    let pinnedNodes = [];
+    let blocked = false;
+    let size = 48;
+    let edgeRight = 24;
+    let edgeBottom = 24;
+    scrolling.current = false;
+    button.dataset.visible = 'false';
+    button.tabIndex = -1;
+    button.setAttribute('aria-hidden', 'true');
 
-    const readPosition = () => owner === window ? window.scrollY : owner.scrollTop;
-    const updatePosition = () => {
-      frame = 0;
-      const button = buttonRef.current;
-      const legalSection = footerRef?.current?.querySelector('.footer-bottom');
-      if (!button || !legalSection) {
-        setBottomOffset(null);
-        return;
-      }
-
-      const mobileDashboard = media.matches && scrollContainerRef?.current;
-      const safeBottom = parseFloat(getComputedStyle(button).getPropertyValue('--back-to-top-safe-bottom')) || 0;
-      const normalBottom = (mobileDashboard ? 80 : 24) + safeBottom;
-      const buttonBounds = button.getBoundingClientRect();
-      const buttonWidth = buttonBounds.width || 48;
-      const buttonHeight = buttonBounds.height || 48;
-      const normalTop = window.innerHeight - normalBottom - buttonHeight;
-      const normalLeft = window.innerWidth - 24 - buttonWidth;
-      const normalRight = window.innerWidth - 24;
-      const legalBounds = legalSection.getBoundingClientRect();
-      const overlapsHorizontally = normalLeft < legalBounds.right && normalRight > legalBounds.left;
-      const clearance = 16;
-
-      let nextBottom = normalBottom;
-      if (overlapsHorizontally && legalBounds.top < normalTop + clearance && legalBounds.bottom > 0) {
-        nextBottom = Math.max(normalBottom, window.innerHeight - legalBounds.top + clearance);
-        nextBottom = Math.min(nextBottom, Math.max(normalBottom, window.innerHeight - buttonHeight - clearance));
-      }
-
-      const activity = document.querySelector('.af-activity-page');
-      const main = document.querySelector('.af-main');
-      const footerObstacles = [...(footerRef?.current?.querySelectorAll('a, .footer-socials, .footer-bottom') || [])];
-      const headerObstacles = [...document.querySelectorAll('.af-header')];
-      const baseObstacles = [...document.querySelectorAll('.af-bottom'), ...footerObstacles, ...headerObstacles];
-      const isVisibleNode = node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden';
-      const toRects = nodes => nodes.filter(isVisibleNode).map(node => node.getBoundingClientRect());
-      const requiredNodes = activity
-        ? [...activity.querySelectorAll('button, a, summary, select, input, dialog[open], .af-export-menu[open], .zp-pagination-nav, .af-activity-table thead, .af-activity-log-head'), ...baseObstacles]
-        : [
-            ...(main?.querySelectorAll('.zp-card-actions-wrap, .zp-copy-error-note, .zp-link-reason, .zp-manual-copy, .zp-pagination-nav, .zp-ecosystem-link, .zp-ecosystem-hub, .zp-ecosystem-start, .zp-ecosystem-card, .zp-ecosystem-completion') || []),
-            ...baseObstacles,
-          ];
-      const requiredObstacles = toRects(requiredNodes);
-      const preferredNodes = activity
-        ? requiredNodes
-        : [...requiredNodes, ...(main?.querySelectorAll('.zp-earnings-box, .zp-product-title') || [])];
-      const preferredObstacles = activity ? requiredObstacles : toRects(preferredNodes);
-      const preferredStart = activity ? normalBottom : nextBottom;
-      let position = findFloatingPosition(
-        window.innerWidth,
-        window.innerHeight,
-        buttonWidth,
-        buttonHeight,
-        preferredStart,
-        preferredObstacles,
-      );
-      if (!activity && position.bottom === preferredStart && position.right === 24) {
-        // On very short narrow screens (e.g. 320x568), prioritize clearing actions and error text over secondary content.
-        const preferredHit = preferredObstacles.some(rect => {
-          const left = window.innerWidth - 24 - buttonWidth;
-          const top = window.innerHeight - preferredStart - buttonHeight;
-          return rect.bottom > 0 && rect.top < window.innerHeight && left < rect.right + 12 && left + buttonWidth > rect.left - 12 && top < rect.bottom + 12 && top + buttonHeight > rect.top - 12;
-        });
-        if (preferredHit) {
-          position = findFloatingPosition(
-            window.innerWidth,
-            window.innerHeight,
-            buttonWidth,
-            buttonHeight,
-            preferredStart,
-            requiredObstacles,
-          );
+    const displayed = node => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden';
+    const measure = () => {
+      dirty = false;
+      const css = getComputedStyle(button);
+      size = parseFloat(css.width);
+      // Computed scroll margins resolve safe-area env()/calc() without affecting layout.
+      edgeRight = parseFloat(css.scrollMarginRight);
+      edgeBottom = parseFloat(css.scrollMarginBottom);
+      blocked = [...document.querySelectorAll(BLOCKERS)].some(displayed);
+      const pinned = new WeakMap();
+      const isPinned = node => {
+        if (!node || node === document.body) return false;
+        if (!pinned.has(node)) pinned.set(node, /^(fixed|sticky)$/.test(getComputedStyle(node).position) || isPinned(node.parentElement));
+        return pinned.get(node);
+      };
+      staticRects = [];
+      pinnedNodes = [];
+      for (const node of document.querySelectorAll(OBSTACLES)) {
+        if (button.contains(node) || node === button || !displayed(node)) continue;
+        if (isPinned(node)) pinnedNodes.push(node);
+        else {
+          const r = node.getBoundingClientRect();
+          staticRects.push({ left: r.left + owner.scrollX, right: r.right + owner.scrollX, top: r.top + owner.scrollY, bottom: r.bottom + owner.scrollY, width: r.width, height: r.height });
         }
       }
-      nextBottom = position.bottom;
-      setRightOffset(current => current === position.right ? current : position.right);
-      setBottomOffset(current => current === null || Math.abs(current - nextBottom) > 0.5 ? nextBottom : current);
     };
     const update = () => {
-      setVisible(readPosition() > SHOW_AFTER);
-      if (!frame) frame = requestAnimationFrame(updatePosition);
+      frame = 0;
+      if (dirty) measure();
+      const top = owner.scrollY;
+      const viewportWidth = document.documentElement.clientWidth;
+      const viewportHeight = document.documentElement.clientHeight;
+      const height = root.scrollHeight;
+      ring.style.strokeDashoffset = String(100 * (1 - documentScrollProgress(top, height, root.clientHeight)));
+      if (top <= 1) scrolling.current = false;
+      let visible = top > SHOW_AFTER && !blocked;
+      if (visible) {
+        const obstacles = staticRects.filter(r => r.bottom > top && r.top < top + viewportHeight).map(r => ({ ...r, left: r.left - owner.scrollX, right: r.right - owner.scrollX, top: r.top - top, bottom: r.bottom - top }));
+        // Only fixed/sticky controls need fresh measurements on ordinary scroll frames.
+        obstacles.push(...pinnedNodes.map(node => node.getBoundingClientRect()));
+        const position = findFloatingPosition(viewportWidth, viewportHeight, size, size, edgeBottom, obstacles, edgeRight);
+        const left = viewportWidth - position.right - size;
+        const y = viewportHeight - position.bottom - size;
+        visible = !obstacles.some(r => left < r.right && left + size > r.left && y < r.bottom && y + size > r.top);
+        button.style.right = `${position.right}px`;
+        button.style.bottom = `${position.bottom}px`;
+        button.dataset.side = left < 100 ? 'left' : 'right';
+        button.dataset.tooltipBelow = y < 48 ? 'true' : 'false';
+      }
+      const value = visible ? 'true' : 'false';
+      if (button.dataset.visible !== value) {
+        button.dataset.visible = value;
+        button.tabIndex = visible ? 0 : -1;
+        button.setAttribute('aria-hidden', String(!visible));
+        if (!visible && document.activeElement === button) button.blur();
+      }
     };
-    const attach = () => {
-      owner.removeEventListener('scroll', update);
-      owner = getOwner();
-      owner.addEventListener('scroll', update, { passive: true });
-      update();
-    };
-
-    const resize = () => {
-      attach();
-      updatePosition();
-    };
-
-    attach();
-    media.addEventListener('change', attach);
-    window.addEventListener('resize', resize, { passive: true });
-    const observer = footerRef?.current && 'ResizeObserver' in window ? new ResizeObserver(updatePosition) : null;
-    observer?.observe(footerRef.current);
-    const legalSection = footerRef?.current?.querySelector('.footer-bottom');
-    if (legalSection) observer?.observe(legalSection);
-    const activity = document.querySelector('.af-activity-page');
-    const main = document.querySelector('.af-main');
-    const observedRoot = activity || main;
-    if (observedRoot) observer?.observe(observedRoot);
-    const mutations = observedRoot ? new MutationObserver(update) : null;
-    mutations?.observe(observedRoot, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'aria-expanded'] });
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const invalidate = () => { dirty = true; schedule(); };
+    const interrupt = event => { if (!button.contains(event.target)) scrolling.current = false; };
+    const observer = new ResizeObserver(invalidate);
+    observer.observe(document.body);
+    observer.observe(document.documentElement);
+    if (footerRef?.current) observer.observe(footerRef.current);
+    const mutations = new MutationObserver(records => {
+      if (records.some(record => !button.contains(record.target))) invalidate();
+    });
+    mutations.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['open', 'aria-expanded', 'aria-hidden', 'aria-modal', 'hidden', 'class', 'style'] });
+    owner.addEventListener('scroll', schedule, { passive: true });
+    owner.addEventListener('resize', invalidate, { passive: true });
+    owner.addEventListener('load', invalidate, true);
+    owner.addEventListener('animationend', invalidate, true);
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scrollend']) owner.addEventListener(event, interrupt, { passive: true });
+    schedule();
     return () => {
-      mutations?.disconnect();
-      owner.removeEventListener('scroll', update);
-      media.removeEventListener('change', attach);
-      window.removeEventListener('resize', resize);
-      observer?.disconnect();
+      observer.disconnect();
+      mutations.disconnect();
+      owner.removeEventListener('scroll', schedule);
+      owner.removeEventListener('resize', invalidate);
+      owner.removeEventListener('load', invalidate, true);
+      owner.removeEventListener('animationend', invalidate, true);
+      for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scrollend']) owner.removeEventListener(event, interrupt);
       cancelAnimationFrame(frame);
     };
   }, [location.key, scrollContainerRef, footerRef]);
 
-  const scrollToTop = () => {
-    const owner = window;
+  const scrollToTop = event => {
+    event.currentTarget.blur();
+    if (scrolling.current) return;
+    scrolling.current = true;
     window.dispatchEvent(new Event('zaylope:cancel-restoration'));
-    owner.scrollTo({ top: 0, left: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+    const owner = window;
+    owner.scrollTo({ top: 0, left: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
 
-  const button = (
-    <button
-      ref={buttonRef}
-      type="button"
-      className={`back-to-top${scrollContainerRef ? ' back-to-top-dashboard' : ''}`}
-      data-visible={visible ? 'true' : 'false'}
-      style={bottomOffset === null ? undefined : { '--back-to-top-bottom': `${bottomOffset}px`, right: `${rightOffset}px` }}
-      aria-label="Back to top"
-      title="Back to top"
-      tabIndex={visible ? 0 : -1}
-      onClick={event => {
-        // The control lives in the footer; releasing focus prevents the
-        // browser from keeping the footer in view while the owner scrolls.
-        event.currentTarget.blur();
-        scrollToTop();
-      }}
-    >
-      <ArrowUp size={20} strokeWidth={1.8} aria-hidden="true" />
-    </button>
-  );
-
+  const button = <button ref={buttonRef} type="button" className="back-to-top" data-visible="false"
+    aria-label="Back to top" aria-hidden="true" tabIndex={-1} onClick={scrollToTop}>
+    <svg className="back-to-top-ring" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+      <defs><linearGradient id={gradientId} x1="3" y1="45" x2="45" y2="3" gradientUnits="userSpaceOnUse">
+        <stop stopColor="var(--back-to-top-emerald)" /><stop offset="1" stopColor="var(--back-to-top-lime)" />
+      </linearGradient></defs>
+      <circle className="back-to-top-progress" cx="24" cy="24" r="21" pathLength="100" stroke={`url(#${gradientId})`} strokeWidth="2.5" strokeLinecap="round" strokeDasharray="100" strokeDashoffset="100" transform="rotate(-90 24 24)" />
+    </svg>
+    <ArrowUp className="back-to-top-arrow" size={22} strokeWidth={2.5} aria-hidden="true" />
+  </button>;
   return typeof document === 'undefined' ? button : createPortal(button, document.body);
 }

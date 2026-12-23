@@ -1,5 +1,8 @@
 import { Link } from 'react-router-dom';
+import CtaDecorativeWaves from '../../Components/CtaDecorativeWaves';
+import JoinZayloPeLabel from '../../Components/JoinZayloPeLabel';
 import Icon from './HowIcon';
+import { Coins, ShoppingBag } from 'lucide-react';
 import commerceArt from '../../assets/about-final-commerce.webp';
 import commerceArtSmall from '../../assets/about-final-commerce-640.webp';
 import HowProcess from './HowProcess';
@@ -12,16 +15,18 @@ export default function HowItWorksPage() {
       <div className="public-container how-hero-grid">
         <div className="how-hero-copy">
           <h1 id="how-title">Join. Share. <span>Track. Grow.</span></h1>
-          <p className="how-lead">Explore the intended ZayloPe journey, from membership to product sharing and potential earnings on orders that qualify under programme rules.</p>
+          <p className="how-lead">Join ZayloPe, discover products, share your affiliate links and earn rewards on eligible purchases.</p>
           <div className="zp-actions">
-            <Link className="zp-button zp-secondary" to={'/register'}>Explore Membership</Link>
-            <Link className="zp-button zp-primary" to={'/register'}>Get Started <Icon name="arrow" /></Link>
+            <Link className="zp-button zp-primary join-zaylope-action" to={'/register'}><JoinZayloPeLabel /></Link>
+            <Link className="zp-button zp-secondary" to={'/membership'}>Explore Membership <Icon name="arrow" strokeWidth={2.4} /></Link>
           </div>
         </div>
-        <img className="how-hero-art" src={commerceArt} srcSet={`${commerceArtSmall} 640w, ${commerceArt} 1200w`}
-          sizes="(max-width: 700px) 92vw, (max-width: 1024px) 48vw, 560px"
-          width="1200" height="900" loading="eager" fetchPriority="high" decoding="async"
-          alt="A ZayloPe phone surrounded by a product, shopping bags, a referral link and a wallet." />
+        <div className="how-hero-art-frame">
+          <img className="how-hero-art" src={commerceArt} srcSet={`${commerceArtSmall} 640w, ${commerceArt} 1200w`}
+            sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1024px) 46vw, 560px"
+            width="1200" height="900" loading="eager" fetchPriority="high" decoding="async"
+            alt="A ZayloPe phone surrounded by a product, shopping bags, a referral link and a wallet." />
+        </div>
       </div>
     </section>
 
@@ -38,14 +43,25 @@ export default function HowItWorksPage() {
     </section>
 
     <section className="how-next" aria-labelledby="how-next-title">
-      <div className="public-container how-next-inner">
-        <div>
-          <h2 id="how-next-title">Explore ZayloPe membership</h2>
-          <p>Review the current membership terms, then continue through the existing registration and verification flow.</p>
-        </div>
-        <div className="zp-actions">
-          <Link className="zp-button zp-lime" to={'/register'}>Explore Membership <Icon name="arrow" /></Link>
-          <Link className="zp-button how-register" to={'/register'}>Get Started</Link>
+      <div className="public-container how-next-shell">
+        <div className="how-next-inner">
+          <CtaDecorativeWaves className="how-next-waves" />
+          <ShoppingBag className="how-next-decoration how-next-decoration-top" size={20} strokeWidth={1.5} aria-hidden="true" />
+          <Coins className="how-next-decoration how-next-decoration-bottom" size={20} strokeWidth={1.5} aria-hidden="true" />
+          <div className="how-next-copy">
+            <p className="how-next-eyebrow">TAKE THE NEXT STEP</p>
+            <h2 id="how-next-title">Ready to become a ZayloPe member?</h2>
+            <p className="how-next-description">Explore membership benefits and start your journey.</p>
+          </div>
+          <div className="zp-actions how-next-actions">
+            <Link className="zp-button zp-lime how-next-primary" to={'/membership'}>
+              Explore Membership <Icon className="how-next-arrow" name="arrow" strokeWidth={2.5} />
+            </Link>
+            <Link className="zp-button how-register how-next-register join-zaylope-action" to={'/register'}>
+              <JoinZayloPeLabel />
+            </Link>
+          </div>
+          <small className="how-next-disclosure">Review membership terms before joining. Eligibility and programme conditions apply. Earnings are not guaranteed.</small>
         </div>
       </div>
     </section>

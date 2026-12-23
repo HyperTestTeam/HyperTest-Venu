@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Icon from './HomeIcon';
+import JoinZayloPeLabel from '../../Components/JoinZayloPeLabel';
 import { currency, membershipBenefits } from './HomeData';
 import './HomeSections.css';
 
@@ -61,7 +62,7 @@ export default function HomeHowItWorksSection() {
         <JourneyArt kind={kind}/><h3>{title}</h3><strong className="zp-journey-highlight">{highlight}</strong><p>{copy}</p>
       </article></div>
     </li>)}</ol>
-    <div className="zp-journey-cta"><Link className="zp-button zp-primary" to={'/register'}>Get Started <Icon name="arrow"/></Link><small>Illustrations show the journey; benefits and commissions are subject to eligibility.</small></div>
+    <div className="zp-journey-cta"><Link className="zp-button zp-primary join-zaylope-action" to={'/register'}><JoinZayloPeLabel /></Link><small>Illustrations show the journey; benefits and commissions are subject to eligibility.</small></div>
   </div></section>;
 }
 

@@ -1,10 +1,10 @@
 import useCopyLinkNotice from '../affiliate-links/useCopyLinkNotice';
-import CopyLinkNotice, { CopyLinkActivityAction } from '../affiliate-links/CopyLinkNotice';
+import CopyLinkNotice from '../affiliate-links/CopyLinkNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Suspense } from 'react';
-import { LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';
-import { routeLoadingKind } from '../../../Components/Loading/motionAssets';
+import ZayloPeLoader from '../../../Components/ZayloPeLoader';
+import getRouteLoadingMessage from '../../../Components/Loading/routeLoadingMessage';
 import AffiliateDialog from '../components/AffiliateDialog';
 import WelcomeModal from '../onboarding/WelcomeModal';
 import { useNotificationState } from '../notifications/notificationState';
@@ -47,10 +47,13 @@ export default function DashboardPreviewLayout() {
   const panelButton = useRef(null);
 
   useEffect(() => {
-    if (!toast) return undefined;
+    if (typeof toast !== 'string' || !toast) return undefined;
     const timer = setTimeout(() => setToast(''), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
+  const dismissCopyToast = useCallback(() => setToast(current => (
+    current && typeof current === 'object' ? '' : current
+  )), []);
 
   useEffect(() => {
     if (!panel) return undefined;
@@ -164,7 +167,7 @@ export default function DashboardPreviewLayout() {
                 <span className="af-status-dot" aria-hidden="true" />
                 Development preview: sample data only. Membership, payments, earnings, and account changes are not connected.
               </p>
-              <Suspense fallback={<LoadingFeedback scope="page" kind={routeLoadingKind(location.pathname)} label="Opening page…" />}>
+              <Suspense fallback={<ZayloPeLoader scope="content" label={getRouteLoadingMessage(location.pathname)} />}>
                 <Outlet key={location.pathname} context={outletContext} />
               </Suspense>
             </div>
@@ -189,7 +192,8 @@ export default function DashboardPreviewLayout() {
             </NavLink>
           ))}
       </nav>
-      {toast && <div role="status" className={`af-toast${typeof toast === 'object' ? ' af-copy-notice' : ''}`}>{typeof toast === 'string' ? toast : <><CopyLinkNotice />{toast.confirmed && <CopyLinkActivityAction />}</>}</div>}
+      {typeof toast === 'string' && toast && <div role="status" className="af-toast">{toast}</div>}
+      {typeof toast === 'object' && <CopyLinkNotice toast={toast} onDismiss={dismissCopyToast} />}
       {onboard !== null && <WelcomeModal onClose={() => setOnboard(null)} />}
     </div>
   );

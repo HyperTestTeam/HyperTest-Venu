@@ -2,7 +2,9 @@ import { BadgeCheck, BadgeIndianRupee, ClipboardCheck, CreditCard, Info, Link as
 import { Link } from 'react-router-dom';
 import affiliateArt from '../../assets/ecosystem-affiliate.webp';
 import affiliateArtSmall from '../../assets/ecosystem-affiliate-384.webp';
+import FinalRegistrationCta from '../../Components/FinalRegistrationCta';
 import BrandLogo from '../../Components/BrandLogo/BrandLogo';
+import JoinZayloPeLabel from '../../Components/JoinZayloPeLabel';
 import { FaqAccordion } from '../About/ClarityFaq';
 import Icon from '../Howitworkspage/HowIcon';
 const currency = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value);
@@ -13,9 +15,9 @@ import './MembershipPage.css';
 const fee = currency(membershipBenefits.fee);
 
 const highlights = [
-  { Icon: BadgeIndianRupee, title: fee, detail: 'Membership fee' },
-  { Icon: BadgeCheck, title: 'Membership access', detail: 'Under current membership terms' },
-  { Icon: ShieldCheck, title: 'OTP verification', detail: 'Choose mobile or email' },
+  { Icon: Wallet, title: fee, detail: 'Membership fee' },
+  { Icon: BadgeCheck, title: 'Member access', detail: 'Affiliate programme' },
+  { Icon: ShieldCheck, title: 'Email verification', detail: 'Secure OTP' },
 ];
 
 const benefits = [
@@ -50,7 +52,7 @@ const joiningSteps = [
   {
     Icon: ShieldCheck,
     title: 'Verify Account',
-    description: 'Verify your mobile number or email using OTP.',
+    description: 'Verify your email address using an OTP.',
   },
   {
     Icon: CreditCard,
@@ -89,7 +91,7 @@ const earningSteps = [
 const faqs = [
   {
     question: 'Who can apply for membership?',
-    answer: 'Complete a valid registration and verify either your mobile number or email address with an OTP. Additional affiliate programme eligibility conditions may apply.',
+    answer: 'Complete a valid registration and verify your email address with an OTP. Additional affiliate programme eligibility conditions may apply.',
   },
   {
     question: 'What is the membership fee and access period?',
@@ -121,11 +123,11 @@ const faqs = [
   },
 ];
 
-function MembershipCta({ label, dark = false, secondary = false }) {
+function MembershipCta({ label, dark = false, secondary = false, join = false }) {
   return (
     <div className="member-actions">
-      <Link className={`zp-button ${dark ? 'zp-lime' : 'zp-primary'}`} to={'/register'}>
-        {label} <Icon name="arrow" />
+      <Link className={`zp-button ${dark ? 'zp-lime' : 'zp-primary'}${join ? ' join-zaylope-action' : ''}`} to={'/register'}>
+        {join ? <JoinZayloPeLabel /> : <>{label} <Icon name="arrow" /></>}
       </Link>
       {secondary && (
         <Link className="zp-button zp-secondary" to={'/how-it-works'}>
@@ -142,28 +144,35 @@ export default function MembershipPage() {
       <section className="member-hero" aria-labelledby="member-title">
         <div className="public-container member-section member-hero-grid">
           <div className="member-hero-copy">
-            <p className="member-label">ZayloPe Membership</p>
+            <p className="member-label">ZAYLOPE MEMBERSHIP</p>
             <h1 id="member-title">One membership. More opportunities.</h1>
             <p className="member-lead">
-              A membership for people interested in sharing eligible products through ZayloPe's affiliate programme.
+              Discover products, share links and earn eligible rewards with ZayloPe.
             </p>
 
             <ul className="member-highlights" aria-label="Membership highlights">
               {highlights.map(({ Icon: HighlightIcon, title, detail }) => (
                 <li key={title}>
-                  <HighlightIcon size={20} strokeWidth={1.8} aria-hidden="true" />
+                  <HighlightIcon size={22} strokeWidth={2.2} aria-hidden="true" />
                   <span><strong>{title}</strong><small>{detail}</small></span>
                 </li>
               ))}
             </ul>
 
-            <div className="member-disclosure">
-              <p>
-                Eligibility and programme terms apply. Cancellation and refund terms are not published on the site; confirm them with support before paying. Review the final amount and currency in your payment order.
-              </p>
-              <a href="#membership-faq">Read membership FAQs</a>
-            </div>
             <MembershipCta label="Become a Member" secondary />
+            <div className="member-disclosure">
+              <p className="member-disclaimer">Eligibility and programme terms apply.</p>
+              <details className="member-terms">
+                <summary>Membership terms &amp; payment information</summary>
+                <div className="member-terms-content">
+                  <p>The current listed fee is {fee} for membership. Before paying, review the final amount, currency and access terms shown in your payment order.</p>
+                  <p>After OTP verification, the registration process opens Razorpay checkout. Review the amount and currency shown in your payment order before you pay. Registration is completed after payment is confirmed.</p>
+                  <p>Cancellation terms are not published on the site. Contact ZayloPe support using the details in the page footer to confirm applicable terms before paying.</p>
+                  <p>Refund terms are not published on the site. Please confirm the applicable terms with ZayloPe support before paying.</p>
+                </div>
+              </details>
+              <a href="#membership-faq">Membership terms &amp; FAQs</a>
+            </div>
           </div>
 
           <div className="member-art">
@@ -283,23 +292,17 @@ export default function MembershipPage() {
       <section className="member-faq-section" id="membership-faq" aria-labelledby="member-faq-title">
         <div className="public-container member-section member-faq-layout">
           <div className="member-faq-intro">
-            <h2 id="member-faq-title">Frequently asked questions</h2>
-            <p>Review the membership, payment and programme terms before you decide.</p>
+            <h2 id="member-faq-title">Membership terms &amp; FAQs</h2>
+            <p>Review the membership fee, payment, cancellation and refund terms before you decide.</p>
           </div>
           <FaqAccordion items={faqs} />
         </div>
       </section>
 
-      <section className="member-final" aria-labelledby="member-final-title">
-        <div className="public-container member-section">
-          <div>
-            <h2 id="member-final-title">Ready to start your journey?</h2>
-            <p>Review the terms, then continue when you are ready.</p>
-            <small>Eligibility and programme conditions apply. Earnings are not guaranteed.</small>
-          </div>
-          <MembershipCta label="Get Started" dark />
-        </div>
-      </section>
+      <FinalRegistrationCta
+        titleId="member-final-title"
+        additionalDisclosure="Earnings are not guaranteed."
+      />
     </main>
   );
 }

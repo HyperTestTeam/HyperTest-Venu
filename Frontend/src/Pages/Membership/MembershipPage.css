@@ -2,7 +2,7 @@
   --member-space: clamp(42px, 5vw, 64px);
   background: var(--zp-surface);
   color: var(--zp-ink);
-  font: 400 16px/1.6 var(--zp-font-body);
+  font: var(--zp-public-weight-body) 16px/1.6 var(--zp-font-body);
 }
 
 .membership-page .member-section { padding-block: var(--member-space); }
@@ -12,9 +12,10 @@
   line-height: 1.16;
   text-wrap: balance;
 }
-.membership-page h2 { font-size: clamp(28px, 3vw, 36px); letter-spacing: -.04em; }
-.membership-page h3 { font-size: 19px; font-weight: 700; letter-spacing: -.025em; }
-.membership-page p { color: var(--zp-text-secondary); text-wrap: pretty; }
+.membership-page h1 { font-weight: var(--zp-public-weight-hero); letter-spacing: var(--zp-public-spacing-hero); }
+.membership-page h2 { font-size: clamp(28px, 3vw, 36px); font-weight: var(--zp-public-weight-section); letter-spacing: var(--zp-public-spacing-section); }
+.membership-page h3 { font-size: 19px; font-weight: var(--zp-public-weight-card); letter-spacing: normal; }
+.membership-page p { color: var(--zp-text-secondary); font-weight: var(--zp-public-weight-body); letter-spacing: normal; text-wrap: pretty; }
 .membership-page a:focus-visible {
   outline: 3px solid var(--zp-accent-text);
   outline-offset: 4px;
@@ -25,61 +26,74 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(32px, 5vw, 72px);
-  padding-block: clamp(40px, 5vw, 68px);
+  gap: clamp(32px, 3.2vw, 48px);
+  padding-block: 32px;
 }
 .membership-page .member-hero-copy { min-width: 0; }
 .membership-page .member-label {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  margin-bottom: 14px;
-  padding: 4px 11px;
-  border: 1px solid var(--zp-border);
-  border-radius: 999px;
-  background: var(--zp-warm);
-  color: var(--zp-accent-text) !important;
+  margin: 0 0 8px;
+  color: var(--zp-accent-text);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: .025em;
+  letter-spacing: .08em;
 }
 .membership-page .member-hero h1 {
-  max-width: 17ch;
-  font-size: clamp(36px, 4.5vw, 58px);
-  letter-spacing: -.05em;
+  max-width: 19ch;
+  font-size: clamp(32px, 4vw, 64px);
+  line-height: 1.12;
+  letter-spacing: var(--zp-public-spacing-hero);
 }
 .membership-page .member-lead {
   max-width: 52ch;
   margin-top: 16px;
-  font-size: clamp(16px, 1.4vw, 18px);
-  line-height: 1.65;
+  font-size: clamp(17px, 1.3vw, 18px);
+  line-height: 1.55;
 }
 .membership-page .member-highlights {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 12px;
-  margin-top: 26px;
+  margin-top: 20px;
   list-style: none;
 }
 .membership-page .member-highlights li {
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--zp-border);
+  padding: 14px 12px;
+  border: 1px solid var(--zp-border);
+  border-radius: 12px;
+  background: var(--zp-warm);
   color: var(--zp-forest);
 }
-.membership-page .member-highlights li > svg { flex: 0 0 20px; margin-top: 2px; color: var(--zp-accent-text); }
+.membership-page .member-highlights li > svg { flex: 0 0 22px; color: var(--zp-accent-text); }
 .membership-page .member-highlights li span { display: grid; gap: 2px; min-width: 0; }
-.membership-page .member-highlights strong { font-size: 13px; line-height: 1.35; }
-.membership-page .member-highlights small { color: var(--zp-text-secondary); font-size: 11px; line-height: 1.45; }
+.membership-page .member-highlights strong { font-size: 14px; font-weight: 700; line-height: 1.35; }
+.membership-page .member-highlights small { color: var(--zp-text-secondary); font-size: 12px; line-height: 1.4; }
 .membership-page .member-disclosure {
-  margin-top: 19px;
-  padding-top: 14px;
-  border-top: 1px solid var(--zp-border);
+  margin-top: 12px;
 }
-.membership-page .member-disclosure p { max-width: 68ch; font-size: 12px; line-height: 1.6; }
+.membership-page .member-disclaimer { max-width: 68ch; margin: 0; font-size: 13px; line-height: 1.5; }
+.membership-page .member-terms {
+  margin-top: 8px;
+  border: 1px solid var(--zp-border);
+  border-radius: 12px;
+  background: var(--zp-warm);
+}
+.membership-page .member-terms summary {
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--zp-forest);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.membership-page .member-terms summary::marker { color: var(--zp-accent-text); }
+.membership-page .member-terms[open] summary { border-bottom: 1px solid var(--zp-border); }
+.membership-page .member-terms-content { padding: 0 12px 12px; text-align: left; }
+.membership-page .member-terms-content p { margin-top: 8px; font-size: 13px; line-height: 1.5; }
 .membership-page .member-disclosure a {
   display: inline-flex;
   align-items: center;
@@ -90,7 +104,7 @@
   font-weight: 700;
   text-underline-offset: 4px;
 }
-.membership-page .member-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 15px; }
+.membership-page .member-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 20px; }
 .membership-page .zp-button { min-height: 48px; font-size: 14px; }
 
 .membership-page .member-art {
@@ -98,6 +112,7 @@
   isolation: isolate;
   width: min(100%, 560px);
   aspect-ratio: 1.62;
+  align-self: start;
   justify-self: end;
   overflow: hidden;
   border-radius: 20px;
@@ -144,8 +159,8 @@
 .membership-page .member-pass-terms span { color: #d3ecd8; font-size: clamp(11px, .9vw, 12px); }
 .membership-page .member-pass-terms strong {
   color: white;
-  font: 700 clamp(22px, 3vw, 34px)/1.05 var(--zp-font-heading);
-  letter-spacing: -.045em;
+  font: var(--zp-public-weight-value) clamp(22px, 3vw, 34px)/1.05 var(--zp-font-heading);
+  letter-spacing: normal;
 }
 .membership-page .member-pass-terms b { color: #e5f1db; font-size: clamp(12px, 1vw, 13px); }
 
@@ -360,7 +375,7 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.membership-page .member-flow-title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }
+.membership-page .member-flow-title { margin: 0; font-size: 18px; font-weight: var(--zp-public-weight-card); line-height: 1.35; letter-spacing: normal; }
 .membership-page .member-flow li > p { margin-top: 8px; color: var(--zp-muted); font-size: 14px; line-height: 1.6; }
 .membership-page .member-earnings-note {
   display: flex;
@@ -382,21 +397,6 @@
 .membership-page .member-faq-layout .clarity-item h3 button { min-height: 58px; padding: 13px 17px; }
 .membership-page .member-faq-layout .clarity-answer { padding: 0 17px 17px; }
 .membership-page .member-faq-layout .clarity-item h3 button:focus-visible { outline: 3px solid var(--zp-accent-text); outline-offset: 3px; }
-
-.membership-page .member-final { background: var(--zp-forest); }
-.membership-page .member-final .member-section {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding-block: 38px;
-}
-.membership-page .member-final h2 { color: white; }
-.membership-page .member-final p, .membership-page .member-final small { color: var(--zp-on-dark-muted); }
-.membership-page .member-final p { margin-top: 8px; }
-.membership-page .member-final small { display: block; margin-top: 6px; font-size: 13px; }
-.membership-page .member-final .member-actions { margin: 0; }
-.membership-page .member-final a:focus-visible { outline-color: var(--zp-lime); }
 
 @media (max-width: 1100px) {
   .membership-page .member-benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -440,11 +440,14 @@
   .membership-page .member-timeline h3 { align-self: end; font-size: 20px; }
   .membership-page .member-timeline p { align-self: start; max-width: 60ch; margin-top: 5px; font-size: 15px; }
   .membership-page .member-join-cta { margin-top: 26px; }
-  .membership-page .member-hero-grid { padding-block: 36px 42px; }
-  .membership-page .member-hero h1 { max-width: 18ch; font-size: clamp(28px, 7.8vw, 42px); }
-  .membership-page .member-highlights { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 20px; }
-  .membership-page .member-highlights li { padding-block: 10px; }
-  .membership-page .member-disclosure { margin-top: 12px; }
+  .membership-page .member-hero-grid { padding-block: 24px; }
+  .membership-page .member-hero-copy { text-align: center; }
+  .membership-page .member-hero h1 { margin-inline: auto; }
+  .membership-page .member-lead { margin-inline: auto; }
+  .membership-page .member-highlights { width: min(100%, 420px); margin-inline: auto; text-align: left; }
+  .membership-page .member-actions { justify-content: center; }
+  .membership-page .member-highlights { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .membership-page .member-highlights li { padding: 12px 14px; }
   .membership-page .member-benefits { gap: 12px; }
   .membership-page .member-earnings-inner { padding-block: 40px; }
   .membership-page .member-earnings-heading { margin-bottom: 26px; }
@@ -452,8 +455,6 @@
   .membership-page .member-flow li { padding: 18px; }
   .membership-page .member-flow-topline { margin-bottom: 14px; }
   .membership-page .member-earnings-note { margin-top: 16px; }
-  .membership-page .member-final .member-section { align-items: flex-start; flex-direction: column; padding-block: 34px; }
-  .membership-page .member-final .member-actions { width: 100%; }
 }
 
 @media (max-width: 520px) {

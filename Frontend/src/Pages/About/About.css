@@ -1,12 +1,12 @@
-/* Connected Commerce uses the public site's existing Manrope / Inter and green tokens. */
-.about-page { background: var(--zp-warm); color: var(--zp-ink); font: 400 16px/1.75 var(--zp-font-body); }
+/* Connected Commerce uses the shared public typography and green tokens. */
+.about-page { background: var(--zp-warm); color: var(--zp-ink); font: var(--zp-public-weight-body) 16px/1.75 var(--zp-font-body); }
 .about-page main { outline: none; }
 .about-container { width: min(var(--zp-container), calc(100% - 96px)); margin-inline: auto; }
 .about-page h1, .about-page h2, .about-page h3 { font-family: var(--zp-font-heading); text-wrap: balance; }
-.about-page h1 { font-size: clamp(36px, 4.2vw, 58px); font-weight: 700; line-height: 1.12; letter-spacing: -.035em; }
-.about-page h2 { font-size: var(--about-heading-size); line-height: 1.2; letter-spacing: -.045em; }
-.about-page h3 { font-size: 21px; line-height: 1.35; letter-spacing: -.025em; }
-.about-page p { color: var(--zp-text-secondary); text-wrap: pretty; }
+.about-page h1 { font-size: clamp(36px, 4.2vw, 58px); font-weight: var(--zp-public-weight-hero); line-height: 1.12; letter-spacing: var(--zp-public-spacing-hero); }
+.about-page h2 { font-size: var(--about-heading-size); font-weight: var(--zp-public-weight-section); line-height: 1.2; letter-spacing: var(--zp-public-spacing-section); }
+.about-page h3 { font-size: 21px; font-weight: var(--zp-public-weight-card); line-height: 1.35; letter-spacing: normal; }
+.about-page p { color: var(--zp-text-secondary); font-weight: var(--zp-public-weight-body); letter-spacing: normal; text-wrap: pretty; }
 .about-page h1 span, .about-page h2 span { color: var(--zp-forest); }
 .about-page svg { width: 24px; height: 24px; flex-shrink: 0; }
 .about-page .about-brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 7px; background: #008a5c; color: #fff; font: 800 17px/1 var(--zp-font-heading); }
@@ -228,7 +228,7 @@
 .about-reason { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; }
 .about-reason > div > p:not(.about-eyebrow) { margin-top: 22px; max-width: 520px; }
 .about-reason-story { padding-left: 32px; border-left: 2px solid var(--zp-emerald); }
-.about-reason-story .about-reason-statement { margin-top: 0 !important; color: var(--zp-forest); font: 600 clamp(21px, 2vw, 28px)/1.5 var(--zp-font-heading); letter-spacing: -.025em; }
+.about-reason-story .about-reason-statement { margin-top: 0 !important; color: var(--zp-forest); font: var(--zp-public-weight-body) clamp(21px, 2vw, 28px)/1.5 var(--zp-font-heading); letter-spacing: normal; }
 .about-reason-statement span { color: var(--zp-accent-text); }
 .about-section-top .about-approval-note { display: inline-block; margin-top: 16px; padding: 7px 12px; border: 1px solid var(--zp-control-border); border-radius: 6px; font-size: 12px; color: var(--zp-forest); }
 .about-platforms { display: grid; grid-template-columns: 1fr 84px 1fr; align-items: center; margin: 0; }
@@ -251,7 +251,7 @@
 .about-journey-visual { padding: 32px; background: var(--zp-warm); border-radius: 12px; color: var(--zp-forest); }
 .about-journey-visual > span { display: block; margin-bottom: 28px; font: 500 14px var(--zp-font-body); color: var(--zp-accent-text); }
 .about-journey-visual > svg { width: 72px; height: 72px; stroke-width: 1.25; }
-.about-journey-visual p { margin-top: 24px; color: var(--zp-forest); font: 600 21px/1.4 var(--zp-font-heading); }
+.about-journey-visual p { margin-top: 24px; color: var(--zp-forest); font: var(--zp-public-weight-body) 21px/1.4 var(--zp-font-heading); letter-spacing: normal; }
 .about-journey-detail h3 { font-size: 28px; margin-bottom: 20px; }
 .about-journey-detail .about-journey-condition { display: flex; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--zp-border); font-size: 14px; }
 .about-journey-condition svg { width: 18px; height: 18px; color: var(--zp-accent-text); margin-top: 3px; }

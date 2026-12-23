@@ -213,16 +213,16 @@ test('AuthGate blocks premature /login mount during restoration and shows unifie
     const initializing = renderToString(React.createElement(SessionShell, { status: 'INITIALIZING' }));
     assert.match(initializing, /aria-busy="true"/);
     assert.match(initializing, /role="status"/);
-    assert.match(initializing, /aria-label="Preparing your workspace\.\.\."/);
+    assert.match(initializing, /Preparing your workspace…/);
     assert.doesNotMatch(initializing, /Opening ZayloPe|Still connecting|zp-app-loading-hint/);
-    assert.match(initializing, /zp-app-loading-dots/);
-    assert.match(initializing, /zp-brand-logo/);
+    assert.match(initializing, /zp-brand-loader-ring/);
+    assert.match(initializing, /zp-brand-loader-icon/);
 
     const signingIn = renderToString(React.createElement(SessionShell, { initializationReason: 'sign-in' }));
-    assert.match(signingIn, /aria-label="Preparing your workspace\.\.\."/);
+    assert.match(signingIn, /Preparing your workspace…/);
 
     const signingOut = renderToString(React.createElement(SessionShell, { status: 'LOGGING_OUT' }));
-    assert.match(signingOut, /aria-label="Signing out\.\.\."/);
+    assert.match(signingOut, /Signing out…/);
 
     const unavailable = renderToString(React.createElement(SessionShell, { unavailable: true }));
     assert.match(unavailable, /aria-busy="false"/);

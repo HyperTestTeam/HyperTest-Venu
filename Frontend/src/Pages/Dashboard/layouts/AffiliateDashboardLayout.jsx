@@ -1,8 +1,9 @@
 import useCopyLinkNotice from '../affiliate-links/useCopyLinkNotice';
 import { Suspense } from 'react';
-import { AppLoading, LoadingFeedback } from '../../../Components/Loading/LoadingFeedback';
-import { routeLoadingKind } from '../../../Components/Loading/motionAssets';
-import CopyLinkNotice, { CopyLinkActivityAction } from '../affiliate-links/CopyLinkNotice';
+import { AppLoading } from '../../../Components/Loading/LoadingFeedback';
+import ZayloPeLoader from '../../../Components/ZayloPeLoader';
+import getRouteLoadingMessage from '../../../Components/Loading/routeLoadingMessage';
+import CopyLinkNotice from '../affiliate-links/CopyLinkNotice';
 import { authSession } from '../../../auth/session.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -70,7 +71,14 @@ export default function AffiliateDashboardLayout() {
       navigate(ROUTES.login, { replace: true });
     }
   }, [hasToken, navigate]);
-  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(''), 4000); return () => clearTimeout(id); }, [toast]);
+  useEffect(() => {
+    if (typeof toast !== 'string' || !toast) return undefined;
+    const id = setTimeout(() => setToast(''), 4000);
+    return () => clearTimeout(id);
+  }, [toast]);
+  const dismissCopyToast = useCallback(() => setToast(current => (
+    current && typeof current === 'object' ? '' : current
+  )), []);
   useEffect(() => {
     if (!panel) return;
     const outside = e => {
@@ -180,7 +188,7 @@ export default function AffiliateDashboardLayout() {
           )}
           <main id="affiliate-main" className="af-main" tabIndex={-1} ref={main}>
             <div className="af-page-content">
-              <Suspense fallback={<LoadingFeedback scope="page" kind={routeLoadingKind(location.pathname)} label="Opening page…" />}>
+              <Suspense fallback={<ZayloPeLoader scope="content" label={getRouteLoadingMessage(location.pathname)} />}>
                 <Outlet key={location.pathname} context={outletContext} />
               </Suspense>
             </div>
@@ -210,7 +218,8 @@ export default function AffiliateDashboardLayout() {
             </NavLink>
           ))}
       </nav>
-      {toast && <div role="status" className={`af-toast${typeof toast === 'object' ? ' af-copy-notice' : ''}`}>{typeof toast === 'string' ? toast : <><CopyLinkNotice />{toast.confirmed && <CopyLinkActivityAction />}</>}</div>}
+      {typeof toast === 'string' && toast && <div role="status" className="af-toast">{toast}</div>}
+      {typeof toast === 'object' && <CopyLinkNotice toast={toast} onDismiss={dismissCopyToast} />}
       {welcomeVisible && <WelcomeModal key={`${auth.token}:${auth.email}:${routeKey}`} onClose={welcome.onDismiss} onOpened={welcome.onOpened} variant={onboard.kind === 'manual' ? 'registration' : onboard.kind} restoreFocusTo={onboard.kind === 'manual' ? null : main} />}
     </div>
   );

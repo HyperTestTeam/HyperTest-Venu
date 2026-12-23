@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import JourneyArtwork from '../About/JourneyArtwork';
+import JoinZayloPeLabel from '../../Components/JoinZayloPeLabel';
 import Icon from './HowIcon';
 import { howSteps as steps } from './howSteps';
 
@@ -30,7 +31,7 @@ export default function HowProcess() {
   return <>
     <section className="how-process" aria-labelledby="how-process-title">
       <div className="public-container">
-        <h2 className="how-process-title" id="how-process-title">A considered path from membership to earnings</h2>
+        <h2 className="how-process-title" id="how-process-title">How ZayloPe Works</h2>
 
         <div className="how-stepper">
           <div className="how-step-tabs" role="tablist" aria-label="How ZayloPe works">
@@ -89,7 +90,7 @@ export default function HowProcess() {
               <div className="how-step-copy-main">
                 <h3>{currentStep.title}</h3>
                 <p>{currentStep.copy}</p>
-                {active === 0 && <Link className="how-membership-link" to={'/register'}>
+                {active === 0 && <Link className="how-membership-link" to={'/membership'}>
                   Explore Membership <Icon name="arrow" />
                 </Link>}
               </div>
@@ -103,8 +104,8 @@ export default function HowProcess() {
                   Previous Step
                 </button>
                 {active === steps.length - 1
-                  ? <Link className="how-step-button how-next" to={'/register'}>
-                    Get Started <Icon name="arrow" />
+                  ? <Link className="how-step-button how-next join-zaylope-action" to={'/register'}>
+                    <JoinZayloPeLabel />
                   </Link>
                   : <button
                     type="button"

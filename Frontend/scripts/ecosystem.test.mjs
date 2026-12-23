@@ -38,7 +38,7 @@ test('ZayloPeEcosystem links to verified routes, uses decorative empty alt, and 
   }
   assert.match(component, /<SectionHeader title="Explore ZayloPe" \/>/);
   assert.doesNotMatch(component, /The ZayloPe Ecosystem/);
-  assert.match(component, /Discover\. Share\. Earn\. Grow\./);
+  assert.match(component, /Discover products\. Share links\. Earn commission\./);
   assert.match(component, /BrandLogo linked=\{false\}/);
   assert.match(component, /alt=""/);
   assert.match(component, /aria-hidden="true"/);

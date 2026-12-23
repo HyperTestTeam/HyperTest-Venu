@@ -1,32 +1,51 @@
 import { Link } from 'react-router-dom';
-import { MotionArtwork } from '../../../../Components/Loading/LoadingFeedback';
+import {
+  AlertCircle,
+  BadgePercent,
+  PackageOpen,
+  Share2,
+  Sparkles,
+  TrendingUp,
+  Zap,
+} from 'lucide-react';
 import { affiliatePath } from '../../DashboardCompat';
 import './product-loading.css';
 
 const COLLECTION_COPY = {
   trending: {
+    Icon: TrendingUp,
     emptyTitle: 'No trending products right now',
     emptyDescription: 'Explore Zaylo Store to discover active products you can share.',
     tone: 'mint',
   },
+  'new-arrivals': {
+    Icon: Sparkles,
+    emptyTitle: 'No new arrivals right now',
+    emptyDescription: 'Fresh additions will appear here as new products are published.',
+    tone: 'mint',
+  },
   'flash-deals': {
+    Icon: Zap,
     emptyTitle: 'No flash deals right now',
-    emptyDescription: 'No active flash deals are running at the moment. Explore Zaylo Store for all products.',
+    emptyDescription: 'No active flash deals are running at the moment. Explore the store for all products.',
     tone: 'neutral',
   },
   'most-shared': {
-    emptyTitle: 'No most shared deals yet',
-    emptyDescription: 'No products have sharing counts yet. Explore Zaylo Store to start sharing.',
+    Icon: Share2,
+    emptyTitle: 'No shared deals yet',
+    emptyDescription: 'Explore products and start sharing your affiliate links.',
     unsupportedTitle: 'Sharing rankings unavailable',
-    unsupportedDescription: 'Live sharing statistics are not provided by the catalog yet. Explore Zaylo Store to browse products.',
+    unsupportedDescription: 'Live sharing statistics are not provided by the catalog yet. Explore the store to browse products.',
     tone: 'mint',
   },
   'top-deals': {
+    Icon: BadgePercent,
     emptyTitle: 'No top deals today',
-    emptyDescription: 'No qualifying top deals are active today. Explore Zaylo Store to browse all products.',
+    emptyDescription: 'No qualifying top deals are active today. Explore the store to browse all products.',
     tone: 'neutral',
   },
   store: {
+    Icon: PackageOpen,
     emptyTitle: 'No products available',
     emptyDescription: 'There are no active products in the store right now. Please check back later.',
     tone: 'mint',
@@ -42,6 +61,7 @@ export default function CollectionComingSoon({
   const config = COLLECTION_COPY[collection] || COLLECTION_COPY.store;
   const isError = variant === 'error';
   const isUnsupported = variant === 'unsupported';
+  const Icon = isError ? AlertCircle : (config.Icon || PackageOpen);
   const title = isError
     ? 'Products temporarily unavailable'
     : isUnsupported
@@ -62,7 +82,9 @@ export default function CollectionComingSoon({
       data-collection={collection}
       data-state={variant}
     >
-      <MotionArtwork kind={isError ? 'error' : 'noProducts'} size={64} />
+      <span className="zp-coming-soon-icon" aria-hidden="true">
+        <Icon size={22} strokeWidth={2.2} />
+      </span>
       <div className="zp-coming-soon-copy">
         <h3>{title}</h3>
         <p>{description}</p>
@@ -74,7 +96,7 @@ export default function CollectionComingSoon({
       )}
       {showStoreAction && (
         <Link className="zp-coming-soon-action" to={affiliatePath('store')}>
-          Explore Zaylo Store
+          Explore store
         </Link>
       )}
     </div>

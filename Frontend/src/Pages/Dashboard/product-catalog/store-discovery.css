@@ -1,6 +1,6 @@
 .zs-store { container: store / inline-size; min-width: 0; display: flex; flex-direction: column; gap: 0; }
 .zs-heading { display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 6px; margin: 0 0 20px; width: 100%; }
-.zs-heading h1 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; margin: 0; padding: 0; letter-spacing: -.025em; text-align: left; }
+.zs-heading h1 { font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; line-height: 1.2; margin: 0; padding: 0; letter-spacing: normal; text-align: left; }
 .zs-heading p { color: var(--af-muted, #61736a); margin: 0; padding: 0; font-size: 15px; line-height: 1.45; max-width: 60ch; text-align: left; }
 .zs-proposal-note { color: var(--af-muted, #61736a); font-size: 11px; margin: 12px 0 18px; }
 .zs-search-row { margin-top: 16px; }
@@ -86,7 +86,7 @@
   background: #e9f5ef;
   border-color: var(--af-green, #007c59);
   color: #006644;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .af-app .zs-subcategories button {
@@ -116,7 +116,7 @@
   background: #e9f5ef;
   border-color: var(--af-green, #007c59);
   color: #006644;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .zs-cat-label,
@@ -138,7 +138,7 @@
   color: #365244;
   font-size: 11px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   line-height: 1;
 }
 .af-app .zs-categories button[aria-pressed=true] .zs-cat-count,
@@ -239,7 +239,7 @@
   min-height: 32px;
   padding: 2px 6px;
   color: var(--zp-forest, #083d31);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .zs-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--af-border, #e3e9e5); padding: 14px 0 14px; }
@@ -279,7 +279,7 @@
   line-height: 1.4;
   font-weight: 500;
   color: var(--af-muted, #61736a);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .zp-pagination-list {
   display: flex;
@@ -310,7 +310,7 @@
   background: var(--zp-surface, #fff);
   color: var(--zp-ink, #142820);
   font: 600 13.5px/1 var(--zp-font-body, sans-serif);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 .af-app .zp-page-nav-btn {
@@ -462,7 +462,7 @@ dialog.af-dialog.zs-filter-dialog .zs-filter-section summary {
   justify-content: space-between;
   gap: 12px;
   min-height: 48px;
-  font-weight: 650;
+  font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
@@ -495,7 +495,7 @@ dialog.af-dialog.zs-filter-dialog .zs-subcategory-group legend {
   max-width: 100%;
   padding: 0;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--af-muted, #61736a);
   overflow-wrap: anywhere;
 }
@@ -539,7 +539,7 @@ dialog.af-dialog.zs-filter-dialog .zs-facet-count {
   color: var(--af-muted, #61736a);
   font-size: 12px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   text-align: right;
   flex: none;
 }
@@ -700,7 +700,7 @@ dialog.af-dialog.zs-filter-dialog .zs-discount-chip[aria-pressed=true] {
   background: #e9f5ef;
   border-color: var(--af-green, #007c59);
   color: #006644;
-  font-weight: 650;
+  font-weight: 600;
 }
 dialog.af-dialog.zs-filter-dialog .zs-chip-count {
   display: inline-flex;
@@ -929,7 +929,7 @@ dialog.af-dialog.zs-all-categories-dialog[open] {
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .zs-discovery-toolbar {
   position: relative;
@@ -1164,7 +1164,7 @@ dialog.af-dialog.zs-all-categories-dialog[open] {
   font-size: 12.5px;
   line-height: 1.2;
   text-align: right;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   white-space: nowrap;
 }
 .af-app .zs-category-option.is-selected .zs-menu-count,

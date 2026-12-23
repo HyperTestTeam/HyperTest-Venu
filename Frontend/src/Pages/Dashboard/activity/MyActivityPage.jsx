@@ -65,7 +65,7 @@ function ActivityKpiCard({ label, icon: Icon, tone = 'green', value, helper, loa
   return (
     <article className="af-activity-kpi" aria-describedby={descriptionId}>
       <span className={`af-kpi-icon af-kpi-icon-${tone}`} aria-hidden="true">
-        <Icon size={18} strokeWidth={1.75} />
+        <Icon size={20} strokeWidth={2.1} />
       </span>
       <div className="af-kpi-body">
         <small>{label}</small>
@@ -78,32 +78,135 @@ function ActivityKpiCard({ label, icon: Icon, tone = 'green', value, helper, loa
   );
 }
 
+const DONUT_COLORS = ['#007c59', '#1d68b8', '#6d4aff', '#d97706', '#0f766e', '#64748b'];
+
+function buildCategoryBreakdown(links = []) {
+  const counts = new Map();
+  let hasKnownCategory = false;
+  for (const link of links) {
+    const raw = typeof link?.productCategory === 'string' ? link.productCategory.trim() : '';
+    const isUnknown = !raw || /^unavailable$/i.test(raw);
+    const label = isUnknown ? 'Unknown category' : raw;
+    if (!isUnknown) hasKnownCategory = true;
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  const total = links.length;
+  const rows = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([label, count], index) => ({
+      label,
+      count,
+      pct: total > 0 ? Math.round((count / total) * 1000) / 10 : 0,
+      color: DONUT_COLORS[index % DONUT_COLORS.length],
+    }));
+  return { total, rows, hasKnownCategory };
+}
+
+function LinksByCategoryDonut({ links }) {
+  const { total, rows } = useMemo(() => buildCategoryBreakdown(links), [links]);
+  const radius = 56;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <section className="af-panel af-activity-donut" aria-labelledby="af-donut-heading">
+      <div className="af-activity-section-heading">
+        <div>
+          <h2 id="af-donut-heading">Links by category</h2>
+          <p>Distribution of saved links in this period</p>
+        </div>
+      </div>
+      <div className="af-donut-layout">
+        <div className="af-donut-ring-wrap">
+          <svg
+            className="af-donut-svg"
+            viewBox="0 0 144 144"
+            role="img"
+            aria-label={`Links by category: ${total} total saved links`}
+          >
+            <circle cx="72" cy="72" r={radius} fill="none" stroke="#edf2ee" strokeWidth="18" />
+            {rows.map(row => {
+              const seg = total > 0 ? (row.count / total) * circumference : 0;
+              const dashArray = `${seg} ${circumference}`;
+              const dashOffset = -offset;
+              offset += seg;
+              return (
+                <circle
+                  key={row.label}
+                  cx="72"
+                  cy="72"
+                  r={radius}
+                  fill="none"
+                  stroke={row.color}
+                  strokeWidth="18"
+                  strokeDasharray={dashArray}
+                  strokeDashoffset={dashOffset}
+                  transform="rotate(-90 72 72)"
+                >
+                  <title>{`${row.label}: ${row.count} (${row.pct}%)`}</title>
+                </circle>
+              );
+            })}
+          </svg>
+          <div className="af-donut-center" aria-hidden="true">
+            <strong>{total.toLocaleString('en-IN')}</strong>
+            <span>{total === 1 ? 'link' : 'links'}</span>
+          </div>
+        </div>
+        <ul className="af-donut-legend">
+          {rows.map(row => (
+            <li key={row.label}>
+              <span className="af-donut-swatch" style={{ backgroundColor: row.color }} aria-hidden="true" />
+              <span className="af-donut-label" title={row.label}>{row.label}</span>
+              <span className="af-donut-metric">
+                <strong>{row.count}</strong>
+                <small>{row.pct}%</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 function LinksCreatedTrend({ links, period, customRange, loading, error }) {
   const trend = useMemo(() => buildLinksCreatedTrend(links, period, customRange), [links, period, customRange]);
   const { ticks, ceiling } = getTrendScale(trend.points.map(point => point.value));
   const chartRef = useRef(null);
-  const [chartWidth, setChartWidth] = useState(720);
+  const [chartWidth, setChartWidth] = useState(640);
   useEffect(() => {
     const node = chartRef.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(entries => setChartWidth(Math.max(220, entries[0].contentRect.width)));
+    const observer = new ResizeObserver(entries => setChartWidth(Math.max(240, entries[0].contentRect.width - 40)));
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const plot = { left: 24, top: 12, width: chartWidth - 48, height: 180 };
-  const slot = plot.width / Math.max(1, trend.points.length);
-  const barWidth = Math.min(56, slot * 0.64);
-  const labelStep = Math.max(1, Math.ceil(trend.points.length / Math.max(2, Math.floor(plot.width / 85))));
+  const plot = { left: 30, top: 14, width: Math.max(160, chartWidth - 46), height: 148 };
+  const count = trend.points.length;
+  const xFor = index => (count <= 1 ? plot.left + plot.width / 2 : plot.left + (index / (count - 1)) * plot.width);
+  const yFor = value => plot.top + plot.height * (1 - value / Math.max(1, ceiling));
+  const linePoints = trend.points.map((point, index) => `${xFor(index)},${yFor(point.value)}`).join(' ');
+  const areaPath = count > 0
+    ? `M ${xFor(0)},${plot.top + plot.height} L ${trend.points.map((point, index) => `${xFor(index)},${yFor(point.value)}`).join(' L ')} L ${xFor(count - 1)},${plot.top + plot.height} Z`
+    : '';
+  const labelStep = Math.max(1, Math.ceil(count / Math.max(2, Math.floor(plot.width / 82))));
   const rangeLabel = trend.granularity === 'hour' ? 'Today, by hour'
     : trend.granularity === 'day' ? 'Daily'
       : trend.granularity === 'week' ? 'Weekly'
         : trend.granularity === 'year' ? 'Yearly' : 'Monthly';
-  const chartSummary = `${trend.totalDatedLinks} saved links with valid saved timestamps in the selected period, grouped ${trend.granularity === 'hour' ? 'by hour' : trend.granularity === 'day' ? 'by day' : trend.granularity === 'week' ? 'by week' : trend.granularity === 'year' ? 'by year' : 'by month'}.`;
+  const chartSummary = `${trend.totalDatedLinks} saved links in this period, grouped ${trend.granularity === 'hour' ? 'by hour' : trend.granularity === 'day' ? 'by day' : trend.granularity === 'week' ? 'by week' : trend.granularity === 'year' ? 'by year' : 'by month'}.`;
 
   return (
     <section ref={chartRef} className="af-panel af-activity-trend" aria-labelledby="af-trend-heading">
-      <div className="af-activity-section-heading">
-        <div><h2 id="af-trend-heading">Product Link Activity</h2><p>Your affiliate links over time · {rangeLabel} · {trend.rangeLabel}</p></div>
+      <div className="af-activity-section-heading af-trend-head">
+        <div>
+          <h2 id="af-trend-heading">Product Link Activity</h2>
+          <p>Your affiliate links over time · {rangeLabel} · {trend.rangeLabel}</p>
+        </div>
+        {!loading && !error && trend.totalDatedLinks > 0 && (
+          <span className="af-trend-total">{trend.totalDatedLinks.toLocaleString('en-IN')} saved links in this period</span>
+        )}
       </div>
       {loading ? <div className="af-trend-skeleton" role="status" aria-label="Loading saved link trend"><Skeleton /></div>
         : error ? <p className="af-activity-inline-state" role="status">Trend unavailable until saved links load.</p>
@@ -111,21 +214,42 @@ function LinksCreatedTrend({ links, period, customRange, loading, error }) {
           : trend.totalDatedLinks === 0 ? <p className="af-activity-inline-state">Saved links do not have usable saved timestamps for this trend.</p>
               : <>
                 <p className="af-sr">{chartSummary}</p>
-                <svg className="af-trend-chart" viewBox={`0 0 ${chartWidth} 226`} role="img" aria-label={chartSummary}>
+                <svg className="af-trend-chart" viewBox={`0 0 ${chartWidth} 196`} role="img" aria-label={chartSummary}>
+                  <defs>
+                    <linearGradient id="af-trend-area-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#007c59" stopOpacity="0.2" />
+                      <stop offset="100%" stopColor="#007c59" stopOpacity="0.01" />
+                    </linearGradient>
+                  </defs>
                   {ticks.map(value => {
-                    const y = plot.top + plot.height * (1 - value / ceiling);
-                    return <g key={value}><text x="18" y={y + 4} textAnchor="end" className="af-chart-label">{value}</text><line x1={plot.left} y1={y} x2={plot.left + plot.width} y2={y} className="af-trend-gridline" /></g>;
+                    const y = yFor(value);
+                    return (
+                      <g key={value}>
+                        <text x="22" y={y + 4} textAnchor="end" className="af-chart-label">{value}</text>
+                        <line x1={plot.left} y1={y} x2={plot.left + plot.width} y2={y} className="af-trend-gridline" />
+                      </g>
+                    );
                   })}
+                  {areaPath && <path d={areaPath} fill="url(#af-trend-area-fill)" />}
+                  {count > 1 && <polyline points={linePoints} fill="none" stroke="#007c59" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />}
                   {trend.points.map((point, index) => {
-                    const height = point.value / ceiling * plot.height;
-                    const center = plot.left + (index + 0.5) * slot;
-                    return <g key={point.startMs}>
-                      <rect x={center - barWidth / 2} y={plot.top + plot.height - height} width={barWidth} height={height} rx="3" className="af-trend-bar"><title>{point.label}: {point.value} saved links</title></rect>
-                      {index % labelStep === 0 && <text x={center} y="216" textAnchor="middle" className="af-chart-label">{point.label}</text>}
-                    </g>;
+                    const cx = xFor(index);
+                    const cy = yFor(point.value);
+                    return (
+                      <g key={point.startMs}>
+                        <circle cx={cx} cy={cy} r="3.5" className="af-trend-dot">
+                          <title>{`${point.label}: ${point.value} saved ${point.value === 1 ? 'link' : 'links'}`}</title>
+                        </circle>
+                        {(index % labelStep === 0 || index === count - 1) && (
+                          <text x={cx} y="186" textAnchor="middle" className="af-chart-label">{point.label}</text>
+                        )}
+                      </g>
+                    );
                   })}
                 </svg>
-                <p className="af-activity-inline-state">{chartSummary}{trend.invalidDateCount ? ` ${trend.invalidDateCount} link${trend.invalidDateCount === 1 ? ' has' : 's have'} no valid saved timestamp and ${trend.invalidDateCount === 1 ? 'is' : 'are'} omitted.` : ''}</p>
+                {trend.invalidDateCount > 0 && (
+                  <p className="af-activity-inline-state">{trend.invalidDateCount} link{trend.invalidDateCount === 1 ? ' has' : 's have'} no valid saved timestamp and {trend.invalidDateCount === 1 ? 'is' : 'are'} omitted.</p>
+                )}
                 <details className="af-trend-data">
                   <summary><ChevronDown size={14} aria-hidden="true" />View breakdown</summary>
                   <ul>{trend.points.map((point, index) => <li key={`${point.label}-${index}`}><span>{point.label}</span><strong>{point.value}</strong></li>)}</ul>
@@ -373,10 +497,10 @@ function ActivityContent({
       <header className="af-activity-top">
         <div className="af-page-heading">
           <h1>My Activity</h1>
-          <p>Manage your product links and track your performance.</p>
+          <p>Track your links and affiliate performance.</p>
         </div>
+        <ActivityGuidance firstTime={isAuthenticated && linksState.hasLoaded && enrichedLinks.length === 0} />
       </header>
-      <ActivityGuidance firstTime={isAuthenticated && linksState.hasLoaded && enrichedLinks.length === 0} />
       <div className="af-activity-toolbar">
         <div className="af-activity-controls">
           <div className="af-period-control">
@@ -469,20 +593,20 @@ function ActivityContent({
       ) : (<>
       <section className="af-activity-stats" aria-label="Activity summary">
         <ActivityKpiCard
-          label="My Product Links"
+          label="Product links"
           icon={Link2}
           tone="green"
           loading={initialLoading}
           value={linksCreatedValue}
-          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Unique affiliate links'}
+          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Saved affiliate links'}
         />
         <ActivityKpiCard
-          label="Link Clicks"
+          label="Link clicks"
           icon={MousePointerClick}
           tone="blue"
           loading={initialLoading}
           value={linkClicksValue}
-          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Total referral link opens'}
+          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Total link clicks'}
         />
         <ActivityKpiCard
           label="Orders"
@@ -490,31 +614,33 @@ function ActivityContent({
           tone="gold"
           loading={initialLoading}
           value={ordersCountValue}
-          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Dispatched referral orders'}
+          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Referral orders'}
         />
         <ActivityKpiCard
-          label="Commission Earned"
+          label="Commission earned"
           icon={IndianRupee}
           tone="green"
           loading={initialLoading}
           value={commissionEarnedValue}
-          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Credited to earnings wallet'}
+          helper={!isAuthenticated || isPreview ? 'Sign in required' : initialError ? 'Request failed' : 'Credited to your wallet'}
         />
       </section>
 
-      <p id="af-reporting-unavailable" className="af-reporting-note">traffic-source reporting is currently unavailable.</p>
+      {!(isAuthenticated && linksState.hasLoaded && enrichedLinks.length === 0) && (() => {
+        const showDonut = periodFilteredLinks.length > 0 && buildCategoryBreakdown(periodFilteredLinks).hasKnownCategory;
+        return (
+          <div className={`af-activity-analytics-grid${showDonut ? ' has-donut' : ''}`}>
+            <LinksCreatedTrend links={periodFilteredLinks} period={activePeriod} customRange={customRange} loading={initialLoading} error={initialError} />
+            {showDonut && <LinksByCategoryDonut links={periodFilteredLinks} />}
+          </div>
+        );
+      })()}
 
-      {!(isAuthenticated && linksState.hasLoaded && enrichedLinks.length === 0) && <div className="af-activity-analytics-grid">
-        <LinksCreatedTrend links={periodFilteredLinks} period={activePeriod} customRange={customRange} loading={initialLoading} error={initialError} />
-
-      </div>}
-
-      <p className="af-filter-scope">Date range applies to My Product Links, Product Link Activity, the table and export. Search and sorting affect the table and export.</p>
       <section className="af-panel af-activity-links-panel" aria-labelledby="af-links-heading">
         <div className="af-activity-log-head">
           <div>
             <h2 id="af-links-heading">My Product Links</h2>
-            <p>Find your previous product links and copy them again anytime.</p>
+            <p>Find and share your saved affiliate links.</p>
           </div>
 
           {!isPreview && isAuthenticated && (linksState.hasLoaded || query) && (

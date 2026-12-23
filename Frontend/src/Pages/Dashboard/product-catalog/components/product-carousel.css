@@ -1,0 +1,162 @@
+/* Shared horizontal product carousel for Dashboard Home collections */
+.zp-pcarousel {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.zp-pcarousel-viewport {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.zp-pcarousel-track {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 18px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 6px;
+  margin: 0;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.zp-pcarousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.zp-pcarousel-track.is-draggable {
+  cursor: grab;
+}
+
+.zp-pcarousel-track.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+.zp-pcarousel-track > .af-product.zp-product-card,
+.zp-pcarousel-track > .zp-card-skeleton {
+  flex: 0 0 272px;
+  width: 272px;
+  min-width: 272px;
+  max-width: 272px;
+  height: auto;
+  scroll-snap-align: start;
+}
+
+.zp-pcarousel-track.has-right-nav {
+  padding-right: 28px;
+}
+
+/* Single circular right chevron control (no left arrow) */
+.zp-pcarousel-next.zp-pcarousel-next {
+  position: absolute;
+  top: calc(50% - 10px);
+  right: 6px;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  border: 1px solid #d5e3db;
+  background: #ffffff;
+  color: #083d31;
+  box-shadow: 0 4px 14px rgba(8, 61, 49, 0.14);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.zp-pcarousel-next.zp-pcarousel-next:hover {
+  background: #edf7f1;
+  border-color: #8cc6aa;
+  color: #006644;
+  box-shadow: 0 6px 16px rgba(8, 61, 49, 0.18);
+}
+
+.zp-pcarousel-next.zp-pcarousel-next:focus-visible {
+  outline: 3px solid #008f63;
+  outline-offset: 2px;
+}
+
+/* Minimal horizontal scroll progress bar (hidden when all products fit) */
+.zp-pcarousel-progress {
+  position: relative;
+  width: min(100%, 240px);
+  height: 3px;
+  margin: 10px auto 0;
+  border-radius: 999px;
+  background: #e1eae5;
+  overflow: hidden;
+}
+
+.zp-pcarousel-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: #007c59;
+  will-change: transform, width;
+}
+
+.af-flash .zp-pcarousel-progress {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.af-flash .zp-pcarousel-thumb {
+  background: #fcd38b;
+}
+
+@media (max-width: 1024px) {
+  .zp-pcarousel-track {
+    gap: 16px;
+  }
+
+  .zp-pcarousel-track > .af-product.zp-product-card,
+  .zp-pcarousel-track > .zp-card-skeleton {
+    flex: 0 0 260px;
+    width: 260px;
+    min-width: 260px;
+    max-width: 260px;
+  }
+}
+
+@media (max-width: 600px) {
+  .zp-pcarousel-track {
+    gap: 14px;
+  }
+
+  .zp-pcarousel-track > .af-product.zp-product-card,
+  .zp-pcarousel-track > .zp-card-skeleton {
+    flex: 0 0 clamp(240px, 78vw, 270px);
+    width: clamp(240px, 78vw, 270px);
+    min-width: 240px;
+    max-width: 270px;
+  }
+
+  .zp-pcarousel-next.zp-pcarousel-next {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    right: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zp-pcarousel-next.zp-pcarousel-next {
+    transition: none;
+  }
+}

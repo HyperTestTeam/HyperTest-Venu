@@ -38,7 +38,7 @@ test('MyActivityPage defaults to saved links without sample toggles or hardcoded
   assert.doesNotMatch(source, /WEEKLY_CLICKS/);
   assert.doesNotMatch(source, /affiliatePath\(['"]converter['"]\)/);
   assert.match(source, /Link Activity/);
-  assert.match(source, /traffic-source reporting is currently unavailable/);
+  assert.doesNotMatch(source, /traffic-source reporting is currently unavailable/);
   assert.doesNotMatch(source, /loadCatalog\(/);
   assert.match(source, /My Product Links/);
 });
@@ -374,8 +374,8 @@ test('confirmed saves survive older collection responses, preserve timestamps an
 
 test('Activity terminology and details actions describe links rather than clipboard history', async () => {
   const source = await readFile(new URL('../src/Pages/Dashboard/activity/MyActivityPage.jsx', import.meta.url), 'utf8');
-  assert.match(source, /label="My Product Links"/);
-  assert.match(source, /Unique affiliate links/);
+  assert.match(source, /label="Product links"/);
+  assert.match(source, /Saved affiliate links/);
   assert.match(source, /Your affiliate links over time/);
   assert.match(source, /View breakdown/);
   assert.match(source, /title="Link Details"/);

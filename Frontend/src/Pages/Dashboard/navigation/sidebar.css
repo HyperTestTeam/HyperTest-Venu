@@ -346,9 +346,10 @@
 }
 
 .af-copy-success-toast {
+  --copy-success-toast-safe-area: env(safe-area-inset-bottom, 0px);
   position: fixed;
-  right: 24px;
-  bottom: var(--copy-success-toast-bottom, 96px);
+  inset: auto 24px calc(var(--copy-success-toast-bottom, 24px) + var(--copy-success-toast-safe-area)) auto;
+  margin: 0;
   z-index: 1200;
   display: grid;
   grid-template-columns: 25px minmax(0, 1fr) 32px;
@@ -365,6 +366,13 @@
   font: 400 13px/1.4 var(--zp-font-body, "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif);
   text-align: left;
   animation: af-copy-success-in 200ms ease-out both;
+}
+dialog[open][aria-modal="true"] > .af-copy-success-toast {
+  position: absolute;
+  inset: auto 12px calc(var(--copy-success-toast-bottom, 24px) + var(--copy-success-toast-safe-area)) auto;
+  width: min(352px, calc(100% - 24px));
+  max-width: calc(100% - 24px);
+  z-index: 1;
 }
 .af-copy-success-icon { color: #07834f; }
 .af-copy-success-content {
@@ -418,10 +426,11 @@
 }
 @media (max-width: 600px) {
   .af-copy-success-toast {
-    left: 50%;
-    right: auto;
-    bottom: var(--copy-success-toast-bottom, 96px);
+    inset: auto auto calc(var(--copy-success-toast-bottom, 96px) + var(--copy-success-toast-safe-area)) 50%;
     transform: translateX(-50%);
+  }
+  dialog[open][aria-modal="true"] > .af-copy-success-toast {
+    inset: auto auto calc(var(--copy-success-toast-bottom, 96px) + var(--copy-success-toast-safe-area)) 50%;
   }
 }
 

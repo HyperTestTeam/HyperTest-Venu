@@ -11,7 +11,7 @@ test('unflagged, unavailable and mock products cannot populate promotional colle
   const ordinary = product(1);
   const unavailable = product(2, { in_stock: false, is_trending: true, is_flash_deal: true, is_today_top_deal: true, share_count: 99 });
   const sections = deriveHomeSections([ordinary, unavailable, { ...product(3), isApiProduct: false }]);
-  assert.deepEqual(sections, { trending: [], flashDeals: [], mostShared: [], topDeals: [] });
+  assert.deepEqual(sections, { trending: [], newArrivals: [], flashDeals: [], mostShared: [], topDeals: [] });
   assert.deepEqual(getEmptySearchSuggestions([ordinary]).trending, []);
 });
 

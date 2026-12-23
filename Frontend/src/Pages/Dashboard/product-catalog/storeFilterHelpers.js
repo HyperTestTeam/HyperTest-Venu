@@ -40,6 +40,33 @@ export const LISTING_PAGE_CONFIGS = Object.freeze({
     showPromotionalBadge: true,
     popular: false,
     collection: 'store',
+    loadingKind: 'products',
+  },
+  trending: {
+    page: 'trending',
+    title: 'Trending products',
+    subtitle: 'Explore products currently highlighted as trending.',
+    allLabel: 'All products',
+    breadcrumbRoot: 'Trending',
+    searchAriaLabel: 'Search Trending products',
+    searchPlaceholder: 'Search products, brands or IDs',
+    showPromotionalBadge: false,
+    popular: false,
+    collection: 'trending',
+    loadingKind: 'products',
+  },
+  'new-arrivals': {
+    page: 'new-arrivals',
+    title: 'New arrivals',
+    subtitle: 'Discover newly added products available to share.',
+    allLabel: 'All new arrivals',
+    breadcrumbRoot: 'New Arrivals',
+    searchAriaLabel: 'Search New Arrivals',
+    searchPlaceholder: 'Search products, brands or IDs',
+    showPromotionalBadge: false,
+    popular: false,
+    collection: 'new-arrivals',
+    loadingKind: 'products',
   },
   'flash-deals': {
     page: 'flash-deals',
@@ -52,6 +79,7 @@ export const LISTING_PAGE_CONFIGS = Object.freeze({
     showPromotionalBadge: false,
     popular: false,
     collection: 'flash-deals',
+    loadingKind: 'deals',
   },
   'most-shared': {
     page: 'most-shared',
@@ -64,6 +92,7 @@ export const LISTING_PAGE_CONFIGS = Object.freeze({
     showPromotionalBadge: false,
     popular: true,
     collection: 'most-shared',
+    loadingKind: 'deals',
   },
   'top-deals': {
     page: 'top-deals',
@@ -76,6 +105,7 @@ export const LISTING_PAGE_CONFIGS = Object.freeze({
     showPromotionalBadge: false,
     popular: false,
     collection: 'top-deals',
+    loadingKind: 'deals',
   },
   'smart-affiliate': {
     page: 'smart-affiliate',
@@ -88,6 +118,7 @@ export const LISTING_PAGE_CONFIGS = Object.freeze({
     showPromotionalBadge: false,
     popular: false,
     collection: 'store',
+    loadingKind: 'products',
   },
 });
 
@@ -169,8 +200,8 @@ export function selectStoreProducts(catalog = [], {
   sort = 'featured',
 } = {}) {
   return filterCatalogProducts(catalog, {}, {
-    page,
     ...filters,
+    page,
     category: filters.category || 'All',
     query,
     selectedProduct,

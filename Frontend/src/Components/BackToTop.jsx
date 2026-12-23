@@ -51,8 +51,8 @@ export default function BackToTop({ scrollContainerRef = null, footerRef = null 
       const css = getComputedStyle(button);
       size = parseFloat(css.width);
       // Computed scroll margins resolve safe-area env()/calc() without affecting layout.
-      edgeRight = parseFloat(css.scrollMarginRight);
-      edgeBottom = parseFloat(css.scrollMarginBottom);
+      edgeRight = Math.max(0, parseFloat(css.scrollMarginRight) || 0);
+      edgeBottom = Math.max(0, parseFloat(css.scrollMarginBottom) || 0);
       blocked = [...document.querySelectorAll(BLOCKERS)].some(displayed);
       const pinned = new WeakMap();
       const isPinned = node => {
@@ -89,10 +89,10 @@ export default function BackToTop({ scrollContainerRef = null, footerRef = null 
         const left = viewportWidth - position.right - size;
         const y = viewportHeight - position.bottom - size;
         visible = !obstacles.some(r => left < r.right && left + size > r.left && y < r.bottom && y + size > r.top);
-        button.style.right = `${position.right}px`;
-        button.style.bottom = `${position.bottom}px`;
-        button.dataset.side = left < 100 ? 'left' : 'right';
-        button.dataset.tooltipBelow = y < 48 ? 'true' : 'false';
+        const nextBottom = `${position.bottom}px`;
+        if (button.style.bottom !== nextBottom) button.style.bottom = nextBottom;
+        const nextTooltipBelow = y < 48 ? 'true' : 'false';
+        if (button.dataset.tooltipBelow !== nextTooltipBelow) button.dataset.tooltipBelow = nextTooltipBelow;
       }
       const value = visible ? 'true' : 'false';
       if (button.dataset.visible !== value) {

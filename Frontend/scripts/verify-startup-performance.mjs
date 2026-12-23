@@ -3,6 +3,7 @@ import { preview } from 'vite';
 import { writeFile, readdir, stat } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { PRODUCT_API_ORIGIN } from '../src/Services/productAPI.js';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'file:///C:/Users/DELL/.agents/skills/gstack/node_modules/playwright/index.mjs');
 const phase = process.argv[2] || 'after';
 const buildRoot = process.env.PERF_BUILD_ROOT || process.cwd();
@@ -53,7 +54,7 @@ async function scenario({ name, route = '/dashboard', authenticated = true, dela
     record.duration = Date.now() - record.start;
     try { await intercepted.fulfill({ json }); } catch { /* A timed-out test request may have been cancelled. */ }
   });
-  await context.route('https://ecommerce-version1-8.onrender.com/api/**', async intercepted => {
+  await context.route(`${PRODUCT_API_ORIGIN}/api/**`, async intercepted => {
     requests.push({ path: 'product:' + new URL(intercepted.request().url()).pathname, duration: 0 });
     await intercepted.fulfill({ json: { results: [] } });
   });

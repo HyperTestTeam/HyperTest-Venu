@@ -15,7 +15,7 @@
   background: #fff;
   color: #142820;
   box-shadow: 0 28px 90px #061d1670;
-  font: 400 14px/1.5 var(--zp-font-body, Inter, sans-serif);
+  font: 400 14px/1.5 var(--zp-font-body, 'Plus Jakarta Sans', sans-serif);
 }
 
 .af-dialog.tutorial-guide-dialog[open] {
@@ -84,8 +84,8 @@ dialog.af-dialog.tutorial-guide-dialog[open]>button.af-close:hover {
   max-width: 420px;
   margin: 0 auto;
   color: #fff;
-  font: 750 clamp(19px, 2.6vw, 23px)/1.2 var(--zp-font-heading, Manrope, sans-serif);
-  letter-spacing: -.025em;
+  font: 600 clamp(19px, 2.6vw, 23px)/1.2 var(--zp-font-heading, 'Plus Jakarta Sans', sans-serif);
+  letter-spacing: normal;
 }
 
 .af-dialog.tutorial-guide-dialog .tutorial-guide-header p {
@@ -190,7 +190,7 @@ dialog.af-dialog.tutorial-guide-dialog[open]>button.af-close:hover {
   display: inline;
   margin: 0;
   color: #142820;
-  font: 700 14px/1.35 var(--zp-font-heading, Manrope, sans-serif);
+  font: 600 14px/1.35 var(--zp-font-heading, 'Plus Jakarta Sans', sans-serif);
 }
 
 .tutorial-guide-step p {
@@ -220,7 +220,7 @@ dialog.af-dialog.tutorial-guide-dialog[open]>button.af-close:hover {
 
 .tutorial-guide-tip strong {
   display: block;
-  font: 700 13px/1.35 var(--zp-font-heading, Manrope, sans-serif);
+  font: 600 13px/1.35 var(--zp-font-heading, 'Plus Jakarta Sans', sans-serif);
 }
 
 .tutorial-guide-tip p {
@@ -245,7 +245,7 @@ dialog.af-dialog.tutorial-guide-dialog[open]>button.af-close:hover {
   min-height: 48px;
   padding: 11px 24px;
   border-radius: 10px;
-  font: 700 14px/1.2 var(--zp-font-heading, Manrope, sans-serif);
+  font: 600 14px/1.2 var(--zp-font-heading, 'Plus Jakarta Sans', sans-serif);
   cursor: pointer;
 }
 

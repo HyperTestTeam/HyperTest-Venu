@@ -154,6 +154,7 @@ export default function AffiliateDashboardLayout() {
     copyText,
     notify: setToast,
     mockContentEnabled: environment.mockCatalogEnabled,
+    memberRewardsDemoEnabled: environment.memberRewardsDemoEnabled,
     // Keep the affiliate provider mode in the same authenticated outlet
     // context consumed by AffiliateDashboardPage and product cards.
     demoMode: false,

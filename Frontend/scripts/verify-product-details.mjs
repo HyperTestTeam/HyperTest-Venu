@@ -32,7 +32,7 @@ import './src/Pages/Dashboard/styles/affiliate-dashboard-refinements.css';
 import './src/Pages/Dashboard/navigation/sidebar.css';
 const root=createRoot(document.getElementById('root'));
 function CopyNoticeRoot({children}){const [toast,setToast]=React.useState(null);useCopyLinkNotice(setToast);return <>{children}<CopyLinkNotice toast={typeof toast==='object'?toast:null} onDismiss={()=>setToast(null)}/></>;}
-window.fixtureCopy=[];window.fixtureShare=[];
+window.fixtureCopy=[];window.fixtureShare=[];window.copyNoticeEvents=0;window.addEventListener('zaylope:link-copied',()=>window.copyNoticeEvents++);
 const browserClipboard=navigator.clipboard;
 window.copyTimeline=[];
 window.readFixtureClipboard=()=>browserClipboard.readText();
@@ -40,7 +40,7 @@ const recordCopyStart=operation=>window.copyTimeline.push({operation,time:perfor
 Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{recordCopyStart('clipboard.writeText');if(window.clipboardFailure)throw new DOMException('Clipboard write permission denied','NotAllowedError');await browserClipboard.writeText(text);window.fixtureCopy.push(text);},write:async items=>{recordCopyStart('clipboard.write');if(window.clipboardFailure)throw new DOMException('Clipboard write permission denied','NotAllowedError');await browserClipboard.write(items);window.fixtureCopy.push(await browserClipboard.readText());}}});
 const browserExecCommand=document.execCommand.bind(document);
 Object.defineProperty(document,'execCommand',{configurable:true,value:(command,...args)=>window.clipboardFailure?false:browserExecCommand(command,...args)});
-const raw={id:42,product_id:'DETAILS-42',product_name:'Controlled product',category:'Fashion',sub_category:'Footwear',selling_price:'0.01',mrp:'1000',commission_type:'percentage',commission_value:'19.36',status:true,in_stock:true,stock_quantity:10,affiliate_enabled:true,description:'Actual fixture description. '.repeat(45),quality_fabric_type:'Leather',sizes:'8',product_images:[{image:'/portrait.svg'},{image:'/landscape.svg'},{image:'/square.svg'}]};
+const raw={id:42,product_id:'DETAILS-42',product_name:'Controlled product',category:'Fashion',sub_category:'Footwear',product_type:'Trending',selling_price:'0.01',mrp:'1000',commission_type:'percentage',commission_value:'19.36',status:true,in_stock:true,stock_quantity:10,affiliate_enabled:true,description:'Actual fixture description. '.repeat(45),quality_fabric_type:'Leather',sizes:'8',product_images:[{image:'/portrait.svg'},{image:'/landscape.svg'},{image:'/square.svg'}]};
 const secondRaw={...raw,id:43,product_id:'DETAILS-43',product_name:'Second controlled product'};
 window.fixtureRequests=[];
 API.defaults.adapter=async config=>{window.fixtureRequests.push({url:config.url,method:config.method});window.copyTimeline.push({operation:'api',url:config.url,method:config.method,time:performance.now()});const response=await fetch('/fixture-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:config.url,method:config.method,data:config.data})});if(!response.ok)throw Error('Controlled backend failure');return {data:await response.json(),status:200,statusText:'OK',headers:{},config};};
@@ -48,7 +48,7 @@ productAPI.defaults.adapter=async config=>({data:[raw,secondRaw],status:200,stat
 await authSession.signIn({token:'controlled-product-token',email:'details@example.test'});
 affiliateLinkService.setAuthContext({userId:'details@example.test',isAuthenticated:true,authResolved:true,demoMode:false});
 window.fixtureActivity=()=>savedAffiliateLinksStore.getState();
-window.renderProduct=(patch={})=>{const p={...normalizeApiProduct({...raw,...patch}),...patch.normalized};root.render(<BrowserRouter><CopyNoticeRoot><ProductDetailsDialog key={JSON.stringify(patch)} product={p} authContext={{authResolved:true,isAuthenticated:!window.fixtureAnonymous,userId:'details@example.test'}} onClose={()=>{window.closedProduct=true;root.render(<button id="reopen">Closed</button>);}} onShare={async (product,link)=>{window.fixtureShare.push({product:product.id,url:link.url});await new Promise(r=>setTimeout(r,150));}}/></CopyNoticeRoot></BrowserRouter>);};
+window.renderProduct=(patch={})=>{const p={...normalizeApiProduct({...raw,...patch}),...patch.normalized};root.render(<BrowserRouter><CopyNoticeRoot><ProductDetailsDialog key={JSON.stringify(patch)} product={p} authContext={{authResolved:true,isAuthenticated:!window.fixtureAnonymous,userId:'details@example.test'}} onClose={()=>{window.closedProduct=true;root.render(<BrowserRouter><CopyNoticeRoot><button id="reopen">Closed</button></CopyNoticeRoot></BrowserRouter>);}} onShare={async (product,link)=>{window.fixtureShare.push({product:product.id,url:link.url});await new Promise(r=>setTimeout(r,150));}}/></CopyNoticeRoot></BrowserRouter>);};
 window.renderProductCard=()=>{const p=normalizeApiProduct(raw);root.render(<BrowserRouter><CopyNoticeRoot><ProductCard product={p} authContext={{authResolved:true,isAuthenticated:true,userId:'details@example.test'}}/></CopyNoticeRoot></BrowserRouter>);};
 window.renderProductCards=()=>{const products=[raw,secondRaw].map(normalizeApiProduct);root.render(<BrowserRouter><CopyNoticeRoot><div className="zp-product-grid">{products.map(product=><ProductCard key={product.id} product={product} authContext={{authResolved:true,isAuthenticated:true,userId:'details@example.test'}}/>)}</div></CopyNoticeRoot></BrowserRouter>);};
 window.renderProduct();
@@ -96,20 +96,42 @@ try {
   const dim=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect(),c=getComputedStyle(e);return {x:r.x,y:r.y,width:r.width,height:r.height,font:c.fontSize,padding:c.padding,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth};};
   const baseline=s=>{const e=document.querySelector(s);if(!e)return null;const marker=document.createElement('i');marker.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';e.append(marker);const y=marker.getBoundingClientRect().top;marker.remove();return y;};
   const style=s=>{const e=document.querySelector(s);if(!e)return null;const c=getComputedStyle(e);return {font:c.fontSize,weight:c.fontWeight,lineHeight:c.lineHeight,gap:c.gap,radius:c.borderRadius,padding:[c.paddingTop,c.paddingRight,c.paddingBottom,c.paddingLeft],align:c.textAlign,background:c.backgroundColor,color:c.color,columns:c.gridTemplateColumns,numerals:c.fontVariantNumeric};};
-  return {viewport:[innerWidth,innerHeight],modal:dim('.zp-product-dialog'),header:dim('.zp-dialog-header'),body:dim('.zp-dialog-body'),gallery:dim('.zp-gallery-stage'),control:dim('.zp-gallery-control'),controlFace:dim('.zp-gallery-control-face'),guide:dim('.zp-how-steps'),earnings:dim('.zp-earnings-card'),title:dim('.zp-details-title'),price:dim('.zp-product-prices > strong'),amount:dim('.zp-earnings-amount'),rate:dim('.zp-earnings-rate'),copy:dim('.zp-modal-copy-wrap .zp-copy-btn'),footer:dim('.zp-dialog-footer'),share:{heading:style('.zp-affiliate-col-heading'),description:style('.zp-affiliate-col-sub'),metrics:style('.zp-earnings-metrics'),amount:style('.zp-earnings-amount'),rate:style('.zp-earnings-rate'),financialBaselines:[baseline('.zp-earnings-amount'),baseline('.zp-earnings-rate')],columns:[...document.querySelectorAll('.zp-earnings-metric')].map(e=>({width:e.getBoundingClientRect().width,top:e.getBoundingClientRect().top})),sharingHeading:style('.zp-details-share-head h4'),actions:style('.zp-details-action-stack'),secondaryActions:style('.zp-details-secondary-actions'),workflow:style('.zp-how-card'),workflowLabel:style('.zp-how-label')},overflow:document.documentElement.scrollWidth>innerWidth,contentOverflow:[...document.querySelectorAll('.zp-dialog-body,.zp-dialog-footer')].some(e=>e.scrollWidth>e.clientWidth+1)};
+  const description=document.querySelector('.zp-description-section');
+  const specifications=document.querySelectorAll('.zp-specs-section');
+  return {viewport:[innerWidth,innerHeight],modal:dim('.zp-product-dialog'),header:dim('.zp-dialog-header'),body:dim('.zp-dialog-body'),gallery:dim('.zp-gallery-stage'),control:dim('.zp-gallery-control'),controlFace:dim('.zp-gallery-control-face'),guide:dim('.zp-how-steps'),earnings:dim('.zp-earnings-card'),title:dim('.zp-details-title'),price:dim('.zp-product-prices > strong'),amount:dim('.zp-earnings-amount'),rate:dim('.zp-earnings-rate'),copy:dim('.zp-modal-copy-wrap .zp-copy-btn'),footer:dim('.zp-dialog-footer'),left:dim('.zp-details-left-col'),right:dim('.zp-details-right-col'),summary:dim('.zp-details-summary'),description:dim('.zp-description-section'),descriptionHeading:description?.querySelector('h4')?.textContent.trim()||'',descriptionClamped:description?.querySelector('.zp-details-description')?.classList.contains('is-clamped')||false,sharingControls:dim('.zp-details-share-controls'),how:dim('.zp-how-card'),specifications:dim('.zp-specs-section'),specificationsWide:Boolean(document.querySelector('.zp-details-wide-specifications')),specificationsCount:specifications.length,share:{heading:style('.zp-affiliate-col-heading'),description:style('.zp-affiliate-col-sub'),metrics:style('.zp-earnings-metrics'),amount:style('.zp-earnings-amount'),rate:style('.zp-earnings-rate'),financialBaselines:[baseline('.zp-earnings-amount'),baseline('.zp-earnings-rate')],columns:[...document.querySelectorAll('.zp-earnings-metric')].map(e=>({width:e.getBoundingClientRect().width,top:e.getBoundingClientRect().top})),sharingHeading:style('.zp-details-share-head h4'),actions:style('.zp-details-action-stack'),secondaryActions:style('.zp-details-secondary-actions'),workflow:style('.zp-how-card'),workflowLabel:style('.zp-how-label')},overflow:document.documentElement.scrollWidth>innerWidth,contentOverflow:[...document.querySelectorAll('.zp-dialog-body,.zp-dialog-footer')].some(e=>e.scrollWidth>e.clientWidth+1)};
  });
  const prefix=process.env.PRODUCT_CAPTURE_PREFIX || 'after';
  const results=[];
- for(const [width,height] of [[320,568],[375,667],[390,844],[414,896],[768,1024],[1024,768],[1280,900],[1366,768],[1440,900],[1920,1080],[844,390]]){
+ for(const [width,height] of [[320,568],[360,800],[375,667],[390,844],[414,896],[768,1024],[1024,768],[1280,900],[1366,768],[1440,900],[1920,1080],[844,390]]){
   await page.setViewportSize({width,height});await ready();const m=await measure();results.push(m);
-  assert.equal(m.overflow,false,JSON.stringify(m));assert.equal(m.contentOverflow,false,JSON.stringify(m));assert.ok(m.modal.width<=900.5);assert.ok(m.modal.height<=height*.9+1);assert.ok(m.control.width>=44 && m.control.height>=44);assert.ok(m.copy.height>=44);assert.equal(Boolean(m.footer),width<768);assert.equal(await page.locator('.zp-modal-copy-wrap').count(),1);
+  assert.equal(m.overflow,false,JSON.stringify(m));assert.equal(m.contentOverflow,false,JSON.stringify(m));assert.ok(m.modal.width<=900.5);assert.ok(m.modal.height<=height*.9+1);assert.ok(m.control.width>=44 && m.control.height>=44);assert.ok(m.copy.height>=44);  assert.equal(Boolean(m.footer),false);assert.equal(await page.locator('.zp-modal-copy-wrap').count(),1);assert.equal(m.specificationsCount,1);assert.ok(m.sharingControls);assert.ok(m.how);
+  if(width<768){assert.ok(m.sharingControls.y+m.sharingControls.height<=m.how.y+1,JSON.stringify(m));assert.ok(m.description&&m.description.y>=m.how.y+m.how.height-1,JSON.stringify(m));assert.ok(m.specifications&&m.specifications.y>=m.description.y+m.description.height-1,JSON.stringify(m));assert.equal(m.specificationsWide,true);}
+  else{assert.ok(m.description&&m.description.y>=m.summary.y+m.summary.height-1,JSON.stringify(m));assert.equal(m.descriptionHeading,'Description');assert.ok(m.specifications.x>=m.right.x&&m.specifications.x+m.specifications.width<=m.right.x+m.right.width+1,JSON.stringify(m));assert.equal(m.specificationsWide,false);}
   if(prefix==='after' && process.env.PRODUCT_SHARE_CONTRACT !== '0'){
-   assert.equal(m.share.amount.font,'28px');assert.equal(m.share.rate.font,'28px');assert.equal(m.share.amount.lineHeight,m.share.rate.lineHeight);assert.equal(m.share.rate.align,'left');assert.deepEqual(m.share.workflow.padding,['12px','0px','0px','0px']);assert.equal(m.share.workflowLabel.font,'12px');assert.equal(m.share.actions.gap,'8px');assert.equal(m.share.secondaryActions.gap,'8px');
+   assert.equal(m.share.amount.font,'28px');assert.equal(m.share.rate.font,'28px');assert.equal(m.share.amount.lineHeight,m.share.rate.lineHeight);assert.equal(m.share.rate.align,'left');assert.deepEqual(m.share.workflow.padding,['12px','0px','0px','0px']);assert.equal(m.share.workflowLabel.font,width<=375?'12px':'12.5px');assert.equal(m.share.actions.gap,'8px');assert.equal(m.share.secondaryActions.gap,'8px');
    if(width>375){assert.ok(Math.abs(m.share.financialBaselines[0]-m.share.financialBaselines[1])<=1,JSON.stringify(m));assert.ok(Math.abs(m.share.columns[0].width-m.share.columns[1].width)<=1,JSON.stringify(m));}
   }
-  if([320,390,768,1440].includes(width))await page.screenshot({path:path.join(output,`${prefix}-${width}.png`)});
+  if([320,360,390,768,1440].includes(width))await page.screenshot({path:path.join(output,`${prefix}-${width}.png`)});
  }
  await page.setViewportSize({width:1440,height:900});
+ const more=page.getByRole('button',{name:'Read more',exact:true});await more.waitFor();assert.equal(await page.locator('.zp-details-description').evaluate(e=>e.classList.contains('is-clamped')),true);await more.click();assert.equal(await page.getByRole('button',{name:'Read less',exact:true}).getAttribute('aria-expanded'),'true');await page.getByRole('button',{name:'Read less',exact:true}).click();
+ await page.evaluate(()=>window.renderProduct({description:' \t\n '}));await ready();const emptyDescription=await measure();assert.equal(emptyDescription.description,null);assert.equal(emptyDescription.specificationsCount,1);assert.equal(emptyDescription.specificationsWide,true);assert.ok(emptyDescription.specifications.y>=Math.max(emptyDescription.left.y+emptyDescription.left.height,emptyDescription.right.y+emptyDescription.right.height)-1,JSON.stringify(emptyDescription));
+ await page.evaluate(()=>window.renderProduct({description:'A short product description.'}));await ready();const shortDescription=await measure();assert.ok(shortDescription.description);assert.equal(shortDescription.descriptionHeading,'Description');assert.equal(shortDescription.specificationsWide,false);assert.ok(shortDescription.specifications.x>=shortDescription.right.x&&shortDescription.specifications.x+shortDescription.specifications.width<=shortDescription.right.x+shortDescription.right.width+1,JSON.stringify(shortDescription));
+ await page.evaluate(()=>window.renderProduct({normalized:{attributes:{Warranty:'A detailed specification '.repeat(10)}}}));await ready();const longSpecification=await measure();assert.equal(longSpecification.specificationsWide,true);assert.equal(longSpecification.specificationsCount,1);
+ await page.evaluate(()=>window.renderProduct({category:'',sub_category:'',product_type:'Regular Product',brand:'ZAYLO',quality_fabric_type:'',material:'',sizes:'',collection:'',specifications:null,attributes:null}));await ready();const noSpecifications=await measure();assert.equal(noSpecifications.specificationsCount,0);assert.equal(noSpecifications.specifications,null);
+ for(let count=1;count<=8;count++){
+  const attributes=Object.fromEntries(Array.from({length:count},(_,index)=>[`Attribute ${index+1}`,`Value ${index+1}`]));
+  await page.evaluate(values=>window.renderProduct({category:'',sub_category:'',product_type:'Regular Product',brand:'ZAYLO',quality_fabric_type:'',material:'',sizes:'',description:'A short description.',normalized:{attributes:values}}),attributes);await ready();
+  const grid=await page.evaluate(()=>{const list=document.querySelector('.zp-product-attributes');const fields=[...list.children].map(field=>{const r=field.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width};});return{count:Number(list.dataset.count),width:list.clientWidth,fields};});
+  assert.equal(grid.count,count);
+  if(count===1)assert.ok(Math.abs(grid.fields[0].width-grid.width)<=1,JSON.stringify(grid));
+  if(count===2)assert.ok(Math.abs(grid.fields[0].width-grid.fields[1].width)<=1&&grid.fields[0].y===grid.fields[1].y,JSON.stringify(grid));
+  if(count===3)assert.ok(Math.abs(grid.fields[0].width-grid.fields[1].width)<=1&&Math.abs(grid.fields[2].width-grid.width)<=1,JSON.stringify(grid));
+  if(count===4)assert.ok(grid.fields.every(field=>Math.abs(field.width-grid.fields[0].width)<=1),JSON.stringify(grid));
+  if(count===5||count===7)assert.ok(Math.abs(grid.fields.at(-1).width-grid.width)<=1,JSON.stringify(grid));
+ }
+ await page.evaluate(()=>window.renderProduct());
+ await ready();
  await page.evaluate(()=>{window.fixtureAnonymous=true;window.renderProduct();});await ready();await page.screenshot({path:path.join(output,'after-comparison-1440.png')});await page.evaluate(()=>{window.fixtureAnonymous=false;window.renderProduct();});await ready();
  // Layout equivalent of desktop zoom: browser zoom reduces the CSS viewport.
  // This does not claim to exercise the native browser toolbar zoom setting.
@@ -131,11 +153,28 @@ try {
  assert.equal(creates,0,'Opening and browsing must not create links');
  const copy=page.locator('.zp-modal-copy-wrap .zp-copy-btn');holdCreation=true;await copy.click();await page.locator('[data-copy-state="preparing"]').waitFor();assert.equal((await copy.boundingBox()).height,44);await page.waitForFunction(()=>document.querySelector('.zp-copy-btn')?.textContent.includes('Preparing link'));assert.equal(creates,0);while(!releaseCreation)await page.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));holdCreation=false;releaseCreation();
  const successToast=page.locator('.af-copy-success-toast');
- await page.getByText('Affiliate link copied',{exact:true}).waitFor();
- await page.getByText('Share your link to earn commission.',{exact:true}).waitFor();
+ await page.getByText('Link copied successfully',{exact:true}).waitFor();
+ await page.getByText('Share your link to earn commission on eligible purchases.',{exact:true}).waitFor();
  const activityAction=successToast.getByRole('link',{name:'View My Activity'});
  await activityAction.waitFor();assert.equal(await activityAction.getAttribute('href'),'/dashboard/activity');assert.equal(actionRequests,1);
+ assert.equal(await successToast.getAttribute('role'),'status');assert.equal(await successToast.getAttribute('aria-live'),'polite');assert.equal(await successToast.getAttribute('aria-atomic'),'true');
  const toastBox=await successToast.boundingBox();assert.ok(toastBox.width<=380);assert.ok(toastBox.x+toastBox.width<=1440);assert.ok(toastBox.y+toastBox.height<=900);
+ await page.screenshot({path:path.join(output,`${prefix}-toast-modal-desktop.png`)});
+ const successStyles=await copy.evaluate(e=>{const s=getComputedStyle(e),icon=getComputedStyle(e.querySelector('svg'));return{background:s.backgroundColor,color:s.color,iconColor:icon.color,height:e.getBoundingClientRect().height};});
+ assert.deepEqual(successStyles,{background:'rgb(215, 243, 230)',color:'rgb(0, 108, 81)',iconColor:'rgb(0, 108, 81)',height:44});
+ assert.equal(await successToast.evaluate(e=>document.querySelector('.zp-product-details-dialog')?.contains(e)),true,'Success toast is mounted inside the active native modal');
+ const toastLayer=await successToast.evaluate(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return{rect:[r.x,r.y,r.width,r.height],hit:hit?.tagName,hitClass:hit?.className,containsHit:e.contains(hit)};});
+ assert.equal(toastLayer.containsHit,true,`Toast is painted above the active modal: ${JSON.stringify(toastLayer)}`);
+ const desktopToastOverlap=await page.evaluate(()=>{const toast=document.querySelector('.af-copy-success-toast').getBoundingClientRect(),share=document.querySelector('.zp-details-share-controls').getBoundingClientRect();return toast.left<share.right&&toast.right>share.left&&toast.top<share.bottom&&toast.bottom>share.top;});
+ assert.equal(desktopToastOverlap,false,'Toast does not cover Product Details sharing controls');
+ assert.equal(await page.evaluate(()=>window.copyNoticeEvents),1);
+ await page.setViewportSize({width:375,height:812});await page.waitForTimeout(100);
+ const mobileToast=await successToast.boundingBox();assert.ok(mobileToast.x>=12&&mobileToast.x+mobileToast.width<=375-12);assert.ok(mobileToast.y+mobileToast.height<=812-12);
+ assert.ok(await successToast.evaluate(e=>getComputedStyle(e).getPropertyValue('--copy-success-toast-safe-area').trim()));
+ const mobileToastOverlap=await page.evaluate(()=>{const toast=document.querySelector('.af-copy-success-toast').getBoundingClientRect(),share=document.querySelector('.zp-details-share-controls').getBoundingClientRect();return toast.left<share.right&&toast.right>share.left&&toast.top<share.bottom&&toast.bottom>share.top;});
+ assert.equal(mobileToastOverlap,false,'Mobile toast does not cover Product Details sharing controls');
+ await page.screenshot({path:path.join(output,`${prefix}-toast-modal-mobile.png`)});
+ await page.setViewportSize({width:1440,height:900});await page.waitForTimeout(100);
  assert.equal((await copy.innerText()).trim(),'Link Copied');
  assert.equal(creates,1);
  assert.equal((await copy.boundingBox()).height,44);
@@ -147,7 +186,12 @@ try {
  const actionRequestCountBeforeRepeat=await page.evaluate(()=>window.fixtureRequests.filter(request=>request.url.endsWith('/actions/')).length);
  await copy.click();await page.waitForFunction(()=>document.querySelector('.zp-modal-copy-wrap .zp-copy-btn')?.dataset.copyState==='copied');
  await page.waitForFunction(previous=>window.fixtureRequests.filter(request=>request.url.endsWith('/actions/')).length>previous,actionRequestCountBeforeRepeat);
+ assert.equal(await page.evaluate(()=>window.copyNoticeEvents),2,'Repeated successful copies issue one notice each');
  assert.equal(creates,1);assert.equal((await page.evaluate(()=>window.fixtureActivity())).links.length,1);
+ await page.waitForFunction(()=>document.querySelector('.zp-modal-copy-wrap .zp-copy-btn')?.dataset.copyState==='idle',null,{timeout:3000});
+ await page.mouse.move(0,0);
+ const resetStyles=await copy.evaluate(e=>{const s=getComputedStyle(e),icon=getComputedStyle(e.querySelector('svg'));return{background:s.backgroundColor,color:s.color,iconColor:icon.color,height:e.getBoundingClientRect().height};});
+ assert.deepEqual(resetStyles,{background:'rgb(0, 131, 99)',color:'rgb(255, 255, 255)',iconColor:'rgb(255, 255, 255)',height:44});
  const actionCountBeforeDenied=actionRequests;
  await page.context().clearPermissions();
  await cdp.send('Browser.setPermission',{permission:{name:'clipboard-write'},setting:'denied',origin:'https://details.test',browserContextId});
@@ -155,6 +199,7 @@ try {
  await page.evaluate(()=>window.clipboardFailure=true);
  await copy.click();
  await page.getByRole('dialog',{name:'Copy link manually'}).waitFor();
+ assert.equal(await page.evaluate(()=>window.copyNoticeEvents),2,'Failed copies do not emit success notifications');
  assert.equal(actionRequests,actionCountBeforeDenied,'permission-denied clipboard writes are never recorded as successful copies');
  await page.getByRole('button',{name:'Done'}).click();
  await cdp.send('Browser.setPermission',{permission:{name:'clipboard-write'},setting:'granted',origin:'https://details.test',browserContextId});
@@ -180,7 +225,9 @@ try {
  await page.evaluate(()=>window.renderProduct({product_images:[{image:'/tiny.svg'}]}));await ready();await page.locator('.zp-gallery-stage .zp-art-img.is-loaded').waitFor();const tiny=await page.locator('.zp-gallery-stage .zp-art-img').boundingBox();assert.ok(tiny.width<=32 && tiny.height<=32);
  await page.evaluate(()=>window.renderProduct({product_images:[{image:'/broken.svg'}]}));await page.locator('.zp-gallery .zp-image-fallback').waitFor();assert.equal(await page.locator('.zp-gallery-control').count(),0);
  for(const patch of [{product_name:'Long product name '.repeat(20),selling_price:'999999999.99',mrp:'1999999999',normalized:{backendEarnings:999999999.99}},{selling_price:null,commission_value:null,category:'Jewellery',quality_fabric_type:'Gold plated'},{category:'Electronics',normalized:{attributes:{Weight:0,Power:'20 W'}}}]){await page.evaluate(p=>window.renderProduct(p),patch);await ready();for(const width of [320,768,1440]){await page.setViewportSize({width,height:900});const m=await measure();assert.equal(m.contentOverflow,false,JSON.stringify(m));}}
- await page.keyboard.press('Escape');await page.locator('#reopen').waitFor();assert.ok(page.url().endsWith('?category=fashion&page=3'));
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('zaylope:link-copied',{detail:{id:'modal-close-toast'}})));await successToast.waitFor();await page.keyboard.press('Escape');await page.locator('#reopen').waitFor();assert.ok(page.url().endsWith('?category=fashion&page=3'));
+ assert.equal(await successToast.evaluate(e=>document.body.contains(e)&&!e.closest('dialog[open]')),true,'Global toast returns to the page after the Product Details modal closes');
+ await page.locator('.af-copy-success-close').click();await successToast.waitFor({state:'detached'});
  await page.evaluate(()=>window.renderProductCard());await page.locator('.zp-product-card').waitFor();
  for(const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]){
   await page.setViewportSize({width,height});const card=page.locator('.zp-product-card');const before=await card.boundingBox();const copyButton=card.locator('.zp-copy-btn');assert.equal((await copyButton.boundingBox()).height,44);

@@ -1,5 +1,6 @@
 import { campaigns, campaignStatus } from '../../mocks/productCatalogMockData.js';
 import { isProductEligible } from '../../services/demoAffiliateLinkProvider.js';
+import { meaningfulSpecificationValue, parseProductSizes } from './productSpecificationDisplay.js';
 
 export const preciseMoney = value =>
   new Intl.NumberFormat('en-IN', {
@@ -33,10 +34,10 @@ export function detectProductDomain(product) {
 export function getProductSpecifications(product) {
   if (!product || typeof product !== 'object') return [];
   const domain = detectProductDomain(product);
-  const fabricOrMaterial = typeof product.qualityFabricType === 'string' ? product.qualityFabricType.trim() : '';
-  const explicitMaterial = typeof product.material === 'string' ? product.material.trim() : '';
+  const fabricOrMaterial = meaningfulSpecificationValue(product.qualityFabricType);
+  const explicitMaterial = meaningfulSpecificationValue(product.material);
   const materialValue = fabricOrMaterial || explicitMaterial;
-  const sizeValue = typeof product.sizes === 'string' ? product.sizes.trim() : '';
+  const sizeValue = meaningfulSpecificationValue(product.sizes);
   const productType = typeof product.productType === 'string' ? product.productType.trim() : '';
   const collection = typeof product.collection === 'string' ? product.collection.trim() : '';
   const brandValue = typeof product.brand === 'string' ? product.brand.trim() : '';
@@ -49,11 +50,7 @@ export function getProductSpecifications(product) {
 
   const sizeLabel = domain === 'clothing' ? 'Available sizes' : 'Size';
 
-  const formatSpecValue = value => {
-    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-    if (typeof value === 'string') return value.trim();
-    return '';
-  };
+  const formatSpecValue = meaningfulSpecificationValue;
 
   const formatSpecLabel = rawKey => String(rawKey || '')
     .replace(/[_-]+/g, ' ')
@@ -76,32 +73,39 @@ export function getProductSpecifications(product) {
       : []),
   ];
 
-  const dynamicSource = product.specifications ?? product.attributes;
   const seenKeys = new Set(specs.filter(spec => formatSpecValue(spec.value)).map(spec => spec.label.toLowerCase()));
-  if (Array.isArray(dynamicSource)) {
-    dynamicSource.forEach((entry, index) => {
-      if (!entry || typeof entry !== 'object') return;
-      const label = formatSpecLabel(entry.label ?? entry.name ?? entry.key);
-      const value = formatSpecValue(entry.value);
-      if (label && value && !seenKeys.has(label.toLowerCase())) {
-        seenKeys.add(label.toLowerCase());
-        specs.push({ key: `attr-${entry.key ?? index}`, label, value, domain });
-      }
-    });
-  } else if (dynamicSource && typeof dynamicSource === 'object') {
-    Object.entries(dynamicSource).forEach(([rawKey, rawValue]) => {
-      const label = formatSpecLabel(rawKey);
-      const value = formatSpecValue(rawValue);
-      if (label && value && !seenKeys.has(label.toLowerCase())) {
-        seenKeys.add(label.toLowerCase());
-        specs.push({ key: `attr-${rawKey}`, label, value, domain });
-      }
-    });
+  const appendAttribute = (rawKey, rawValue, unit, index) => {
+    const label = formatSpecLabel(rawKey);
+    const normalizedKey = label.toLowerCase().replace(/\W/g, '');
+    if (/^(?:id|pk|sku|productid|variantid|userid|createdat|updatedat|deletedat|commission.*|affiliate.*|internal.*|metadata|status|isactive|stockquantity|(?:cost|selling|purchase|original)price|mrp|images?|imageurl|imagerevision|imageid|url|slug|.*(?:token|secret|password).*)$/.test(normalizedKey)) return;
+    const size = /^(?:sizes?|availablesizes)$/.test(normalizedKey);
+    const value = formatSpecValue(rawValue);
+    const suffix = formatSpecValue(unit);
+    const withUnit = suffix && !value.toLowerCase().endsWith(suffix.toLowerCase()) ? `${value} ${suffix}` : value;
+    const alias = size ? sizeLabel.toLowerCase() : label.toLowerCase();
+    const duplicateMaterial = /^(?:fabric|material|materialfinish)$/.test(normalizedKey)
+      && specs.some(spec => /material/i.test(spec.key) && spec.value.toLowerCase() === value.toLowerCase());
+    if (!label || !value || seenKeys.has(alias) || duplicateMaterial) return;
+    seenKeys.add(alias);
+    specs.push({ key: size ? 'size' : `attr-${index}-${rawKey}`, label: size ? sizeLabel : label, value: withUnit, domain });
+  };
+  for (const dynamicSource of [product.specifications, product.attributes]) {
+    if (Array.isArray(dynamicSource)) {
+      dynamicSource.forEach((entry, index) => {
+        if (!entry || typeof entry !== 'object') return;
+        appendAttribute(entry.label ?? entry.name ?? entry.key, entry.value, entry.unit, index);
+      });
+    } else if (dynamicSource && typeof dynamicSource === 'object') {
+      Object.entries(dynamicSource).forEach(([rawKey, rawValue], index) => {
+        const structured = rawValue && typeof rawValue === 'object' && !Array.isArray(rawValue);
+        appendAttribute(rawKey, structured ? rawValue.value : rawValue, structured ? rawValue.unit : '', index);
+      });
+    }
   }
 
   return specs
     .map(spec => ({ ...spec, value: formatSpecValue(spec.value) }))
-    .filter(spec => spec.value.length > 0);
+    .filter(spec => spec.value.length > 0 && (spec.key !== 'size' || parseProductSizes(spec.value).length > 0));
 }
 
 export function productPresentation(product) {

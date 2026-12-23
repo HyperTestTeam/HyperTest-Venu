@@ -3,6 +3,7 @@ import { Info, Wallet } from 'lucide-react';
 import { useAffiliateLink } from '../../affiliate-links/useAffiliateLink';
 import ProductShareActions from '../../affiliate-links/ProductShareActions';
 import ProductArtwork from './ProductArtwork';
+import zayloLogo from '../../../../assets/brand/zaylo-shopping-cart.webp';
 import { productPresentation, productMoney as money } from './productPresentation';
 import { isActiveFlashDeal } from '../../services/productEligibility.js';
 import './product-experience.css';
@@ -36,6 +37,9 @@ function ProductCard({
       : product?.isBestSeller ? { label: 'Best Seller' }
         : product?.isTrending ? { label: 'Trending' }
           : (product?.isMostShared || product?.shares > 0) ? { label: 'Most Shared' } : null;
+
+  const rawBrand = typeof product?.brand === 'string' ? product.brand.trim() : '';
+  const isZayloBrand = !rawBrand || /^zaylo$/i.test(rawBrand);
 
   const categoryParts = [product?.category, product?.subCategory]
     .map(part => (typeof part === 'string' ? part.trim() : ''))
@@ -73,8 +77,21 @@ function ProductCard({
         <div className="zp-brand-row">
           <div className="zp-meta-left">
             <span className="zp-brand-badge">
-              <span className="zp-brand-z" aria-hidden="true">Z</span>
-              <span>{product?.brand || 'ZAYLO'}</span>
+              {isZayloBrand ? (
+                <span className="zp-brand-logo-frame">
+                  <img
+                    className="zp-brand-logo-image"
+                    src={zayloLogo}
+                    width="1672"
+                    height="941"
+                    alt="ZAYLO"
+                    decoding="async"
+                    draggable={false}
+                  />
+                </span>
+              ) : (
+                <span className="zp-brand-name">{rawBrand}</span>
+              )}
             </span>
             {categoryLabel && (
               <span className="zp-card-category" title={categoryLabel}>

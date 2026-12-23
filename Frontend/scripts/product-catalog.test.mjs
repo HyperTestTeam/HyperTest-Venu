@@ -10,6 +10,7 @@ import {
   loadDashboardCollections,
   normalizeApiProduct,
   resetCatalogCache,
+  PRODUCT_MEDIA_ORIGIN,
 } from '../src/Pages/Dashboard/services/productCatalogService.js';
 import {
   getEmptySearchSuggestions,
@@ -80,7 +81,7 @@ const sampleApiProducts = [
     selling_price: '899.00',
     discount_percentage: '25.02',
     images: '',
-    product_images: [{ id: 1, image: 'https://ecommerce-version1-8.onrender.com/media/products/shirt.jpg' }],
+    product_images: [{ id: 1, image: `${PRODUCT_MEDIA_ORIGIN}/media/products/shirt.jpg` }],
     in_stock: true,
     affiliate_enabled: true,
     status: true,
@@ -134,7 +135,7 @@ test('normalizeApiProduct maps real ZAYLO API fields without mock flags', () => 
   const kidsFlash = normalizeApiProduct(sampleApiProducts[2]);
   assert.equal(kidsFlash.price, 249);
   assert.equal(kidsFlash.isFlashDeal, true);
-  assert.equal(extractApiProductImage(sampleApiProducts[1]), 'https://ecommerce-version1-8.onrender.com/media/products/shirt.jpg');
+  assert.equal(extractApiProductImage(sampleApiProducts[1]), `${PRODUCT_MEDIA_ORIGIN}/media/products/shirt.jpg`);
 });
 
 test('loadDashboardCollections fetches ZAYLO endpoints and deriveHomeSections preserves core sections', async () => {
@@ -190,7 +191,7 @@ test('DashboardHomePage source excludes removed discovery, best seller, and pick
   assert.equal(/Sample best sellers/i.test(source), false);
   assert.equal(/discoveries/i.test(source), false);
   assert.equal(source.includes('Trending Zaylo products'), true);
-  assert.equal(source.includes('Top-selling flash deals'), true);
+  assert.equal(source.includes('Flash deals'), true);
   assert.equal(source.includes('Most shared deals'), true);
   assert.equal(source.includes('Today’s top deals'), true);
 });
@@ -279,13 +280,16 @@ test('Store filter helpers compute decimal price bounds, preserve null unapplied
   assert.equal(validateFilterDraft({ ...EMPTY_FILTER_DRAFT, minPrice: 0.01, maxPrice: 100 }), '');
 
   // Reset all clears all modal filters and restores complete catalog
-  const filteredParams = applyFilterDraft(new URLSearchParams('q=glases'), { ...EMPTY_FILTER_DRAFT, minPrice: 50, minDiscount: 90, flash: true });
+  const filteredParams = applyFilterDraft(new URLSearchParams('q=glases&collection=trending&page=2'), { ...EMPTY_FILTER_DRAFT, minPrice: 50, minDiscount: 90, flash: true });
   assert.equal(filteredParams.get('minPrice'), '50');
+  assert.equal(filteredParams.get('collection'), 'trending');
+  assert.equal(filteredParams.has('page'), false);
   const reset = resetFilterParams(filteredParams);
   assert.equal(reset.has('minPrice'), false);
   assert.equal(reset.has('minDiscount'), false);
   assert.equal(reset.has('flash'), false);
   assert.equal(reset.get('q'), 'glases');
+  assert.equal(reset.get('collection'), 'trending');
 
   // Dynamic category hierarchy & discount chips
   const hierarchy = buildCategoryHierarchy(expandedCatalog);

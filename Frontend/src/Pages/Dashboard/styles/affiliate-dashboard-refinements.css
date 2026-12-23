@@ -1,4 +1,72 @@
 /* Affiliate layout refinements: dimensions are scoped to the member workspace. */
+.af-app,
+.af-dialog {
+  --zp-font-body: var(--zp-public-font-family, "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif);
+  --zp-font-heading: var(--zp-font-body);
+  --zp-type-body-size: 1rem;
+  --zp-type-dense-size: 0.875rem;
+  --zp-type-page-heading-size: clamp(1.625rem, 2vw + 0.75rem, 2rem);
+  --zp-type-section-heading-size: 1.4375rem;
+  --zp-type-card-heading-size: 1rem;
+  --zp-type-caption-size: 0.75rem;
+  --zp-type-weight-regular: 400;
+  --zp-type-weight-medium: 500;
+  --zp-type-weight-semibold: 600;
+  --zp-type-weight-bold: 700;
+  --zp-type-line-body: 1.55;
+  --zp-type-line-heading: 1.25;
+  --zp-type-letter-spacing: normal;
+  --zp-type-numeric: lining-nums tabular-nums;
+  font-family: var(--zp-font-body);
+  font-weight: var(--zp-type-weight-regular);
+  font-kerning: normal;
+  font-synthesis: none;
+  font-variant-numeric: lining-nums;
+}
+
+.af-app {
+  font-size: var(--zp-type-body-size);
+  line-height: var(--zp-type-line-body);
+  letter-spacing: var(--zp-type-letter-spacing);
+}
+
+.af-app :where(h1, h2, h3),
+.af-dialog :where(h1, h2, h3) {
+  font-family: var(--zp-font-heading);
+  font-weight: var(--zp-type-weight-semibold);
+  line-height: var(--zp-type-line-heading);
+  letter-spacing: var(--zp-type-letter-spacing);
+  text-wrap: balance;
+}
+
+.af-app :where(h1) { font-size: var(--zp-type-page-heading-size); }
+.af-app :where(h2) { font-size: var(--zp-type-section-heading-size); }
+.af-app :where(h3) { font-size: var(--zp-type-card-heading-size); }
+
+.af-app :where(button),
+.af-dialog :where(button) {
+  font-family: var(--zp-font-body);
+  font-weight: var(--zp-type-weight-semibold);
+  letter-spacing: var(--zp-type-letter-spacing);
+}
+
+.af-dialog {
+  font-size: 0.9375rem;
+  line-height: var(--zp-type-line-body);
+  letter-spacing: var(--zp-type-letter-spacing);
+}
+
+.af-dialog h2 {
+  font-family: var(--zp-font-heading);
+  font-weight: var(--zp-type-weight-semibold);
+  letter-spacing: var(--zp-type-letter-spacing);
+}
+
+.af-app .af-header .brand {
+  font-weight: var(--zp-type-weight-semibold);
+  letter-spacing: var(--zp-type-letter-spacing);
+}
+
 .af-app {
   --af-header-height: 72px;
   --af-sidebar-width: 264px;
@@ -414,9 +482,9 @@
 .af-page-content .af-campaign h2 {
   font-size: clamp(23px, 2.25vw, 32px);
   line-height: 1.1;
-  font-weight: 800;
+  font-weight: var(--zp-type-weight-bold);
   margin: 15px 0 10px;
-  letter-spacing: -.8px;
+  letter-spacing: var(--zp-type-letter-spacing);
 }
 
 .af-campaign-copy p {
@@ -1978,7 +2046,7 @@
   font-size: 14px;
   font-weight: 700;
   color: #083d31;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--zp-type-numeric);
 }
 
 .af-search-result-pricing small {
@@ -2279,7 +2347,7 @@
 }
 .af-header .af-earnings-wallet { width: 24px; height: 24px; flex: 0 0 24px; color: var(--zp-emerald, #008f63); }
 .af-header .af-earnings-trigger-label { display: inline; font-size: 15px; font-weight: 600; color: #4b5563; }
-.af-header .af-earnings-total { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; font-size: 16px; font-weight: 500; color: #202525; font-variant-numeric: tabular-nums; }
+.af-header .af-earnings-total { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; font-size: 16px; font-weight: 500; color: #202525; font-variant-numeric: var(--zp-type-numeric); }
 .af-header .af-earnings-loading { font-size: 14px; font-weight: 500; color: #52665c; white-space: nowrap; }
 .af-earnings-loading .zp-app-loading-ellipsis { width: 1em; }
 .af-earnings-loading .zp-app-loading-ellipsis > i { width: calc(1em / 3); }
@@ -2334,7 +2402,7 @@
   line-height: 1.5;
   font-weight: 500;
   color: #202525;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--zp-type-numeric);
   text-align: right;
   white-space: nowrap;
 }
@@ -2560,7 +2628,7 @@
   background: #25d366;
   color: #063b1e;
   font: inherit;
-  font-weight: 650;
+  font-weight: var(--zp-type-weight-semibold);
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
@@ -2772,7 +2840,7 @@
 
 .af-header-action { flex: none; }
 
-.af-header .af-earnings-total { font-variant-numeric: tabular-nums; }
+.af-header .af-earnings-total { font-variant-numeric: var(--zp-type-numeric); }
 @media (min-width: 601px) and (max-width: 1180px) {
   .af-header-controls { gap: 8px; }
   .af-header { column-gap: 12px; }

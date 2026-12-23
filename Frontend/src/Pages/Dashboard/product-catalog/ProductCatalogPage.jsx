@@ -345,7 +345,7 @@ export default function ProductCatalogPage({
   const { loading = false, error = '', refreshing = false, hasLoaded = false, retry } = catalogState;
   const isInitialLoading = loading && !hasLoaded && !catalog.length;
   const config = getListingPageConfig(page);
-  const compactCategoryNavigation = ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate'].includes(config.page);
+  const compactCategoryNavigation = ['store', 'trending', 'new-arrivals', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate'].includes(config.page);
   const categoryIconSize = compactCategoryNavigation ? 20 : 16;
   const categoryActionSize = compactCategoryNavigation ? 18 : 16;
   const [panelOpen, setPanelOpen] = useState(false);
@@ -779,9 +779,7 @@ export default function ProductCatalogPage({
       : chips
   ), [queryText, chips]);
   const hasAnyResettableFilter = hasResettableFilters || Boolean(queryText.trim());
-  const collectionHasProducts = page === 'store'
-    ? totalScopedCount > 0
-    : filtered.length > 0 || hasResettableFilters || Boolean(queryText.trim());
+  const collectionHasProducts = totalScopedCount > 0;
   const normalizedCategoryFilter = normalizeSearchText(categoryFilterText);
   const filteredModalCategories = normalizedCategoryFilter
     ? hierarchy.filter(cat =>
@@ -793,7 +791,6 @@ export default function ProductCatalogPage({
   return (
     <section className={`zs-store${compactCategoryNavigation ? ' zs-catalog--compact-categories' : ''}`} aria-labelledby="zs-store-title">
       <header className="zs-heading">
-        {compactCategoryNavigation ? <h1 id="zs-store-title">{config.title}</h1> : (
         <div className="zs-heading-row">
           <h1 id="zs-store-title">{config.title}</h1>
           <p className="zs-heading-count" role="status" aria-live="polite">
@@ -805,7 +802,6 @@ export default function ProductCatalogPage({
                 : `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}${refreshing && catalog.length > 0 ? ' · Updating' : ''}`}
           </p>
         </div>
-        )}
         <p>{config.subtitle}</p>
       </header>
 
@@ -948,7 +944,7 @@ export default function ProductCatalogPage({
           <input
             type="search"
             aria-label={config.searchAriaLabel}
-            placeholder="Search products..."
+            placeholder={config.searchPlaceholder || 'Search products...'}
             value={displaySearch}
             onChange={e => handleSearchChange(e.target.value)}
             onKeyDown={handleSearchKeyDown}
@@ -1108,8 +1104,8 @@ export default function ProductCatalogPage({
       {isInitialLoading ? (
         <LoadingFeedback
           scope="page"
-          kind={page === 'store' ? 'products' : 'deals'}
-          label={page === 'store' ? 'Loading products…' : 'Loading deals…'}
+          kind={config.loadingKind || 'products'}
+          label={config.loadingKind === 'deals' ? 'Loading deals…' : 'Loading products…'}
         />
       ) : pagedProducts.length > 0 ? (
         <div ref={gridRef} className="af-product-grid zs-grid" aria-busy={refreshing}>
@@ -1118,7 +1114,7 @@ export default function ProductCatalogPage({
       ) : null}
 
       {!isInitialLoading && (!error || catalog.length > 0) && filtered.length === 0 && (
-        (hasResettableFilters || Boolean(queryText.trim()) || (page === 'store' && collectionHasProducts))
+        collectionHasProducts
           ? (
             <div className="af-empty zs-empty-state" role="status">
               <MotionArtwork kind="noResults" size={64} />

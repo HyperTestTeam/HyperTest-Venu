@@ -27,7 +27,7 @@
   font-size: clamp(26px, 2vw + 12px, 28px);
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.025em;
+  letter-spacing: normal;
   margin: 0;
   color: var(--af-text, #142820);
 }
@@ -223,7 +223,7 @@
   font-size: clamp(24px, 2.1vw, 28px);
   font-weight: 600;
   line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: #142820;
 }
 
@@ -545,7 +545,7 @@
 .af-date-cell {
   white-space: nowrap;
   width: 1%;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: #34443d;
 }
 
@@ -692,7 +692,7 @@
   font-size: 13px;
   font-weight: 500;
   color: #52665c;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .af-activity-page .zp-pagination-list {
@@ -720,7 +720,7 @@
   background: #ffffff;
   color: #142820;
   font: 600 13px/1 var(--zp-font-body, 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
@@ -981,7 +981,7 @@
   margin: 2px 0 0 24px;
   color: #61736a;
   font-size: 10px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .af-activity-inline-state {
@@ -1034,7 +1034,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 3px 0;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .af-trend-data li strong {
@@ -1203,7 +1203,7 @@
   border-top: 1px solid #eef3ef;
   color: #52665c;
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 @media (max-width: 900px) {
@@ -1293,10 +1293,10 @@
 /* Activity uses the shared body/heading fonts and compact dashboard rhythm. */
 .af-activity-page { font-family: var(--zp-font-body, 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif); font-size: 14px; line-height: 1.5; }
 .af-activity-page button, .af-activity-page summary { font-family: inherit; }
-.af-activity-top .af-page-heading h1 { font-size: 30px; font-weight: 700; letter-spacing: normal; }
+.af-activity-top .af-page-heading h1 { font-size: 30px; font-weight: 600; letter-spacing: normal; }
 .af-activity-page h2 { font-family: inherit; font-size: 18px; font-weight: 600; }
 .af-activity-kpi { padding: 16px; border-radius: var(--af-card-radius, 12px); align-items: center; }
-.af-kpi-value { font-size: 30px; font-weight: 700; }
+.af-kpi-value { font-size: 30px; font-weight: 600; }
 .af-period-control { position: relative; }
 .af-period-control > svg { position: absolute; left: 12px; top: 12px; z-index: 1; pointer-events: none; color: #52665c; }
 .af-period-control :is(.zp-select-trigger, .zp-native-select) { padding-left: 36px; }
@@ -1307,7 +1307,7 @@
 .af-channel-unavailable strong { font-weight: 500; }
 .af-activity-page .af-activity-trend { min-height: 0; padding: 18px 20px; }
 .af-trend-chart { height: 200px; margin-top: 8px; color: #52665c; }
-.af-chart-label { font: 11px var(--zp-font-body, 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif); fill: currentColor; font-variant-numeric: tabular-nums; }
+.af-chart-label { font: 11px var(--zp-font-body, 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif); fill: currentColor; font-variant-numeric: lining-nums tabular-nums; }
 .af-activity-inline-state { margin-top: 0; padding-top: 0; }
 .af-trend-data { padding: 0; border: 0; }
 .af-trend-data > summary { display: flex; align-items: center; gap: 6px; min-height: 32px; list-style: none; text-decoration: none; cursor: pointer; font-weight: 600; }
@@ -1394,3 +1394,285 @@
 .af-activity-guidance:not([open]) ol { display:none; }
 .af-activity-toolbar { display:flex; justify-content:flex-end; margin-bottom:20px; }
 @media(max-width:640px) { .af-activity-guidance ol { grid-template-columns:1fr; gap:10px; } .af-activity-toolbar .af-activity-controls { width:100%; } }
+
+/* Professional analytics refinements: KPI cards, compact How it works, area + donut charts */
+.af-activity-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.af-activity-page .af-activity-guidance {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  position: relative;
+}
+
+.af-activity-page .af-activity-guidance > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #c7ddd1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #006644;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.af-activity-page .af-activity-guidance > summary:hover {
+  background: #edf7f1;
+  border-color: #93c4ab;
+}
+
+.af-activity-page .af-activity-guidance[open] {
+  width: 100%;
+}
+
+.af-activity-page .af-activity-guidance-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 10px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--af-border, #dce7de);
+  border-radius: 12px;
+  background: #f6faf7;
+  list-style: none;
+}
+
+.af-activity-page .af-kpi-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.af-activity-page .af-activity-kpi {
+  align-items: flex-start;
+  padding: 16px 18px;
+  border-radius: 14px;
+}
+
+.af-activity-page .af-activity-kpi small {
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.af-activity-page .af-kpi-value {
+  font-size: clamp(22px, 1.8vw, 26px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.af-activity-page .af-kpi-tag {
+  font-size: 12px;
+  font-weight: 400;
+  color: #5b6e65;
+  margin-top: 3px;
+}
+
+.af-activity-page .af-activity-analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+  align-items: stretch;
+}
+
+.af-activity-page .af-activity-analytics-grid.has-donut {
+  grid-template-columns: minmax(0, 1.85fr) minmax(260px, 1fr);
+}
+
+.af-activity-page .af-trend-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.af-trend-total {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #edf7f1;
+  color: #006644;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.af-trend-chart {
+  width: 100%;
+  height: 196px;
+  display: block;
+  margin-top: 8px;
+}
+
+.af-trend-gridline {
+  stroke: #e7eeea;
+  stroke-width: 1;
+}
+
+.af-trend-dot {
+  fill: #007c59;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
+.af-activity-donut {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.af-donut-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  justify-content: center;
+}
+
+.af-donut-ring-wrap {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  flex: none;
+}
+
+.af-donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.af-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.af-donut-center strong {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: #142820;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.af-donut-center span {
+  font-size: 12px;
+  color: #5b6e65;
+}
+
+.af-donut-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+
+.af-donut-legend li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.af-donut-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.af-donut-label {
+  color: #273e33;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.af-donut-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.af-donut-metric strong {
+  font-weight: 600;
+  color: #142820;
+}
+
+.af-donut-metric small {
+  font-size: 12px;
+  color: #5b6e65;
+}
+
+.af-activity-page .af-details-trigger {
+  white-space: nowrap;
+}
+
+.af-activity-page .af-activity-table th:nth-child(4),
+.af-activity-page .af-clicks-cell {
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+@media (max-width: 1024px) {
+  .af-activity-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .af-activity-page .af-activity-analytics-grid.has-donut {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .af-activity-page .af-activity-guidance-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .af-activity-page .af-clicks-cell {
+    text-align: right;
+  }
+}
+
+@media (max-width: 420px) {
+  .af-activity-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

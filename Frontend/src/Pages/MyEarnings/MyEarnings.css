@@ -1,6 +1,6 @@
 .ep-page, .ep-page *, :is(.ep-withdraw-dialog, .ep-coupon-dialog) * { box-sizing: border-box; }
-.ep-page { container-type: inline-size; min-width: 0; color: var(--af-text, #142820); font-family: var(--zp-font-body, 'DM Sans', sans-serif); font-size: 14px; line-height: 1.6; }
-.ep-page h1 { font-family: var(--zp-font-heading, 'Outfit', sans-serif); font-size: clamp(26px, 2vw + 12px, 28px); font-weight: 600; line-height: 1.2; margin: 0; letter-spacing: -.025em; }
+.ep-page { container-type: inline-size; min-width: 0; color: var(--af-text, #142820); font-family: var(--zp-font-body, 'Plus Jakarta Sans', sans-serif); font-size: var(--zp-type-dense-size, 14px); line-height: 1.6; }
+.ep-page h1 { font-family: var(--zp-font-heading, 'Plus Jakarta Sans', sans-serif); font-size: clamp(26px, 2vw + 12px, 28px); font-weight: 600; line-height: 1.2; margin: 0; letter-spacing: normal; }
 .ep-page h2 { font-family: inherit; font-size: 18px; font-weight: 600; margin: 0; }
 .ep-page p { margin: 6px 0 0; color: #52665c; }
 .ep-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
@@ -24,7 +24,7 @@
 .ep-page .ep-withdraw-button:disabled { background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.84); border-color: rgba(255, 255, 255, 0.24); opacity: 1; cursor: not-allowed; }
 .ep-available :focus-visible { outline-color: #fff; }
 .ep-label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
-.ep-amount { display: block; font-size: clamp(28px, 3cqi, 34px); font-weight: 600; line-height: 1.15; margin: 6px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ep-amount { display: block; font-size: clamp(28px, 3cqi, 34px); font-weight: 600; line-height: 1.15; margin: 6px 0 0; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
 .ep-available .ep-skeleton { margin-inline: auto; }
 .ep-available-actions { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 8px; width: 100%; }
 .ep-available > div { min-width: 0; width: 100%; }
@@ -37,7 +37,7 @@
 .ep-icon-processing { background: #eaf2fb; color: #205487; }
 .ep-icon-gold { background: #fbf1d9; color: #815b13; }
 .ep-metric dt { color: #52665c; font-size: 14px; line-height: 1.3; margin: 0; }
-.ep-metric dd { margin: 0; font-size: clamp(22px, 2cqi, 26px); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; max-width: 100%; }
+.ep-metric dd { margin: 0; font-size: clamp(22px, 2cqi, 26px); font-weight: 600; line-height: 1.2; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; max-width: 100%; }
 .ep-metric-unavailable { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
 .ep-metric-note { font-size: 12px; font-weight: 400; color: #52665c; line-height: 1.3; }
 @container (min-width: 780px) {
@@ -119,7 +119,7 @@
 }
 .ep-page .ep-balance-status { display: flex; align-items: center; gap: 4px; margin: 4px 0 0; color: #765016; font-size: 12px; line-height: 1.4; }
 .ep-balance-status svg { flex: none; }
-.ep-coin-amount { display: block; font-size: 36px; line-height: 1.25; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ep-coin-amount { display: block; font-size: 36px; line-height: 1.25; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: lining-nums tabular-nums; }
 .ep-coin-amount span { font-size: 14px; font-weight: 400; color: #52665c; }
 .ep-coin-amount .ep-coin-num { font-size: inherit; font-weight: inherit; color: inherit; }
 .ep-coupon-action { justify-self: end; }
@@ -309,7 +309,7 @@
   to { background-position: -200% 0; }
 }
 .ep-history-skeleton { width: 100%; height: 44px; }
-.ep-table :is(th, td):nth-child(3), .ep-table-coins :is(th, td):nth-child(4) { text-align: right; font-variant-numeric: tabular-nums; }
+.ep-table :is(th, td):nth-child(3), .ep-table-coins :is(th, td):nth-child(4) { text-align: right; font-variant-numeric: lining-nums tabular-nums; }
 .ep-history .ep-label svg { color: #006644; }
 .af-dialog.ep-coupon-dialog { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 22px; border-radius: 14px; background: var(--zp-surface, #fff); color: var(--zp-ink, #142820); box-shadow: 0 10px 28px #0002; overscroll-behavior: contain; }
 .af-dialog.ep-coupon-dialog::backdrop { background: #161d1a66; backdrop-filter: none; }
@@ -420,8 +420,8 @@
   border-bottom: 1px solid var(--af-border, #dce7de);
 }
 .ep-coupon-history-heading > .ep-icon-tile { width: 36px; height: 36px; border-radius: 10px; }
-.ep-history-dialog h2 { margin: 0; max-width: none; font-size: clamp(18px, 4cqi, 21px); line-height: 1.25; letter-spacing: -.02em; }
-.ep-history-dialog .ep-coupon-count { min-height: 17px; margin: 2px 0 0; color: #52665c; font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.ep-history-dialog h2 { margin: 0; max-width: none; font-size: clamp(18px, 4cqi, 21px); font-weight: 600; line-height: 1.25; letter-spacing: normal; }
+.ep-history-dialog .ep-coupon-count { min-height: 17px; margin: 2px 0 0; color: #52665c; font-size: 12px; line-height: 1.4; font-variant-numeric: lining-nums tabular-nums; }
 .ep-history-loader { color: var(--af-green, #007c59); flex: none; }
 .ep-coupon-history-scroll {
   flex: 0 1 auto;
@@ -471,7 +471,7 @@
 .ep-history-dialog .ep-history-refresh-issue .ep-button { min-height: 34px; padding: 5px 9px; gap: 5px; font-size: 12px; }
 .ep-coupon-history-footer { display: grid; justify-items: center; flex: none; gap: 6px; margin-top: auto; border-top: 1px solid var(--af-border, #dce7de); padding-top: 8px; }
 .ep-history-footer-loading { min-height: 70px; }
-.ep-coupon-history-footer p { margin: 0; min-height: 17px; color: #52665c; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ep-coupon-history-footer p { margin: 0; min-height: 17px; color: #52665c; font-size: 12px; font-variant-numeric: lining-nums tabular-nums; }
 .ep-history-pagination, .ep-history-page-numbers { display: flex; align-items: center; gap: 4px; }
 .ep-history-page-numbers { list-style: none; padding: 0; margin: 0; }
 .ep-history-pagination .ep-button { min-width: 40px; min-height: 38px; height: 38px; padding: 5px 7px; gap: 3px; font-size: 12px; }
@@ -480,7 +480,7 @@
 .ep-history-page-compact { display: none; }
 @container (max-width: 494px) {
   .ep-history-page-numbers { display: none; }
-  .ep-history-page-compact { display: block; padding-inline: 7px; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+  .ep-history-page-compact { display: block; padding-inline: 7px; font-size: 12px; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
 }
 @container (max-width: 325px) {
   .ep-history-dialog .ep-copy .ep-button { width: 78px; min-width: 78px; padding-inline: 4px; gap: 4px; font-size: 12px; }
@@ -578,11 +578,11 @@
 .af-dialog.ep-withdraw-dialog h2 {
   margin: 0;
   max-width: none;
-  font-family: var(--zp-font-heading, 'Outfit', sans-serif);
+  font-family: var(--zp-font-heading, 'Plus Jakarta Sans', sans-serif);
   font-size: 20px;
   font-weight: 600;
   line-height: 1.25;
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
   color: #142820;
 }
 .ep-withdraw-header-copy p {
@@ -621,7 +621,7 @@
   color: #52665c;
   font-size: 11px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .ep-withdraw-step-label {
   flex: 0 0 auto;
@@ -681,7 +681,7 @@
   font-weight: 700;
   line-height: 1.2;
   color: #006644;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .af-dialog.ep-withdraw-dialog .ep-withdraw-all {
   flex: none;
@@ -742,7 +742,7 @@
   background: transparent;
   font-size: 18px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: #142820;
   outline: none;
 }
@@ -855,7 +855,7 @@
   font-weight: 700;
   line-height: 1.2;
   color: #142820;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .ep-withdraw-transit {
   display: grid;
@@ -905,7 +905,7 @@
   color: #142820;
   text-align: right;
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .ep-withdraw-summary-amount {
   font-size: 15px;

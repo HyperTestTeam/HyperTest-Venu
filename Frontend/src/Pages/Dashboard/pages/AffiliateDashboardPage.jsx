@@ -1,6 +1,5 @@
-import { Suspense, lazy, useLayoutEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductDetailsDialog, {
   ProductDialog,
   DemoProductLink,
@@ -33,15 +32,16 @@ import {
   resolveCatalogProduct,
 } from '../services/productCatalogService';
 import { selectStoreProducts } from '../product-catalog/storeFilterHelpers';
+import { getProductCollectionDestination, isStoreCollectionParam, resolveStoreCollection } from '../product-catalog/productCollectionNavigation';
 import { useProductCatalog } from '../services/useProductCatalog';
-import ProductCardSkeleton from '../product-catalog/components/ProductCardSkeleton';
+import ProductCardSkeleton, { CollectionLoadingNotice } from '../product-catalog/components/ProductCardSkeleton';
 import CollectionComingSoon from '../product-catalog/components/CollectionComingSoon';
 import { affiliateLinkService } from '../services/affiliateLinkService';
 import { affiliatePath, environment, getAuthToken } from '../DashboardCompat';
-function Section({ title, to, disableViewAll = false, children, className = '' }) {
+function Section({ title, to, disableViewAll = false, collection = '', children, className = '' }) {
   return (
     <section className={`af-section ${className}`}>
-      <SectionHeader title={title} to={to} disableViewAll={disableViewAll} />
+      <SectionHeader title={title} to={to} disableViewAll={disableViewAll} collection={collection} />
       {children}
     </section>
   );
@@ -60,6 +60,9 @@ export default function AffiliateDashboardPage() {
     context.mockContentEnabled ?? environment.mockCatalogEnabled
   );
   const catalogMode = demoMode || mockCatalogEnabled;
+  const memberRewardsDemoMode = Boolean(
+    demoMode || (context.memberRewardsDemoEnabled ?? environment.memberRewardsDemoEnabled)
+  );
   const authContext = {
     userId:
       context.userId ||
@@ -76,6 +79,15 @@ export default function AffiliateDashboardPage() {
   const [params, setParams] = useSearchParams();
   const routeSegment = location.pathname.split('/')[2] || '';
   const page = routeSegment === 'dashboard' ? '' : routeSegment;
+  const rawCollection = page === 'store' ? params.get('collection') : null;
+  const listingPage = page === 'store' ? resolveStoreCollection(rawCollection) : page;
+  useEffect(() => {
+    if (page !== 'store' || !rawCollection || (rawCollection !== 'all' && isStoreCollectionParam(rawCollection))) return;
+    const next = new URLSearchParams(params);
+    next.delete('collection');
+    next.delete('page');
+    setParams(next, { replace: true });
+  }, [page, params, rawCollection, setParams]);
   const productPages = ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate', 'activity', 'converter', 'link-shortener', 'marketing-tools'];
   const catalogState = useProductCatalog(!page || productPages.includes(page));
   const { catalog, loading } = catalogState;
@@ -170,30 +182,30 @@ export default function AffiliateDashboardPage() {
       showPromotionalBadge={showPromotionalBadge}
     />
   );
+  const homeSections = useMemo(() => deriveHomeSections(catalog), [catalog]);
   const productSection = (title, products, to = 'store', className = '', collectionKey = to) => {
     const compact = title === 'Trending Zaylo products';
     const isInitialLoading = loading && !catalogState.hasLoaded && !products.length;
     const isError = Boolean(catalogState.error) && !products.length;
     const isEmpty = !isInitialLoading && !isError && !products.length;
-    const sectionTo = isInitialLoading || isError || isEmpty ? null : to;
+    const sectionTo = getProductCollectionDestination(collectionKey || to);
 
     return (
       <Section
         title={title}
         to={sectionTo}
+        collection={collectionKey}
         className={`${className} ${compact ? 'zp-trending-section' : ''}`}
       >
         {isInitialLoading ? (
-          <div className="af-carousel" aria-busy="true" aria-label={`Loading ${title}`}>
-            <span className="zp-loading-announcement" role="status">Loading {title}</span>
-            <div className="af-track">{[0, 1, 2].map(i => <ProductCardSkeleton key={i} compact={compact} />)}</div>
-            <div className="af-carousel-controls" aria-hidden="true">
-              <button type="button" disabled><ChevronLeft size={17} /></button>
-              <button type="button" disabled><ChevronRight size={17} /></button>
+          <div className="zp-loading-wrap" aria-busy="true">
+            <CollectionLoadingNotice collection={collectionKey} />
+            <div className="zp-pcarousel-track">
+              {[0, 1, 2, 3].map(i => <ProductCardSkeleton key={i} compact={compact} />)}
             </div>
           </div>
         ) : isError ? (
-          <div className="af-carousel">
+          <div className="zp-collection-state">
             <CollectionComingSoon
               collection={collectionKey}
               variant="error"
@@ -215,14 +227,13 @@ export default function AffiliateDashboardPage() {
       </Section>
     );
   };
-  const homeSections = useMemo(() => deriveHomeSections(catalog), [catalog]);
   const filtered = useMemo(() => selectStoreProducts(catalog, {
-    page,
+    page: listingPage,
     filters: Object.fromEntries(params),
     query: params.get('q') || '',
     selectedProduct,
     sort,
-  }), [catalog, page, params, selectedProduct, sort]);
+  }), [catalog, listingPage, params, selectedProduct, sort]);
   // =====================================================
   // UPDATE FILTER
   // =====================================================
@@ -282,6 +293,7 @@ export default function AffiliateDashboardPage() {
         modalBlocked={context.modalBlocked}
         productSection={productSection}
         mockContentEnabled={catalogMode}
+        memberRewardsDemoEnabled={memberRewardsDemoMode}
         catalogState={catalogState}
       />
     );
@@ -297,7 +309,7 @@ export default function AffiliateDashboardPage() {
     content = (
       <ProductCatalogPage
         {...{
-          page,
+          page: listingPage,
           catalog,
           catalogState,
           filtered,
@@ -334,7 +346,7 @@ export default function AffiliateDashboardPage() {
   } else if (page === 'member-rewards') {
     const rewardAccountId =
       context.email?.trim().toLowerCase();
-    content = catalogMode && rewardAccountId ? (
+    content = memberRewardsDemoMode && rewardAccountId ? (
       <MemberRewardsPage
         key={rewardAccountId}
         accountId={rewardAccountId}
@@ -344,7 +356,7 @@ export default function AffiliateDashboardPage() {
         <h1>Member rewards unavailable</h1>
         <p>
           Demo member rewards are only available when
-          the sample catalogue is enabled.
+          the demo presentation mode is enabled.
         </p>
         <Link to={affiliatePath('dashboard')}>
           Back to dashboard

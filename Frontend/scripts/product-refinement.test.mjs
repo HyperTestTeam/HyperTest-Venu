@@ -3,14 +3,42 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {normalizeApiProduct} from '../src/Pages/Dashboard/services/productCatalogService.js';
 import {getProductSpecifications,productPresentation} from '../src/Pages/Dashboard/product-catalog/components/productPresentation.js';
+import {parseProductSizes,specificationDisplayValue} from '../src/Pages/Dashboard/product-catalog/components/productSpecificationDisplay.js';
 
-test('specifications use supplied category/collection and retain numeric zero without fabricated fields',()=>{
- const p=normalizeApiProduct({id:1,product_name:'Fixture',category:'Electronics',collection:{name:'Winter'},attributes:{Weight:0,Empty:'',Unsupported:false}});
+test('size presentation sorts standard sizes, removes duplicates and retains custom systems and units',()=>{
+ const raw=' XL, s, M, XL, 42, 38, UK 10, UK 6, 2-3 years, Free Size, One Size, 10 x 20 cm ';
+ assert.deepEqual(parseProductSizes(raw),['S','M','XL','38','42','2-3 years','UK 6','UK 10','Free Size','One Size','10 x 20 cm']);
+ assert.deepEqual(parseProductSizes(['XXL','XS','XXL','N/A']),['XS','XXL']);
+ assert.deepEqual(parseProductSizes(' , ; N/A | —'),[]);
+ assert.deepEqual(parseProductSizes('3 years, 6-12 months, 12-18 months, 2 years'),['6-12 months','12-18 months','2 years','3 years']);
+ assert.deepEqual(parseProductSizes('3Y, 1Y, 2Y'),['1Y','2Y','3Y']);
+ assert.deepEqual(parseProductSizes('Age 3-4, Custom fit, Age 1-2'),['Age 3-4','Custom fit','Age 1-2']);
+ assert.equal(raw.includes(' XL, s'),true);
+});
+
+test('specifications retain custom units, avoid duplicate aliases and omit unavailable/internal fields',()=>{
+ const p={category:'Accessories',name:'watch',qualityFabricType:'N/A',material:'leather',sizes:'N/A',brand:'silk',specifications:[{label:'Material',value:'leather'},{label:'Weight',value:42,unit:'g'},{label:'Model',value:'AB-42 LTE'},{label:'internalId',value:99},{label:'api_token',value:'private'}],attributes:{Warranty:{value:2,unit:'years'},Empty:'unavailable',Capacity:0}};
+ const copy=JSON.stringify(p),specs=getProductSpecifications(p);
+ assert.equal(specs.filter(s=>/material/i.test(s.key)).length,1);
+ assert.equal(specs.find(s=>s.label==='Weight').value,'42 g');
+ assert.equal(specs.find(s=>s.label==='Warranty').value,'2 years');
+ assert.equal(specs.find(s=>s.label==='Capacity').value,'0');
+ assert.ok(!specs.some(s=>/internal|token|empty|size/i.test(s.label)));
+ assert.equal(specificationDisplayValue(specs.find(s=>s.key==='material')),'Leather');
+ assert.equal(specificationDisplayValue(specs.find(s=>s.key==='brand')),'silk');
+ assert.equal(specificationDisplayValue(specs.find(s=>s.label==='Model')),'AB-42 LTE');
+ assert.equal(JSON.stringify(p),copy);
+ assert.deepEqual(getProductSpecifications({material:'N/A',sizes:' , ',attributes:{Empty:null}}),[]);
+});
+
+test('specifications use supplied category/collection and retain numeric and boolean values without fabricated fields',()=>{
+ const p=normalizeApiProduct({id:1,product_name:'Fixture',category:'Electronics',collection:{name:'Winter'},attributes:{Weight:0,Empty:'',Waterproof:false}});
  const specs=getProductSpecifications(p);
  assert.equal(specs.find(s=>s.label==='Category').value,'Electronics');
  assert.equal(specs.find(s=>s.label==='Collection').value,'Winter');
  assert.equal(specs.find(s=>s.label==='Weight').value,'0');
- assert.ok(!specs.some(s=>['Empty','Unsupported','Material','Size'].includes(s.label)));
+ assert.equal(specs.find(s=>s.label==='Waterproof').value,'false');
+ assert.ok(!specs.some(s=>['Empty','Material','Size'].includes(s.label)));
  assert.deepEqual(getProductSpecifications({}),[]);
 });
 

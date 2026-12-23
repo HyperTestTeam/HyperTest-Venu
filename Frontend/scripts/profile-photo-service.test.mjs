@@ -36,12 +36,15 @@ test('normalizeApplicantId accepts safe integer or alphanumeric IDs only', () =>
   assert.equal(normalizeApplicantId(''), '');
 });
 
-test('validatePhotoFile rejects empty, oversized, and unsupported MIME types', () => {
-  assert.match(validatePhotoFile(null), /Choose a photo/);
-  assert.match(validatePhotoFile({ size: 0, type: 'image/png' }), /Choose a photo/);
-  assert.match(validatePhotoFile({ size: 5 * 1024 * 1024 + 1, type: 'image/png' }), /5 MB/);
-  assert.match(validatePhotoFile({ size: 100, type: 'image/gif' }), /JPG, PNG or WebP/);
-  assert.equal(validatePhotoFile({ size: 100, type: 'image/webp' }), '');
+test('validatePhotoFile matches the backend JPG/PNG and 5 MB upload contract', () => {
+  const maxBytes = 5 * 1024 * 1024;
+  assert.equal(validatePhotoFile(null), 'Choose a photo first.');
+  assert.equal(validatePhotoFile({ size: 0, type: 'image/png' }), 'Choose a photo first.');
+  assert.equal(validatePhotoFile({ size: maxBytes + 1, type: 'image/png' }), 'Choose an image no larger than 5 MB.');
+  assert.equal(validatePhotoFile({ size: maxBytes, type: 'image/jpeg' }), '');
+  assert.equal(validatePhotoFile({ size: maxBytes, type: 'image/png' }), '');
+  assert.equal(validatePhotoFile({ size: 100, type: 'image/gif' }), 'Choose a JPG or PNG image.');
+  assert.equal(validatePhotoFile({ size: 100, type: 'image/webp' }), 'Choose a JPG or PNG image.');
   assert.equal(validatePhotoFile({ size: 100, type: 'image/jpeg' }), '');
   assert.equal(validatePhotoFile({ size: 100, type: 'image/png' }), '');
 });
@@ -82,11 +85,19 @@ test('local photo storage isolates by applicant ID, rejects mismatches, and upgr
 
 test('classifyPhotoError distinguishes invalid, auth, storage, network, and server errors', () => {
   assert.match(classifyPhotoError({ response: { status: 401 } }), /session expired/i);
-  assert.match(classifyPhotoError({ response: { status: 413 } }), /5 MB/);
+  assert.equal(classifyPhotoError({ response: { status: 413 } }), 'Choose an image no larger than 5 MB.');
   assert.match(classifyPhotoError({ response: { status: 503 } }), /unavailable/i);
   assert.match(classifyPhotoError({ response: { status: 500 } }), /server encountered/i);
   assert.match(classifyPhotoError({ isAxiosError: true }), /Network error/i);
-  assert.match(classifyPhotoError({ response: { status: 400, data: { profile_photo: ['Bad image.'] } } }), /Bad image/);
+  assert.equal(
+    classifyPhotoError({
+      response: {
+        status: 400,
+        data: { profile_image: ['Only PNG, JPG and JPEG images are allowed.'] },
+      },
+    }),
+    'Only PNG, JPG and JPEG images are allowed.',
+  );
 
   // Custom backend contract field error mapping (mocked contract test).
   configureProfilePhotoBackend({ field: 'avatar_url' });

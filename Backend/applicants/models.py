@@ -5,6 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from .profile_image import profile_image_storage
+
 
 class Applicant(models.Model):
 
@@ -63,6 +65,7 @@ class Applicant(models.Model):
     # Profile image upload
     profile_image = models.ImageField(
         upload_to="applicant_profiles/",
+        storage=profile_image_storage,
         blank=True,
         null=True
     )
@@ -76,6 +79,22 @@ class Applicant(models.Model):
 
     def __str__(self):
         return f"{self.full_name} ({self.role or 'No Role'})"
+
+
+class ApplicantProfileImage(models.Model):
+    """Persistent binary storage for applicant profile photos."""
+
+    name = models.CharField(max_length=120, unique=True)
+    content_type = models.CharField(max_length=50, default="image/jpeg")
+    size = models.PositiveIntegerField(default=0)
+    data = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.name
 
 
 class ApplicantBankDetails(models.Model):

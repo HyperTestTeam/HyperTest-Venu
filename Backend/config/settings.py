@@ -19,6 +19,7 @@ ALLOWED_HOSTS = [
         "localhost,127.0.0.1,hypertest-venu.onrender.com"
     ).split(",")
 ]
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = [
     "https://hyper-test-venu.vercel.app",
 ]

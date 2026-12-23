@@ -2,8 +2,10 @@
 from datetime import timedelta
 import logging
 import hmac
+import posixpath
 
 from django.conf import settings
+from django.http import Http404, HttpResponse
 from django.utils import timezone
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth.models import User
@@ -46,6 +48,7 @@ from .models import (
     ApplicantOTP,
     ApplicantAddress,
     ApplicantNotification,
+    ApplicantProfileImage,
 )
 
 from .serializers import (
@@ -1091,6 +1094,10 @@ class MyAccountProfileView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        previous_image_name = (
+            applicant.profile_image.name if applicant.profile_image else ""
+        )
+
         serializer = ApplicantProfileSerializer(
             applicant,
             data=request.data,
@@ -1100,6 +1107,19 @@ class MyAccountProfileView(APIView):
 
         serializer.is_valid(raise_exception=True)
         serializer.save()
+
+        new_image_name = (
+            applicant.profile_image.name if applicant.profile_image else ""
+        )
+
+        if previous_image_name and previous_image_name != new_image_name:
+            try:
+                applicant.profile_image.storage.delete(previous_image_name)
+            except Exception:
+                logger.warning(
+                    "Could not delete previous profile image %s",
+                    previous_image_name,
+                )
 
         membership = Membership.objects.filter(
             applicant=applicant,
@@ -1125,6 +1145,41 @@ class MyAccountProfileView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+# =========================================================
+# MY ACCOUNT - SERVE PROFILE IMAGE
+# GET (public unguessable UUID filename for <img> tags)
+# =========================================================
+
+class ApplicantProfileImageView(APIView):
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request, filename):
+        safe_name = posixpath.basename(filename)
+        if not safe_name or safe_name != filename:
+            raise Http404("Profile image not found.")
+
+        image = ApplicantProfileImage.objects.filter(
+            name=f"applicant_profiles/{safe_name}"
+        ).first()
+
+        if image is None:
+            raise Http404("Profile image not found.")
+
+        content_type = (
+            image.content_type
+            if image.content_type in ("image/jpeg", "image/png")
+            else "application/octet-stream"
+        )
+        raw_bytes = bytes(image.data)
+        response = HttpResponse(raw_bytes, content_type=content_type)
+        response["Content-Length"] = str(image.size or len(raw_bytes))
+        response["Cache-Control"] = "public, max-age=86400"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 # =========================================================

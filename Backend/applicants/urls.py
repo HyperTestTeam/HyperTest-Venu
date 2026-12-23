@@ -14,6 +14,7 @@ from .views import (
     LogoutAllSessionsView,
     SessionStatusView,
     MyAccountProfileView,
+    ApplicantProfileImageView,
     MyAccountAddressView,
     MyAccountNotificationView,
     MyAccountChangePasswordView,
@@ -150,6 +151,12 @@ urlpatterns = [
         'my-account/',
         MyAccountProfileView.as_view(),
         name='my-account'
+    ),
+
+    path(
+        'profile-image/<str:filename>',
+        ApplicantProfileImageView.as_view(),
+        name='profile-image-detail'
     ),
 
     # =====================================================

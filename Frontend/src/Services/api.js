@@ -119,6 +119,10 @@ API.interceptors.request.use(async config => {
   config.authToken = publicAuth ? '' : getStoredAuthToken();
   if (config.authToken) config.headers.Authorization = `Token ${config.authToken}`;
   else delete config.headers.Authorization;
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    if (typeof config.headers?.delete === 'function') config.headers.delete('Content-Type');
+    else if (config.headers) delete config.headers['Content-Type'];
+  }
   return config;
 });
 function assertCurrent(config) {

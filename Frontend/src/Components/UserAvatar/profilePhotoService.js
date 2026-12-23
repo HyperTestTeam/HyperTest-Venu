@@ -101,13 +101,26 @@ function isSafeDataImageUrl(value) {
 }
 
 // Accept HTTPS URLs in production and HTTP URLs on localhost during development.
+// Also resolve server-relative media paths (e.g. "/media/...") against the API origin.
 export function photoUrl(value) {
   if (typeof value !== 'string' || !value.trim()) {
     return '';
   }
 
+  const trimmed = value.trim();
+
   try {
-    const url = new URL(value);
+    let url;
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+      const apiBase = typeof API?.defaults?.baseURL === 'string' && API.defaults.baseURL.trim()
+        ? API.defaults.baseURL.trim()
+        : '';
+      if (!apiBase) return '';
+      const origin = new URL(apiBase).origin;
+      url = new URL(trimmed, origin);
+    } else {
+      url = new URL(trimmed);
+    }
 
     const secure = url.protocol === 'https:';
 

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  ArrowRight,
   Check,
+  ChevronRight,
   Copy,
   FileText,
   Info,
@@ -22,6 +22,7 @@ import CopyLinkButton from '../../affiliate-links/CopyLinkButton';
 import { useAffiliateLink } from '../../affiliate-links/useAffiliateLink';
 import ProductImageGallery from './ProductImageGallery';
 import ProductFacts from './ProductFacts';
+import { parseProductSizes } from './productSpecificationDisplay';
 import {
   getProductSpecifications,
   productMoney as money,
@@ -199,6 +200,7 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
   const descriptionId = useId();
   const specsId = useId();
   const shareEarnHeadingId = useId();
+  const howItWorksHeadingId = useId();
 
   useEffect(() => () => {
     if (copyIdTimerRef.current) clearTimeout(copyIdTimerRef.current);
@@ -255,9 +257,8 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
       : null;
   const canRetryLink = linkState.canRetry && !isPreparing && ensurePrepared;
 
-  const hasSingleSecondary = Boolean(description) !== Boolean(specs.length > 0);
-  const useWideSecondary = hasSingleSecondary || specs.length > MANY_SPECS_THRESHOLD || description.length > 600;
-  const hasSecondaryContent = Boolean(description || specs.length > 0);
+  const useWideSpecifications = isMobile || !description || specs.length > MANY_SPECS_THRESHOLD
+    || specs.some(spec => spec.value.length > 160 || (spec.key === 'size' && parseProductSizes(spec.value).length > 12));
 
   const statusNote = (!info.eligible || linkState.status === 'unavailable' || linkState.status === 'unauthenticated')
     ? (linkState.reason || info.eligibilityText)
@@ -371,6 +372,46 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
     </div>
   );
 
+  const descriptionBlock = description ? (
+    <section className="zp-description-section" aria-label="Description">
+      <h4><FileText size={20} strokeWidth={1.9} aria-hidden="true" /> Description</h4>
+      <p id={descriptionId} className={`zp-details-description ${isLongDescription && !descExpanded ? 'is-clamped' : ''}`.trim()}>
+        {description}
+      </p>
+      {isLongDescription && (
+        <button
+          type="button"
+          className="zp-read-more-btn"
+          aria-controls={descriptionId}
+          aria-expanded={descExpanded}
+          onClick={() => setDescExpanded(prev => !prev)}
+        >
+          {descExpanded ? 'Read less' : 'Read more'}
+        </button>
+      )}
+    </section>
+  ) : null;
+
+  const specificationsBlock = specs.length ? (
+    <section className="zp-specs-section" aria-label="Specifications">
+      <h4><List size={20} strokeWidth={1.9} aria-hidden="true" /> Specifications</h4>
+      <div id={specsId} className="zp-specs-box">
+        <ProductFacts specs={visibleSpecs} />
+        {hasManySpecs && (
+          <button
+            type="button"
+            className="zp-read-more-btn"
+            aria-controls={specsId}
+            aria-expanded={specsExpanded}
+            onClick={() => setSpecsExpanded(prev => !prev)}
+          >
+            {specsExpanded ? 'Show fewer specifications' : `Show all specifications (${specs.length})`}
+          </button>
+        )}
+      </div>
+    </section>
+  ) : null;
+
   return (
     <ProductDialog
       title="Product Details"
@@ -378,8 +419,6 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
       onClose={onClose}
       closeIcon={<X size={20} strokeWidth={2} aria-hidden="true" />}
       closeLabel="Close product details"
-      footer={isMobile ? sharingBlock : null}
-      footerClassName={isMobile ? 'zp-details-mobile-footer' : ''}
     >
       <div className="zp-details-modal-content">
         <div className="zp-details-primary-grid">
@@ -440,6 +479,7 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
                 )}
               </div>
             </section>
+            {!isMobile && descriptionBlock}
           </div>
 
           <aside
@@ -480,7 +520,7 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
               </div>
             )}
 
-            {!isMobile && sharingBlock}
+            {sharingBlock}
 
             {isMobile && statusNote && (
               <p
@@ -494,74 +534,51 @@ function ProductQuickView({ product, onClose, onShare, authContext = {} }) {
               </p>
             )}
 
-            <section className="zp-how-card" aria-label="How it works">
-              <div className="zp-how-steps" role="list">
-                <div className="zp-how-step" role="listitem">
-                  <Link2 size={20} strokeWidth={1.9} className="zp-how-glyph" aria-hidden="true" />
+            <section className="zp-how-card" aria-labelledby={howItWorksHeadingId}>
+              <h4 id={howItWorksHeadingId} className="zp-how-heading">How it works</h4>
+              <ol className="zp-how-steps">
+                <li className="zp-how-step">
+                  <span className="zp-how-icon-wrap" aria-hidden="true">
+                    <Link2 size={24} strokeWidth={2.2} className="zp-how-glyph" />
+                  </span>
+                  <span className="zp-how-connector" aria-hidden="true">
+                    <ChevronRight size={13} strokeWidth={2.4} className="zp-how-arrow" />
+                  </span>
                   <span className="zp-how-label">Copy link</span>
-                </div>
-                <ArrowRight size={16} className="zp-how-arrow" aria-hidden="true" />
-                <div className="zp-how-step" role="listitem">
-                  <Share2 size={20} strokeWidth={1.9} className="zp-how-glyph" aria-hidden="true" />
+                  <span className="zp-how-sub">Get your link</span>
+                </li>
+                <li className="zp-how-step">
+                  <span className="zp-how-icon-wrap" aria-hidden="true">
+                    <Share2 size={24} strokeWidth={2.2} className="zp-how-glyph" />
+                  </span>
+                  <span className="zp-how-connector" aria-hidden="true">
+                    <ChevronRight size={13} strokeWidth={2.4} className="zp-how-arrow" />
+                  </span>
                   <span className="zp-how-label">Share</span>
-                </div>
-                <ArrowRight size={16} className="zp-how-arrow" aria-hidden="true" />
-                <div className="zp-how-step" role="listitem">
-                  <Wallet size={20} strokeWidth={1.9} className="zp-how-glyph" aria-hidden="true" />
+                  <span className="zp-how-sub">Share your link</span>
+                </li>
+                <li className="zp-how-step">
+                  <span className="zp-how-icon-wrap" aria-hidden="true">
+                    <Wallet size={24} strokeWidth={2.2} className="zp-how-glyph" />
+                  </span>
                   <span className="zp-how-label">Earn</span>
-                </div>
-              </div>
+                  <span className="zp-how-sub">Get commission</span>
+                </li>
+              </ol>
               <p className="zp-how-note">
                 {!info.eligible
                   ? 'Only eligible products can earn commission.'
                   : 'Earn commission on eligible purchases.'}
               </p>
             </section>
+            {!useWideSpecifications && specificationsBlock}
           </aside>
         </div>
 
-        {hasSecondaryContent && (
-          <div className={`zp-details-secondary-grid ${useWideSecondary ? 'is-wide' : ''}`.trim()}>
-            {description && (
-              <section className="zp-description-section" aria-label="About this product">
-                <h4><FileText size={20} strokeWidth={1.9} aria-hidden="true" /> About this product</h4>
-                <p id={descriptionId} className={`zp-details-description ${isLongDescription && !descExpanded ? 'is-clamped' : ''}`.trim()}>
-                  {description}
-                </p>
-                {isLongDescription && (
-                  <button
-                    type="button"
-                    className="zp-read-more-btn"
-                    aria-controls={descriptionId}
-                    aria-expanded={descExpanded}
-                    onClick={() => setDescExpanded(prev => !prev)}
-                  >
-                    {descExpanded ? 'Read less' : 'Read more'}
-                  </button>
-                )}
-              </section>
-            )}
+        {isMobile && descriptionBlock}
 
-            {specs.length > 0 && (
-              <section className="zp-specs-section" aria-label="Specifications">
-                <h4><List size={20} strokeWidth={1.9} aria-hidden="true" /> Specifications</h4>
-                <div id={specsId} className="zp-specs-box">
-                  <ProductFacts specs={visibleSpecs} />
-                  {hasManySpecs && (
-                    <button
-                      type="button"
-                      className="zp-read-more-btn"
-                      aria-controls={specsId}
-                      aria-expanded={specsExpanded}
-                      onClick={() => setSpecsExpanded(prev => !prev)}
-                    >
-                      {specsExpanded ? 'Show fewer specifications' : `Show all specifications (${specs.length})`}
-                    </button>
-                  )}
-                </div>
-              </section>
-            )}
-          </div>
+        {useWideSpecifications && specificationsBlock && (
+          <div className="zp-details-wide-specifications">{specificationsBlock}</div>
         )}
 
         {productIdText && (

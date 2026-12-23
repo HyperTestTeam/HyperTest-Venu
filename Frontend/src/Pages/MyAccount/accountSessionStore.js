@@ -277,7 +277,7 @@ export function createAccountSessionStore({
     if (!force) {
       const meta = resources.getMeta(creds.identity, PROFILE_ENDPOINT);
       const cached = resources.peek(creds.identity, PROFILE_ENDPOINT);
-      if (cached !== undefined && (meta?.fromServer || isCompleteProfileData(cached))) {
+      if (cached !== undefined && meta?.fromServer) {
         return cached;
       }
     }

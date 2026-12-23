@@ -13,12 +13,14 @@ export default function DashboardHomePage({
   sections = null,
   modalBlocked,
   mockContentEnabled = false,
+  memberRewardsDemoEnabled = mockContentEnabled,
   catalogState = {},
   productSection,
   rewardAccountId,
 }) {
   const {
     trending,
+    newArrivals,
     flashDeals,
     mostShared,
     topDeals,
@@ -28,7 +30,7 @@ export default function DashboardHomePage({
     <>
       <PromotionCarousel suspended={modalBlocked} />
       <TutorialCarousel />
-      {mockContentEnabled && rewardAccountId && <MemberRewardStore key={rewardAccountId} accountId={rewardAccountId} />}
+      {memberRewardsDemoEnabled && rewardAccountId && <MemberRewardStore key={rewardAccountId} accountId={rewardAccountId} />}
       {catalogState.error && catalog.length > 0 && (
         <section className="zp-catalog-status" role="alert">
           <p>{catalogState.error} Your previously loaded products are still available.</p>
@@ -37,13 +39,14 @@ export default function DashboardHomePage({
       )}
       {catalogState.refreshing && <span className="zp-loading-announcement" role="status">Refreshing products</span>}
       {productSection('Trending Zaylo products', trending, 'store', '', 'trending')}
+      {productSection('New arrivals', newArrivals, 'store', '', 'new-arrivals')}
       {mockContentEnabled && (
         <Suspense fallback={<div style={{ minHeight: 160 }} aria-hidden="true" />}>
           <DealAlert />
         </Suspense>
       )}
       {mockContentEnabled && <CampaignCalendar />}
-      {productSection('Top-selling flash deals', flashDeals, 'flash-deals', 'af-flash', 'flash-deals')}
+      {productSection('Flash deals', flashDeals, 'flash-deals', 'af-flash', 'flash-deals')}
       {productSection('Most shared deals', mostShared, 'most-shared', '', 'most-shared')}
       {productSection('Today’s top deals', topDeals, 'top-deals', '', 'top-deals')}
       <ZayloPeEcosystem />

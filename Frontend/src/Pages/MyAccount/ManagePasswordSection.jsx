@@ -15,6 +15,8 @@ export default function ManagePasswordSection({
   passwordData,
   saving,
   email = '',
+  hasPassword = null,
+  currentPasswordError = '',
   hasToken = true,
   onChange,
   onSubmit,
@@ -23,16 +25,19 @@ export default function ManagePasswordSection({
   const [touched, setTouched] = useState({});
 
   const [visibility, setVisibility] = useState({
+    currentPassword: false,
     newPassword: false,
     confirmPassword: false,
   });
 
   const inputRefs = useRef({});
 
+  const requireCurrent = hasPassword !== false;
+
   const rules = evaluatePasswordRules(passwordData);
 
   const errors = validatePasswordDraft(passwordData, {
-    requireCurrent: false,
+    requireCurrent,
   });
 
   const isFormValid = Object.keys(errors).length === 0;
@@ -56,6 +61,7 @@ export default function ManagePasswordSection({
   function handleCancel() {
     setTouched({});
     setVisibility({
+      currentPassword: false,
       newPassword: false,
       confirmPassword: false,
     });
@@ -65,7 +71,9 @@ export default function ManagePasswordSection({
   async function handleSubmit(event) {
     event.preventDefault();
 
-    const fields = ['newPassword', 'confirmPassword'];
+    const fields = requireCurrent
+      ? ['currentPassword', 'newPassword', 'confirmPassword']
+      : ['newPassword', 'confirmPassword'];
 
     setTouched(
       Object.fromEntries(fields.map(field => [field, true]))
@@ -83,11 +91,22 @@ export default function ManagePasswordSection({
     if (succeeded) {
       setTouched({});
       setVisibility({
+        currentPassword: false,
         newPassword: false,
         confirmPassword: false,
       });
     }
   }
+
+  const currentPasswordValue = passwordData.currentPassword || '';
+
+  const currentErrorText =
+    currentPasswordError ||
+    ((touched.currentPassword || currentPasswordValue.length > 0)
+      ? errors.currentPassword || ''
+      : '');
+
+  const currentErrorVisible = Boolean(currentErrorText);
 
   const newErrorVisible = Boolean(
     (touched.newPassword || passwordData.newPassword.length > 0) &&
@@ -130,6 +149,38 @@ export default function ManagePasswordSection({
           className="account-password-fields"
           disabled={saving || !hasToken}
         >
+          {requireCurrent && (
+            <FormField
+              id="current-password"
+              label="Current Password"
+              error={currentErrorVisible ? currentErrorText : ''}
+            >
+              <PasswordInput
+                ref={node => {
+                  inputRefs.current.currentPassword = node;
+                }}
+                id="current-password"
+                name="currentPassword"
+                autoComplete="current-password"
+                toggleLabel="current password"
+                visible={visibility.currentPassword}
+                onToggleVisible={() => toggleVisibility('currentPassword')}
+                value={currentPasswordValue}
+                onChange={value => handleFieldChange('currentPassword', value)}
+                onBlur={() =>
+                  setTouched(current => ({
+                    ...current,
+                    currentPassword: true,
+                  }))
+                }
+                placeholder="Enter current password"
+                required
+                error={currentErrorVisible ? currentErrorText : ''}
+                aria-invalid={currentErrorVisible}
+              />
+            </FormField>
+          )}
+
           <FormField
             id="new-password"
             label="New Password"

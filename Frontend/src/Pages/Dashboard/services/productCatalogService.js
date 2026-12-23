@@ -1,10 +1,10 @@
 import { scoreProductMatch } from './productSearchService.js';
-import productAPI from '../../../Services/productAPI.js';
+import productAPI, { PRODUCT_API_ORIGIN } from '../../../Services/productAPI.js';
 import { buildDemoDestinationUrl } from './demoAffiliateLinkProvider.js';
 import { isCatalogProductEligible, isActiveFlashDeal, isActiveTopDeal, normalizeSearchText } from './productEligibility.js';
 export { isCatalogProductEligible, isActiveFlashDeal, isActiveTopDeal, normalizeSearchText } from './productEligibility.js';
 
-export const PRODUCT_MEDIA_ORIGIN = 'https://ecommerce-version1-8.onrender.com';
+export const PRODUCT_MEDIA_ORIGIN = PRODUCT_API_ORIGIN;
 export const CATALOG_FRESHNESS_MS = Number(import.meta.env?.VITE_CATALOG_FRESHNESS_MS) > 0
   ? Number(import.meta.env.VITE_CATALOG_FRESHNESS_MS) : 60_000;
 const CATEGORY_TINTS = { women: '#f5eef3', men: '#ecf1f6', kids: '#eef5ea', fashion: '#f3efe8' };
@@ -223,9 +223,20 @@ export function deriveHomeSections(catalog = [], _apiSections = {}, { limit = 8,
   const items = currentCatalog(catalog, now);
   return {
     trending: items.filter(p => p.isTrending).slice(0, limit),
+    newArrivals: scopeCurrentProducts(items, 'new-arrivals', now).slice(0, limit),
     flashDeals: scopeCurrentProducts(items, 'flash-deals', now).slice(0, limit),
     mostShared: scopeCurrentProducts(items, 'most-shared', now).slice(0, limit),
     topDeals: scopeCurrentProducts(items, 'top-deals', now).slice(0, limit),
+  };
+}
+export function countHomeSections(catalog = [], { now = Date.now() } = {}) {
+  const items = currentCatalog(catalog, now);
+  return {
+    trending: items.filter(p => p.isTrending).length,
+    newArrivals: scopeCurrentProducts(items, 'new-arrivals', now).length,
+    flashDeals: scopeCurrentProducts(items, 'flash-deals', now).length,
+    mostShared: scopeCurrentProducts(items, 'most-shared', now).length,
+    topDeals: scopeCurrentProducts(items, 'top-deals', now).length,
   };
 }
 export function resolveCatalogProduct(value, catalog = []) {
@@ -294,6 +305,10 @@ export function catalogPageProducts(catalog = [], page = 'store', now = Date.now
 }
 
 function scopeCurrentProducts(items, page, now) {
+  if (page === 'trending') return items.filter(p => p.isTrending);
+  if (page === 'new-arrivals') return items
+    .filter(p => ['new arrival', 'new arrivals'].includes(normalizeSearchText(p.productType)))
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
   if (page === 'flash-deals') return items.filter(p => isActiveFlashDeal(p, now))
     .sort((a, b) => (b.salesCount ?? -1) - (a.salesCount ?? -1));
   if (page === 'most-shared') return items.filter(p => p.shares > 0).sort((a, b) => b.shares - a.shares);

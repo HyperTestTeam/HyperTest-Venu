@@ -12,6 +12,12 @@ export const environment={
   footerEarningsDisclaimerApproved:false,
   // Sample catalog content is opt-in for any deployment.
   mockCatalogEnabled: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ENABLE_MOCK_CATALOG : undefined) === 'true',
+  // Client-presentation demo configuration for ₹599 Member Rewards (no backend API yet).
+  // Kept separate from live-data mode and never used as a fallback for failed API requests.
+  memberRewardsDemoEnabled: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ENABLE_MEMBER_REWARDS_DEMO : undefined) !== undefined
+    ? import.meta.env.VITE_ENABLE_MEMBER_REWARDS_DEMO === 'true'
+    : (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ENABLE_MOCK_CATALOG === 'true')
+      || Boolean(typeof import.meta !== 'undefined' && import.meta.env?.DEV),
   // Local development uses the existing demo provider by default so real
   // Django products remain shareable while production tracking is offline.
   // Deployed builds remain opt-in through the existing flag.

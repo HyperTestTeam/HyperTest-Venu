@@ -15,6 +15,7 @@ function makeMemoryStorage() {
 globalThis.localStorage = makeMemoryStorage();
 globalThis.sessionStorage = makeMemoryStorage();
 
+const { default: API } = await import('../src/Services/api.js');
 const {
   classifyPhotoError,
   configureProfilePhotoBackend,
@@ -54,6 +55,18 @@ test('photoUrl allows only credential-free HTTPS URLs', () => {
   assert.equal(photoUrl('http://cdn.example.test/a.webp'), '');
   assert.equal(photoUrl('https://user:pass@cdn.example.test/a.webp'), '');
   assert.equal(photoUrl('javascript:alert(1)'), '');
+  assert.equal(photoUrl('//evil.example.test/a.webp'), '');
+
+  const previousBaseURL = API.defaults.baseURL;
+  try {
+    API.defaults.baseURL = 'https://api.example.test/api/v1/';
+    assert.equal(photoUrl('/media/profile_photos/avatar.jpg'), 'https://api.example.test/media/profile_photos/avatar.jpg');
+
+    API.defaults.baseURL = 'http://cdn.example.test/api/v1/';
+    assert.equal(photoUrl('/media/profile_photos/avatar.jpg'), '');
+  } finally {
+    API.defaults.baseURL = previousBaseURL;
+  }
 });
 
 test('local photo storage isolates by applicant ID, rejects mismatches, and upgrades legacy email key', () => {

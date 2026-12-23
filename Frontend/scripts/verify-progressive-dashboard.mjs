@@ -2,6 +2,7 @@
 import { preview } from 'vite';
 import { writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { PRODUCT_API_ORIGIN } from '../src/Services/productAPI.js';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'file:///C:/Users/DELL/.agents/skills/gstack/node_modules/playwright/index.mjs');
 const server = await preview({ preview: { host: '127.0.0.1', port: 5204, strictPort: true } });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -58,7 +59,7 @@ try {
   context = await browser.newContext(); let failProducts = true;
   await context.addInitScript(() => { localStorage.setItem('zaylopeToken', 'fixture'); localStorage.setItem('zaylopeEmail', 'progressive@example.test'); });
   await context.route('**/api/v1/**', route => route.fulfill({ json: route.request().url().includes('/my-account/') ? profile : {} }));
-  await context.route('https://ecommerce-version1-8.onrender.com/api/**', route => route.fulfill({ status: failProducts ? 503 : 200, json: { results: [] } }));
+  await context.route(`${PRODUCT_API_ORIGIN}/api/**`, route => route.fulfill({ status: failProducts ? 503 : 200, json: { results: [] } }));
   const page = await context.newPage(); page.on('pageerror', error => report.errors.push(error.message));
   await page.goto('http://127.0.0.1:5204/dashboard'); await page.locator('.zp-coming-soon.is-error').first().waitFor();
   await page.getByRole('heading', { name: 'Learn how to earn', exact: true }).waitFor();
@@ -75,7 +76,7 @@ try {
     if (route.request().url().includes('/my-account/')) { await confirmation; return route.fulfill({ json: profile }); }
     return route.fulfill({ json: {} });
   });
-  await context.route('https://ecommerce-version1-8.onrender.com/api/**', route => route.fulfill({ json: { results: [] } }));
+  await context.route(`${PRODUCT_API_ORIGIN}/api/**`, route => route.fulfill({ json: { results: [] } }));
   const registration = await context.newPage();
   await registration.goto('http://127.0.0.1:5204/register');
   await registration.locator('.navbar-wrapper').waitFor(); await registration.locator('.auth-registration-loading').waitFor();

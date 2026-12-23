@@ -2,6 +2,23 @@
   min-width: 0;
 }
 
+.zp-ecosystem-section .af-section-heading {
+  justify-content: center;
+}
+
+.zp-ecosystem-section .zp-section-heading-main {
+  justify-content: center;
+}
+
+.zp-ecosystem-section .zp-section-heading-text {
+  align-items: center;
+  text-align: center;
+}
+
+.zp-ecosystem-section .af-section-heading h2 {
+  text-align: center;
+}
+
 .zp-ecosystem {
   container-type: inline-size;
   position: relative;
@@ -271,12 +288,14 @@
 .zp-ecosystem-subtitle {
   position: relative;
   z-index: 1;
+  max-width: 100%;
   margin: 0 auto 12px;
   text-align: center;
   font-size: 14px;
   font-weight: 500;
   line-height: 1.4;
   color: #385346;
+  overflow-wrap: break-word;
 }
 
 .zp-ecosystem.is-spotlight .zp-ecosystem-subtitle,
@@ -514,7 +533,7 @@
   background: #239c58;
   color: #ffffff;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   z-index: 4;
 }
@@ -621,7 +640,7 @@
 .zp-ecosystem-card-head strong {
   flex: 0 0 auto;
   color: #007c59;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .zp-ecosystem-panel-body {

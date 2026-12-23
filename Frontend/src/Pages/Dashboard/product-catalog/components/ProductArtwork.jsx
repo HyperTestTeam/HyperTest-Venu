@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
-import { MotionArtwork } from '../../../../Components/Loading/LoadingFeedback';
+import productLoadingSvg from '../../../../assets/loading/zaylo-product-loading.svg';
 import { getProductGalleryImages, resolveProductImage } from '../../services/productCatalogService.js';
 
 const failedImages = new Set();
@@ -116,7 +116,7 @@ export default function ProductArtwork({
           )}
           {retainPrevious && !isLoaded && !(revealed.current?.source) ? (
             <span className="zp-art-loading-svg" role="status" aria-label="Loading product image">
-              <MotionArtwork kind="image" size={56} />
+              <img src={productLoadingSvg} alt="" width="48" height="48" decoding="async" draggable={false} />
             </span>
           ) : !isLoaded ? (
             <span className="zp-art-skeleton zp-skeleton-block" aria-hidden="true" />

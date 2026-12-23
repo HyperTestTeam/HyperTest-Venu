@@ -1,4 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import useImageInspection from './useImageInspection';
 import { ChevronLeft, ChevronRight, ImageOff, Maximize2, X } from 'lucide-react';
 import { getProductGalleryImages } from '../../services/productCatalogService.js';
 import ProductArtwork from './ProductArtwork';
@@ -31,6 +33,9 @@ export default function ProductImageGallery({
   const zoomTriggerRef = useRef(null);
   const thumbnailsRef = useRef(null);
   const selectedThumbnailRef = useRef(null);
+  const lightboxThumbnailsRef = useRef(null);
+  const lightboxSelectedRef = useRef(null);
+  const suppressOpenRef = useRef(false);
   const currentGalleryKeyRef = useRef(galleryKey);
   const lightboxRef = useRef(null);
   const lightboxCloseRef = useRef(null);
@@ -130,9 +135,12 @@ export default function ProductImageGallery({
   const goPrev = useCallback(() => goTo(safeIndex - 1), [goTo, safeIndex]);
   const goNext = useCallback(() => goTo(safeIndex + 1), [goTo, safeIndex]);
 
-  const openLightbox = () => {
+  const inspection = useImageInspection({ open: lightboxOpen, src: activeSrc, onPrevious: goPrev, onNext: goNext });
+
+  const openLightbox = event => {
     if (!canEnlarge) return;
-    previousActiveRef.current = document.activeElement;
+    if (suppressOpenRef.current) { suppressOpenRef.current = false; return; }
+    previousActiveRef.current = event?.currentTarget || document.activeElement;
     setLightboxOpen(true);
   };
 
@@ -175,33 +183,41 @@ export default function ProductImageGallery({
     if (!lightboxOpen || !dialog) return undefined;
     const zoomEl = zoomTriggerRef.current;
     const prevEl = previousActiveRef.current;
+    const bodyOverflow = document.body.style.overflow;
+    const htmlOverflow = document.documentElement.style.overflow;
+    const scrollPosition = { x: window.scrollX, y: window.scrollY };
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     if (!dialog.open) {
       dialog.showModal();
     }
     lightboxCloseRef.current?.focus({ preventScroll: true });
     return () => {
       if (dialog.open) dialog.close();
-      const target = zoomEl?.isConnected ? zoomEl : prevEl;
+      document.body.style.overflow = bodyOverflow;
+      document.documentElement.style.overflow = htmlOverflow;
+      const target = prevEl?.isConnected ? prevEl : zoomEl;
       if (target?.isConnected) {
         target.focus({ preventScroll: true });
+      }
+      if (window.scrollX !== scrollPosition.x || window.scrollY !== scrollPosition.y) {
+        window.scrollTo({ left: scrollPosition.x, top: scrollPosition.y, behavior: 'instant' });
       }
     };
   }, [lightboxOpen]);
 
   useLayoutEffect(() => {
-    const container = thumbnailsRef.current;
-    const selected = selectedThumbnailRef.current;
-    if (!container || !selected) return;
-
-    const containerBounds = container.getBoundingClientRect();
-    const selectedBounds = selected.getBoundingClientRect();
-    if (selectedBounds.left < containerBounds.left) {
-      container.scrollLeft -= containerBounds.left - selectedBounds.left;
-    } else if (selectedBounds.right > containerBounds.right) {
-      container.scrollLeft += selectedBounds.right - containerBounds.right;
+    for (const [railRef, selectedRef] of [[thumbnailsRef, selectedThumbnailRef], [lightboxThumbnailsRef, lightboxSelectedRef]]) {
+      const container = railRef.current;
+      const selected = selectedRef.current;
+      if (!container || !selected) continue;
+      const containerBounds = container.getBoundingClientRect();
+      const selectedBounds = selected.getBoundingClientRect();
+      if (selectedBounds.left < containerBounds.left) container.scrollLeft -= containerBounds.left - selectedBounds.left;
+      else if (selectedBounds.right > containerBounds.right) container.scrollLeft += selectedBounds.right - containerBounds.right;
     }
     syncThumbnailNavigation();
-  }, [galleryKey, safeIndex, syncThumbnailNavigation]);
+  }, [galleryKey, safeIndex, lightboxOpen, syncThumbnailNavigation]);
 
   const handleGalleryKeyDown = event => {
     if (!hasMultiple) return;
@@ -223,6 +239,7 @@ export default function ProductImageGallery({
   const handlePointerDown = event => {
     if (!hasMultiple) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    suppressOpenRef.current = false;
     pointerStartRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
   };
 
@@ -233,6 +250,7 @@ export default function ProductImageGallery({
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      suppressOpenRef.current = true;
       if (dx < 0) {
         goNext();
       } else {
@@ -262,6 +280,11 @@ export default function ProductImageGallery({
       goNext();
       return;
     }
+    if (hasMultiple && (event.key === 'Home' || event.key === 'End')) {
+      event.preventDefault();
+      goTo(event.key === 'Home' ? 0 : usableImages.length - 1);
+      return;
+    }
     if (event.key === 'Tab' && lightboxRef.current) {
       const focusables = [...lightboxRef.current.querySelectorAll(
         'button:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -282,6 +305,36 @@ export default function ProductImageGallery({
     }
   };
 
+  const renderThumbnails = (enlarged = false) => usableImages.map((image, index) => {
+    const status = imageStates[`${revision}::${image}`] || 'loading';
+    const isSelected = index === safeIndex;
+    return (
+      <button
+        type="button"
+        key={image}
+        ref={isSelected ? (enlarged ? lightboxSelectedRef : selectedThumbnailRef) : null}
+        className={`zp-thumb-btn ${isSelected ? 'is-selected' : ''}`.trim()}
+        onClick={() => goTo(index)}
+        aria-label={`View product image ${index + 1} of ${usableImages.length}`}
+        aria-pressed={isSelected}
+      >
+        {status === 'loading' && <span className="zp-art-skeleton zp-skeleton-block" aria-hidden="true" />}
+        <img
+          ref={node => handleThumbRef(node, image)}
+          src={image}
+          alt=""
+          width="60"
+          height="60"
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onLoad={event => markLoaded(image, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
+          onError={() => markError(image)}
+        />
+      </button>
+    );
+  });
+
   return (
     <div
       className={`zp-gallery ${className}`.trim()}
@@ -296,6 +349,14 @@ export default function ProductImageGallery({
       >
         <div
           className="zp-gallery-frame"
+          role="button"
+          tabIndex={canEnlarge ? 0 : -1}
+          aria-label={`Enlarge ${mainAlt}`}
+          aria-disabled={!canEnlarge}
+          onClick={openLightbox}
+          onKeyDown={event => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); openLightbox(event); }
+          }}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
@@ -382,35 +443,7 @@ export default function ProductImageGallery({
               aria-label="Product image thumbnails"
               onScroll={syncThumbnailNavigation}
             >
-              {usableImages.map((image, index) => {
-                const status = imageStates[`${revision}::${image}`] || 'loading';
-                const isSelected = index === safeIndex;
-                return (
-                  <button
-                    type="button"
-                    key={image}
-                    ref={isSelected ? selectedThumbnailRef : null}
-                    className={`zp-thumb-btn ${isSelected ? 'is-selected' : ''}`.trim()}
-                    onClick={() => goTo(index)}
-                    aria-label={`View product image ${index + 1} of ${usableImages.length}`}
-                    aria-pressed={isSelected}
-                  >
-                    {status === 'loading' && <span className="zp-art-skeleton zp-skeleton-block" aria-hidden="true" />}
-                    <img
-                      ref={node => handleThumbRef(node, image)}
-                      src={image}
-                      alt=""
-                      width="60"
-                      height="60"
-                      loading="lazy"
-                      decoding="async"
-                      draggable={false}
-                      onLoad={event => markLoaded(image, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
-                      onError={() => markError(image)}
-                    />
-                  </button>
-                );
-              })}
+              {renderThumbnails()}
             </div>
             {thumbnailNavigation.isScrollable && (
               <button
@@ -427,7 +460,7 @@ export default function ProductImageGallery({
         </div>
       )}
 
-      {lightboxOpen && (
+      {lightboxOpen && createPortal(
         <dialog
           ref={lightboxRef}
           className="zp-gallery-lightbox"
@@ -469,9 +502,6 @@ export default function ProductImageGallery({
 
             <div
               className="zp-lightbox-body"
-              onPointerDown={handlePointerDown}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerCancel}
             >
               {hasMultiple && (
                 <button
@@ -484,13 +514,14 @@ export default function ProductImageGallery({
                 </button>
               )}
 
-              <div className="zp-lightbox-media">
+              <div className="zp-lightbox-media" {...inspection}>
                 {activeStatus === 'error' || !activeSrc ? (
                   <span className="zp-image-fallback" role="img" aria-label={`Image unavailable for ${productName}`}>
                     <ImageOff size={36} aria-hidden="true" />
                     <span>Image unavailable</span>
                   </span>
                 ) : (
+                  <button type="button" className="zp-lightbox-image-toggle" aria-label="Zoom product image" aria-pressed="false">
                   <img
                     src={activeSrc}
                     alt={mainAlt}
@@ -499,6 +530,7 @@ export default function ProductImageGallery({
                     draggable={false}
                     onError={() => markError(activeSrc)}
                   />
+                  </button>
                 )}
               </div>
 
@@ -513,8 +545,13 @@ export default function ProductImageGallery({
                 </button>
               )}
             </div>
+            {hasMultiple && <div className="zp-lightbox-thumbnails">
+              <div ref={lightboxThumbnailsRef} className="zp-product-thumbnails" role="group" aria-label="Enlarged product image thumbnails">
+                {renderThumbnails(true)}
+              </div>
+            </div>}
           </div>
-        </dialog>
+        </dialog>, document.body
       )}
     </div>
   );

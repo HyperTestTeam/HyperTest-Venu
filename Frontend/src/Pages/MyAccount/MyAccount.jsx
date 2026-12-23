@@ -71,6 +71,7 @@ const tabs = [
 ];
 
 const EMPTY_PASSWORD = {
+  currentPassword: '',
   newPassword: '',
   confirmPassword: '',
 };
@@ -254,6 +255,8 @@ function AccountPortal({ context, email, token, identity }) {
   );
 
   const [passwordData, setPasswordData] = useState(EMPTY_PASSWORD);
+
+  const [currentPasswordError, setCurrentPasswordError] = useState('');
 
   const [editing, setEditing] = useState(false);
   const [pendingDiscard, setPendingDiscard] = useState(null);
@@ -649,6 +652,7 @@ function AccountPortal({ context, email, token, identity }) {
       nextTab !== 'Manage Password'
     ) {
       setPasswordData(EMPTY_PASSWORD);
+      setCurrentPasswordError('');
     }
 
     setPendingDiscard(null);
@@ -735,8 +739,12 @@ function AccountPortal({ context, email, token, identity }) {
       return;
     }
 
-    if (!['newPassword', 'confirmPassword'].includes(name)) {
+    if (!['currentPassword', 'newPassword', 'confirmPassword'].includes(name)) {
       return;
+    }
+
+    if (name === 'currentPassword') {
+      setCurrentPasswordError('');
     }
 
     setError('');
@@ -880,7 +888,6 @@ function AccountPortal({ context, email, token, identity }) {
     }
   };
 
-  // Password update: no current password.
   const handlePasswordSave = async e => {
     e.preventDefault();
 
@@ -888,13 +895,20 @@ function AccountPortal({ context, email, token, identity }) {
 
     setMessage('');
     setError('');
+    setCurrentPasswordError('');
+
+    const requireCurrent = savedProfile.hasPassword !== false;
 
     const validationErrors = validatePasswordDraft(passwordData, {
-      requireCurrent: false,
+      requireCurrent,
     });
 
     if (Object.keys(validationErrors).length > 0) {
-      setError(Object.values(validationErrors)[0]);
+      if (validationErrors.currentPassword) {
+        setCurrentPasswordError(validationErrors.currentPassword);
+      } else {
+        setError(Object.values(validationErrors)[0]);
+      }
       return false;
     }
 
@@ -902,12 +916,18 @@ function AccountPortal({ context, email, token, identity }) {
     setSaving(true);
 
     try {
+      const payload = {
+        new_password: passwordData.newPassword,
+        confirm_password: passwordData.confirmPassword,
+      };
+
+      if (requireCurrent || passwordData.currentPassword) {
+        payload.current_password = passwordData.currentPassword;
+      }
+
       const response = await API.post(
         'applicants/change-password/',
-        {
-          new_password: passwordData.newPassword,
-          confirm_password: passwordData.confirmPassword,
-        }
+        payload
       );
 
       if (!mounted.current) return false;
@@ -917,6 +937,7 @@ function AccountPortal({ context, email, token, identity }) {
       );
 
       setPasswordData(EMPTY_PASSWORD);
+      setCurrentPasswordError('');
 
       accountSessionStore
         .loadProfile({ token, email, force: true })
@@ -925,7 +946,21 @@ function AccountPortal({ context, email, token, identity }) {
       return true;
     } catch (err) {
       if (mounted.current) {
-        setError(getErrorMessage(err));
+        const data = err?.response?.data;
+        const fieldError = Array.isArray(data?.current_password)
+          ? data.current_password[0]
+          : (typeof data?.current_password === 'string'
+            ? data.current_password
+            : '');
+        const messageText = getErrorMessage(err);
+
+        if (fieldError) {
+          setCurrentPasswordError(fieldError);
+        } else if (/current password/i.test(messageText)) {
+          setCurrentPasswordError(messageText);
+        } else {
+          setError(messageText);
+        }
       }
 
       return false;
@@ -1400,11 +1435,13 @@ function AccountPortal({ context, email, token, identity }) {
               saving={saving}
               email={savedProfile.email}
               hasPassword={savedProfile.hasPassword}
+              currentPasswordError={currentPasswordError}
               hasToken={Boolean(token)}
               onChange={handlePasswordChange}
               onSubmit={handlePasswordSave}
               onCancel={() => {
                 setPasswordData(EMPTY_PASSWORD);
+                setCurrentPasswordError('');
                 setError('');
                 setMessage('');
               }}

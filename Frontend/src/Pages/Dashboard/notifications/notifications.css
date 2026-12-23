@@ -53,7 +53,7 @@
 .nc-heading h1 {
   margin: 0;
   font-size: 26px;
-  font-weight: 800;
+  font-weight: 600;
   color: #083d31;
 }
 
@@ -597,7 +597,7 @@
 .nc-cal-day.is-today {
   border-color: #007c59 !important;
   color: #006644 !important;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .nc-cal-day.is-selected {

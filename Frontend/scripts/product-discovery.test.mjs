@@ -2,9 +2,12 @@ import { buildWhatsAppMessage } from '../src/Pages/Dashboard/affiliate-links/wha
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { createCatalogResource, extractApiGallery, normalizeApiProduct, normalizeCollection, isCatalogProductEligible, extractCatalogCategories, supportedCatalogSorts, filterCatalogProducts, deriveHomeSections, resolveProductDestinationUrl, resolveProductImage, isActiveFlashDeal } from '../src/Pages/Dashboard/services/productCatalogService.js';
+import { createCatalogResource, extractApiGallery, normalizeApiProduct, normalizeCollection, isCatalogProductEligible, extractCatalogCategories, supportedCatalogSorts, filterCatalogProducts, catalogPageProducts, deriveHomeSections, resolveProductDestinationUrl, resolveProductImage, isActiveFlashDeal, PRODUCT_MEDIA_ORIGIN } from '../src/Pages/Dashboard/services/productCatalogService.js';
 import { searchCatalogProducts, getEmptySearchSuggestions } from '../src/Pages/Dashboard/services/productSearchService.js';
 import { detectProductDomain, getProductSpecifications, productPresentation, productMoney } from '../src/Pages/Dashboard/product-catalog/components/productPresentation.js';
+import { selectStoreProducts } from '../src/Pages/Dashboard/product-catalog/storeFilterHelpers.js';
+import { paginateItems } from '../src/Pages/Dashboard/product-catalog/paginationHelpers.js';
+import { getProductCollectionDestination, isStoreCollectionParam, resolveStoreCollection } from '../src/Pages/Dashboard/product-catalog/productCollectionNavigation.js';
 import productAPI from '../src/Services/productAPI.js';
 const now = Date.parse('2026-12-08T10:00:00Z');
 const raw = (id = 'REAL-1', fields = {}) => ({ product_id: id, id: 1, product_name: 'Cotton Shirt', brand: 'Real Brand', category: ' Fashion ', subcategory: 'Shirts', selling_price: '100', mrp: '200', status: true, in_stock: true, stock_quantity: 3, affiliate_enabled: true, created_at: '2026-12-01T00:00:00Z', ...fields });
@@ -29,6 +32,67 @@ test('verified live snapshot: only two Fashion products qualify, malformed image
   assert.ok(supportedCatalogSorts(catalog, 'glases').some(s => s.value === 'relevance'));
 });
 
+test('all collection destinations resolve to the right listing and invalid collection URLs safely fall back to Store', () => {
+  const pathFor = segment => `/dashboard/${segment}`;
+  assert.equal(getProductCollectionDestination('trending', pathFor), '/dashboard/store?collection=trending');
+  assert.equal(getProductCollectionDestination('new-arrivals', pathFor), '/dashboard/store?collection=new-arrivals');
+  assert.equal(getProductCollectionDestination('flash-deals', pathFor), '/dashboard/flash-deals');
+  assert.equal(getProductCollectionDestination('most-shared', pathFor), '/dashboard/most-shared');
+  assert.equal(getProductCollectionDestination('top-deals', pathFor), '/dashboard/top-deals');
+  assert.equal(getProductCollectionDestination('all', pathFor), '/dashboard/store');
+  assert.equal(isStoreCollectionParam('trending'), true);
+  assert.equal(isStoreCollectionParam('all'), true);
+  assert.equal(isStoreCollectionParam('unknown'), false);
+  assert.equal(resolveStoreCollection('trending'), 'trending');
+  assert.equal(resolveStoreCollection('new-arrivals'), 'new-arrivals');
+  assert.equal(resolveStoreCollection('unknown'), 'store');
+  assert.equal(resolveStoreCollection('all'), 'store');
+});
+
+test('collection predicates use normalized API fields and remain in scope through search, filters, sorting and pagination', () => {
+  const trendingProducts = Array.from({ length: 15 }, (_, index) => p(`TREND-${index + 1}`, {
+    product_name: `Cotton trending item ${index + 1}`,
+    is_trending: true,
+    selling_price: String(index + 20),
+  }));
+  const products = [
+    ...trendingProducts,
+    p('NOT-TRENDING', { product_name: 'Cotton regular shirt', selling_price: 1 }),
+    p('NEW-OLD', { product_type: 'New Arrival', created_at: '2026-12-07T10:00:00Z' }),
+    p('NEW-LATEST', { product_type: 'new arrivals', created_at: '2026-12-08T10:00:00Z' }),
+    p('FLASH', { product_name: 'Flash cotton shirt', is_flash_deal: true, flash_deal_price: 50, sales_count: 2 }),
+    p('SHARED', { share_count: 3 }),
+    p('TOP', { is_today_top_deal: true }),
+  ];
+
+  assert.deepEqual(catalogPageProducts(products, 'trending').map(item => item.id), trendingProducts.map(item => item.id));
+  assert.deepEqual(catalogPageProducts(products, 'new-arrivals').map(item => item.id), ['NEW-LATEST', 'NEW-OLD']);
+  assert.deepEqual(catalogPageProducts(products, 'flash-deals').map(item => item.id), ['FLASH']);
+  assert.deepEqual(catalogPageProducts(products, 'most-shared').map(item => item.id), ['SHARED']);
+  assert.deepEqual(catalogPageProducts(products, 'top-deals').map(item => item.id), ['TOP']);
+  assert.equal(catalogPageProducts(products, 'store').length, products.length);
+  assert.deepEqual(deriveHomeSections(products, {}, { now }).newArrivals.map(item => item.id), ['NEW-LATEST', 'NEW-OLD']);
+  assert.deepEqual(selectStoreProducts(products, { page: 'trending', query: 'cotton' }).map(item => item.id), trendingProducts.map(item => item.id));
+
+  const combined = selectStoreProducts(products, {
+    page: 'trending',
+    filters: { page: '2', category: 'fashion', brand: 'Real Brand', minPrice: '20' },
+    query: 'cotton',
+    sort: 'high',
+  });
+  const sortedTrending = [...trendingProducts].reverse();
+  assert.deepEqual(combined.map(item => item.id), sortedTrending.map(item => item.id));
+  assert.deepEqual(paginateItems(combined, 2).items.map(item => item.id), sortedTrending.slice(9).map(item => item.id));
+
+  const pageParamCannotReplaceCollection = selectStoreProducts(products, {
+    page: 'flash-deals',
+    filters: { page: '2' },
+    query: 'flash',
+  });
+  assert.deepEqual(pageParamCannotReplaceCollection.map(item => item.id), ['FLASH']);
+  assert.deepEqual(catalogPageProducts([], 'trending'), []);
+});
+
 test('one eligibility rule excludes disabled, missing, unavailable, zero-stock and invalid-priced products without excluding missing images', () => {
   assert.ok(isCatalogProductEligible(p('REAL-1', { images:'' })));
   for (const fields of [{status:false},{status:null},{in_stock:false},{stock_quantity:0},{affiliate_enabled:false},{affiliate_enabled:null},{selling_price:0},{selling_price:-1},{selling_price:'NaN'},{selling_price:null}]) {
@@ -41,7 +105,8 @@ test('one eligibility rule excludes disabled, missing, unavailable, zero-stock a
 });
 
 test('images resolve strictly from product_images[].image against media origin and reject localhost/malformed/insecure/admin sources', () => {
-  assert.equal(resolveProductImage('/media/products/shirt.jpg'), 'https://ecommerce-version1-8.onrender.com/media/products/shirt.jpg');
+  assert.equal(PRODUCT_MEDIA_ORIGIN, 'https://ecommerce-final-1-lemn.onrender.com');
+  assert.equal(resolveProductImage('/media/products/shirt.jpg'), `${PRODUCT_MEDIA_ORIGIN}/media/products/shirt.jpg`);
   for (const value of [
     'http://localhost:5173/a',
     'https://localhost/a',
@@ -72,10 +137,10 @@ test('images resolve strictly from product_images[].image against media origin a
     ],
   });
   assert.deepEqual(product.gallery, [
-    'https://ecommerce-version1-8.onrender.com/media/one.jpg',
+    `${PRODUCT_MEDIA_ORIGIN}/media/one.jpg`,
     'https://cdn.example.com/two.jpg',
   ]);
-  assert.equal(product.image, 'https://ecommerce-version1-8.onrender.com/media/one.jpg');
+  assert.equal(product.image, `${PRODUCT_MEDIA_ORIGIN}/media/one.jpg`);
   // Legacy images and alternate keys are never used when product_images[].image has no usable URLs.
   assert.deepEqual(
     extractApiGallery({
@@ -87,16 +152,16 @@ test('images resolve strictly from product_images[].image against media origin a
     [],
   );
   // API baseURL stays aligned with PRODUCT_MEDIA_ORIGIN.
-  assert.equal(productAPI.defaults.baseURL, 'https://ecommerce-version1-8.onrender.com/api/');
+  assert.equal(productAPI.defaults.baseURL, `${PRODUCT_MEDIA_ORIGIN}/api/`);
 });
 
 test('live API product 30 (jewellery) and product 29 (disabled + expired flash + invalid images) normalize accurately', () => {
   const raw30 = {
     id: 30,
     product_images: [
-      { id: 8, image: 'https://ecommerce-version1-8.onrender.com/media/products/jhumka1.jpg' },
-      { id: 9, image: 'https://ecommerce-version1-8.onrender.com/media/products/jhumka1_MUtb1OJ.jpg' },
-      { id: 10, image: 'https://ecommerce-version1-8.onrender.com/media/products/jhumka1_zuIyPEX.jpg' },
+      { id: 8, image: `${PRODUCT_MEDIA_ORIGIN}/media/products/jhumka1.jpg` },
+      { id: 9, image: `${PRODUCT_MEDIA_ORIGIN}/media/products/jhumka1_MUtb1OJ.jpg` },
+      { id: 10, image: `${PRODUCT_MEDIA_ORIGIN}/media/products/jhumka1_zuIyPEX.jpg` },
     ],
     product_id: 'ZAYLO-1796876214205-257',
     product_type: 'New Arrival',
@@ -121,7 +186,7 @@ test('live API product 30 (jewellery) and product 29 (disabled + expired flash +
   };
   const p30 = normalizeApiProduct(raw30, { now });
   assert.equal(p30.gallery.length, 3);
-  assert.equal(p30.image, 'https://ecommerce-version1-8.onrender.com/media/products/jhumka1.jpg');
+  assert.equal(p30.image, `${PRODUCT_MEDIA_ORIGIN}/media/products/jhumka1.jpg`);
   assert.equal(p30.productUrl, '');
   assert.equal(p30.rate, 8);
   assert.equal(p30.earningsAmount, 51.92);

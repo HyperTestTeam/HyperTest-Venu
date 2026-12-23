@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="64" height="64" fill="none" role="img" aria-hidden="true">
+  <style>
+    .zpl-bag {
+      transform-origin: 80px 92px;
+      animation: zpl-float 2.4s ease-in-out infinite;
+    }
+    .zpl-shadow {
+      transform-origin: 80px 142px;
+      animation: zpl-shadow-pulse 2.4s ease-in-out infinite;
+    }
+    .zpl-spark-lg {
+      transform-origin: 129px 32px;
+      animation: zpl-twinkle 2.2s ease-in-out infinite;
+    }
+    .zpl-spark-sm {
+      transform-origin: 27px 61px;
+      animation: zpl-twinkle 2.2s ease-in-out 0.9s infinite;
+    }
+    @keyframes zpl-float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes zpl-shadow-pulse {
+      0%, 100% { transform: scaleX(1); opacity: 0.9; }
+      50% { transform: scaleX(0.84); opacity: 0.55; }
+    }
+    @keyframes zpl-twinkle {
+      0%, 100% { opacity: 0.95; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.76); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .zpl-bag, .zpl-shadow, .zpl-spark-lg, .zpl-spark-sm {
+        animation: none !important;
+      }
+    }
+  </style>
+  <ellipse class="zpl-shadow" cx="80" cy="142" rx="38" ry="5.5" fill="#d9ece4"/>
+  <g class="zpl-bag">
+    <path d="M58 52V40c0-14 10-25 22-25s22 11 22 25v12" stroke="#006e4d" stroke-width="10" stroke-linecap="round"/>
+    <path d="M40 48h76l11 76c1 7-4 13-11 13H40c-7 0-12-6-11-13l11-76Z" fill="#00704e"/>
+    <path d="M112 48h8l11 76c1 7-4 13-11 13h-16l8-89Z" fill="#005239"/>
+    <path d="M59 73h40L59 113h40" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path class="zpl-spark-lg" d="M129 14l4 14 14 4-14 4-4 14-4-14-14-4 14-4 4-14Z" fill="#8fc654"/>
+  <path class="zpl-spark-sm" d="M27 50l2.8 8.2L38 61l-8.2 2.8L27 72l-2.8-8.2L16 61l8.2-2.8L27 50Z" fill="#d9ebc6"/>
+</svg>

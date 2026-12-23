@@ -41,7 +41,7 @@ test('successful empty, unmatched and failed Store states are exclusive and fail
   assert.ok(empty.includes('No products available'));
   assert.ok(!empty.includes('Coming Soon'));
   assert.ok(!empty.includes('No matching products'));
-  const unmatched=renderStore({catalog:[product(1)],filtered:[],query:'q=unknown'});
+  const unmatched=renderStore({catalog:[product(1, { stock_quantity: 1 })],filtered:[],query:'q=unknown'});
   assert.ok(unmatched.includes('No matching products'));
   assert.ok(!unmatched.includes('Coming Soon'));
   const failed=renderStore({catalogState:{error:'Offline',retry(){}}});
@@ -142,33 +142,47 @@ test('unsupported sort metrics stay hidden and missing images retain their unava
 test('CollectionComingSoon renders section copy, unsupported state, and error retry cleanly', () => {
   for (const [key, title, expectAction] of [
     ['trending', 'No trending products right now', true],
+    ['new-arrivals', 'No new arrivals right now', true],
     ['flash-deals', 'No flash deals right now', true],
-    ['most-shared', 'No most shared deals yet', true],
+    ['most-shared', 'No shared deals yet', true],
     ['top-deals', 'No top deals today', true],
     ['store', 'No products available', false],
   ]) {
     const html = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: key })));
-    assert.ok(html.includes(title));
+    assert.ok(html.includes(title), `Missing title for ${key}`);
     assert.ok(!html.includes('Coming Soon'));
-    assert.equal(html.includes('Explore Zaylo Store'), expectAction);
+    assert.equal(html.includes('Explore store'), expectAction);
   }
   const unsupportedHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: 'most-shared', variant: 'unsupported' })));
   assert.ok(unsupportedHtml.includes('Sharing rankings unavailable'));
-  assert.ok(unsupportedHtml.includes('Explore Zaylo Store'));
+  assert.ok(unsupportedHtml.includes('Explore store'));
   const errHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(ComingSoon, { collection: 'flash-deals', variant: 'error', onRetry() {} })));
   assert.ok(errHtml.includes('Retry'));
   assert.ok(!errHtml.includes('Coming Soon'));
 });
 
-test('SectionHeader disables View all only when disableViewAll is true', () => {
-  const disabledHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(SectionHeader, { title: 'Top-selling flash deals', to: 'flash-deals', disableViewAll: true })));
+test('SectionHeader renders unified collection icons, subtitles, accent lines, and horizontal View all arrow without count badges', () => {
+  const disabledHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(SectionHeader, { title: 'Top-selling flash deals', to: 'flash-deals', collection: 'flash-deals', disableViewAll: true })));
   assert.ok(disabledHtml.includes('disabled'));
   assert.ok(disabledHtml.includes('is-disabled'));
+  assert.ok(disabledHtml.includes('Explore limited-time offers'));
+  assert.ok(disabledHtml.includes('zp-section-accent-line'));
+  assert.ok(disabledHtml.includes('is-accent-amber'));
   assert.ok(!disabledHtml.includes('<a '));
+  assert.ok(!disabledHtml.includes('zp-section-count'));
 
-  const enabledHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(SectionHeader, { title: 'Trending Zaylo products', to: 'store', disableViewAll: false })));
+  const enabledHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(SectionHeader, { title: 'Trending Zaylo products', to: 'store', collection: 'trending', disableViewAll: false })));
   assert.ok(enabledHtml.includes('<a '));
   assert.ok(!enabledHtml.includes('is-disabled'));
+  assert.ok(enabledHtml.includes('Explore popular picks'));
+  assert.ok(!enabledHtml.includes('zp-section-count'));
+  assert.ok(enabledHtml.includes('lucide-chevron-right'));
+  assert.ok(!enabledHtml.includes('lucide-arrow-up-right'));
+
+  // Plain headers (such as Explore ZayloPe) omit collection chrome.
+  const plainHtml = renderToString(React.createElement(MemoryRouter, null, React.createElement(SectionHeader, { title: 'Explore ZayloPe' })));
+  assert.ok(!plainHtml.includes('zp-section-icon'));
+  assert.ok(!plainHtml.includes('zp-section-accent-line'));
 });
 
 test('ProductCard replaces duplicate unavailable earnings lines and keeps unique product IDs', () => {
@@ -304,7 +318,53 @@ test('ProductImageGallery hides navigation for fewer than 2 images and renders f
   }
 });
 
-test('ProductDetailsDialog renders approved 50:50 primary and secondary layout, right-column sharing controls, compact How It Works, dynamic specs, and Product ID bar', () => {
+test('ProductDetailsDialog uses descriptions when present and places specifications full-width when absent', () => {
+  for (const description of [undefined, null, '', '   ', 'A short description.', 'A meaningful product description with enough detail to balance the two existing columns.']) {
+    const item = product(90, { product_name: 'Watch', category: 'Accessories', material: 'Leather', description });
+    const html = renderToString(React.createElement(ProductDetailsDialog, {
+      product: item, authContext: { authResolved: true, demoMode: true }, onClose() {}, onShare() {},
+    }));
+    const hasDescription = Boolean(description?.trim());
+    assert.equal((html.match(/class="zp-specs-section"/g) || []).length, 1);
+    assert.equal(html.includes('zp-description-section'), hasDescription);
+    assert.equal(html.includes('Description</h4>'), hasDescription);
+    assert.equal(html.includes('About this product</h4>'), false);
+    assert.equal(html.includes('zp-details-wide-specifications'), !hasDescription);
+  }
+});
+
+test('ProductDetailsDialog omits empty specifications and renders one grid for one through eight supplied fields', () => {
+  const emptyHtml = renderToString(React.createElement(ProductDetailsDialog, {
+    product: product(91, { category: '', brand: 'ZAYLO', description: '' }),
+    authContext: { authResolved: true, demoMode: true },
+    onClose() {},
+    onShare() {},
+  }));
+  assert.ok(!emptyHtml.includes('class="zp-specs-section"'));
+
+  for (let count = 1; count <= 8; count += 1) {
+    const attributes = Object.fromEntries(
+      Array.from({ length: count }, (_, index) => [`Specification ${index + 1}`, `Value ${index + 1}`]),
+    );
+    const html = renderToString(React.createElement(ProductDetailsDialog, {
+      product: product(`specs-${count}`, {
+        category: '',
+        brand: 'ZAYLO',
+        product_type: 'Regular Product',
+        description: 'A supplied product description.',
+        attributes,
+      }),
+      authContext: { authResolved: true, demoMode: true },
+      onClose() {},
+      onShare() {},
+    }));
+    assert.ok(html.includes(`data-count="${count}"`), `Expected ${count} specification fields`);
+    assert.equal((html.match(/class="zp-product-spec/g) || []).length, count);
+    assert.equal((html.match(/class="zp-specs-section"/g) || []).length, 1);
+  }
+});
+
+test('ProductDetailsDialog renders independent product and sharing columns, description below pricing, responsive specs, and Product ID bar', () => {
   const prod30 = product(30, {
     product_id: 'ZAYLO-1796876214205-257',
     product_name: 'Gold Plated Traditional Jhumka Earrings with Bangles Combo Set for Women',
@@ -341,7 +401,7 @@ test('ProductDetailsDialog renders approved 50:50 primary and secondary layout, 
   assert.ok(html30.includes('Share &amp; Earn'));
   assert.ok(html30.includes('Recommend products and earn commission.'));
   assert.ok(!html30.includes('Share this product'));
-  assert.ok(html30.includes('About this product'));
+  assert.ok(html30.includes('Description</h4>'));
   assert.ok(html30.includes('Specifications'));
   assert.ok(html30.includes('Material / Finish'));
   assert.ok(html30.includes('Gold Plated'));
@@ -366,18 +426,12 @@ test('ProductDetailsDialog renders approved 50:50 primary and secondary layout, 
   assert.equal((html30.match(/zp-modal-copy-wrap/g) || []).length, 1);
   assert.equal((html30.match(/Preview links do not track purchases or generate actual commissions\./g) || []).length, 1);
 
-  // Check section ordering: primary left -> right (with earnings + sharing + how it works) -> secondary (about + specs) -> Product ID bar
-  const primaryIdx = html30.indexOf('zp-details-primary-grid');
-  const leftIdx = html30.indexOf('zp-details-left-col');
-  const rightIdx = html30.indexOf('zp-details-right-col');
-  const earningsIdx = html30.indexOf('zp-earnings-card');
-  const shareIdx = html30.indexOf('zp-details-share-controls');
-  const howIdx = html30.indexOf('zp-how-card');
-  const secondaryIdx = html30.indexOf('zp-details-secondary-grid');
-  const idBarIdx = html30.indexOf('zp-product-id-bar');
-  const expectedOrder = [primaryIdx, leftIdx, rightIdx, earningsIdx, shareIdx, howIdx, secondaryIdx, idBarIdx];
-  assert.ok(expectedOrder.every((index, i) => index > (expectedOrder[i - 1] ?? 0)));
-  assert.ok(!html30.slice(rightIdx, secondaryIdx).includes('zp-product-spec'));
+  // Description stays with product information; compact specs follow the sharing workflow.
+  const sections = ['zp-details-primary-grid', 'zp-details-left-col', 'zp-details-summary', 'zp-description-section', 'zp-details-right-col', 'zp-earnings-card', 'zp-details-share-controls', 'zp-how-card', 'zp-specs-section', 'zp-product-id-bar'];
+  const positions = sections.map(section => html30.indexOf(section));
+  assert.ok(positions.every(position => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.ok(!html30.includes('zp-details-wide-specifications'));
 
   const html30Guest = renderToString(React.createElement(ProductDetailsDialog, {
     product: prod30,
@@ -411,8 +465,10 @@ test('ProductDetailsDialog renders approved 50:50 primary and secondary layout, 
   assert.match(htmlFixed, /class="zp-earnings-rate">₹100<\/strong><span class="zp-earnings-sub">Fixed commission<\/span>/);
   assert.ok(htmlFixed.includes('100.00'));
   assert.ok(htmlFixed.includes('Read more'));
+  assert.match(htmlFixed, /zp-details-description is-clamped/);
   assert.ok(htmlFixed.includes('>Fabric<'));
   assert.ok(htmlFixed.includes('Available sizes'));
+  assert.match(htmlFixed, /class="zp-product-size-tag">L<\/li>/);
   assert.ok(htmlFixed.includes('Warranty'));
   assert.ok(htmlFixed.includes('>0<'));
 
@@ -576,19 +632,21 @@ test('ProductCatalogPage renders subcategories below selected parent, chevron br
 });
 
 
-test('related catalog pages reuse compact count-free and check-free category navigation', () => {
+test('related catalog pages share product counts and compact check-free category navigation', () => {
   const catalog = [product(901, {
     category: 'Electronics', subcategory: 'Phones', stock_quantity: 10,
-    is_flash_deal: true, is_today_top_deal: true, share_count: 12,
+    is_trending: true, product_type: 'New Arrival', is_flash_deal: true,
+    is_today_top_deal: true, share_count: 12,
   })];
-  for (const page of ['store', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate']) {
+  for (const page of ['store', 'trending', 'new-arrivals', 'flash-deals', 'most-shared', 'top-deals', 'smart-affiliate']) {
     for (const query of ['', 'category=electronics&subcategory=electronics::phones']) {
       const html = renderToString(React.createElement(MemoryRouter, null, React.createElement(Store, {
         page, catalog, filtered:catalog, catalogState:{hasLoaded:true}, params:new URLSearchParams(query),
         setSort(){}, updateFilter(){}, setParams(){}, card:p=>React.createElement('article',{key:p.id},p.name),
       })));
       assert.ok(html.includes('zs-catalog--compact-categories'), page);
-      assert.ok(!html.includes('zs-heading-count'), page);
+      assert.ok(html.includes('zs-heading-count'), page);
+      assert.ok(html.includes('1 product'), page);
       assert.ok(!html.includes('zs-menu-count'), page);
       assert.ok(!html.includes('zs-sub-count'), page);
       assert.ok(!html.includes('zs-category-indicator'), page);
@@ -599,7 +657,7 @@ test('related catalog pages reuse compact count-free and check-free category nav
         assert.ok(html.includes('zs-category-option zs-category-suboption is-selected'), page);
         assert.ok(!html.includes('zs-category-option-main is-selected'), page);
       } else {
-        assert.ok(html.includes(page === 'store' || page === 'smart-affiliate' ? 'All products' : 'All deals'), page);
+        assert.ok(html.includes(['store', 'trending', 'smart-affiliate'].includes(page) ? 'All products' : page === 'new-arrivals' ? 'All new arrivals' : 'All deals'), page);
       }
     }
   }
@@ -632,6 +690,53 @@ test('beginner guidance has three eligible-purchase steps and stays compact for 
   assert.ok(first.includes('open=""'));
   assert.ok(!returning.includes('open=""'));
   assert.equal((first.match(/<li>/g) || []).length, 3);
-  assert.ok(first.includes('How does it work?'));
+  assert.ok(first.includes('How it works'));
   assert.ok(first.includes('eligible purchases'));
+});
+
+test('ProductCard displays the official Zaylo logo without generic Z badge or duplicate lettering', () => {
+  const defaultBrand = renderToString(React.createElement(ProductCard, {
+    product: product('Z1', { brand: '' }),
+    authContext: { isAuthenticated: false, authResolved: true, demoMode: false },
+  }));
+  assert.ok(defaultBrand.includes('zp-brand-logo-frame'));
+  assert.ok(defaultBrand.includes('alt="ZAYLO"'));
+  assert.ok(!defaultBrand.includes('zp-brand-z'));
+  assert.ok(!defaultBrand.includes('<span>ZAYLO</span>'));
+
+  const explicitZaylo = renderToString(React.createElement(ProductCard, {
+    product: product('Z2', { brand: 'ZAYLO' }),
+    authContext: { isAuthenticated: false, authResolved: true, demoMode: false },
+  }));
+  assert.ok(explicitZaylo.includes('zp-brand-logo-frame'));
+  assert.ok(!explicitZaylo.includes('<span>ZAYLO</span>'));
+  assert.ok(!explicitZaylo.includes('zp-brand-z'));
+
+  const thirdParty = renderToString(React.createElement(ProductCard, {
+    product: product('Z3', { brand: 'Acme Goods' }),
+    authContext: { isAuthenticated: false, authResolved: true, demoMode: false },
+  }));
+  assert.ok(thirdParty.includes('Acme Goods'));
+  assert.ok(!thirdParty.includes('zp-brand-logo-frame'));
+  assert.ok(!thirdParty.includes('zp-brand-z'));
+});
+
+test('ProductDetailsDialog renders three-step How it works process with subtitles and non-interactive steps', () => {
+  const html = renderToString(React.createElement(ProductDetailsDialog, {
+    product: product(48, { commission_rate: '10', selling_price: '100' }),
+    authContext: { userId: 'member@example.test', isAuthenticated: true, authResolved: true, demoMode: true },
+    onClose() {},
+    onShare() {},
+  }));
+  assert.ok(html.includes('zp-how-heading">How it works</h4>'));
+  assert.ok(html.includes('>Copy link</span>'));
+  assert.ok(html.includes('>Get your link</span>'));
+  assert.ok(html.includes('>Share</span>'));
+  assert.ok(html.includes('>Share your link</span>'));
+  assert.ok(html.includes('>Earn</span>'));
+  assert.ok(html.includes('>Get commission</span>'));
+  assert.ok(html.includes('Earn commission on eligible purchases.'));
+  assert.equal((html.match(/zp-how-icon-wrap/g) || []).length, 3);
+  assert.equal((html.match(/zp-how-connector/g) || []).length, 2);
+  assert.ok(!html.match(/<li class="zp-how-step"[^>]*><button/));
 });

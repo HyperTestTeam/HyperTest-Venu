@@ -66,15 +66,15 @@
     "product_images": [
       {
         "id": 4,
-        "image": "https://ecommerce-version1-8.onrender.com/media/products/slide2.jpeg"
+        "image": "https://ecommerce-final-1-lemn.onrender.com/media/products/slide2.jpeg"
       },
       {
         "id": 5,
-        "image": "https://ecommerce-version1-8.onrender.com/media/products/image1.png"
+        "image": "https://ecommerce-final-1-lemn.onrender.com/media/products/image1.png"
       },
       {
         "id": 6,
-        "image": "https://ecommerce-version1-8.onrender.com/media/products/image2.png"
+        "image": "https://ecommerce-final-1-lemn.onrender.com/media/products/image2.png"
       }
     ],
     "product_id": "ZAYLO-1796623923838-303",
@@ -110,15 +110,15 @@
     "product_images": [
       {
         "id": 1,
-        "image": "https://ecommerce-version1-8.onrender.com/media/products/contactus.jpg"
+        "image": "https://ecommerce-final-1-lemn.onrender.com/media/products/contactus.jpg"
       },
       {
         "id": 2,
-        "image": "https://ecommerce-version1-8.onrender.com/media/products/organization.jpg"
+        "image": "https://ecommerce-final-1-lemn.onrender.com/media/products/organization.jpg"
       },
       {
         "id": 3,
-        "image": "https://ecommerce-version1-8.onrender.com/media/products/chatbot1.png"
+        "image": "https://ecommerce-final-1-lemn.onrender.com/media/products/chatbot1.png"
       }
     ],
     "product_id": "ZAYLO-1796585007317-119",

@@ -865,7 +865,7 @@ function ZayloPeEcosystem() {
           decoding="async"
         />
 
-        <p className="zp-ecosystem-subtitle">Discover. Share. Earn. Grow.</p>
+        <p className="zp-ecosystem-subtitle">Discover products. Share links. Earn commission.</p>
 
         <div ref={workspaceRef} className={`zp-ecosystem-workspace${hasGuide ? ' has-guide' : ''}`}>
           <div
